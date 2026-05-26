@@ -601,15 +601,21 @@ export default function BusinessDetailPage() {
       // Gallery and hours
       galleryImages: business.galleryImages || [],
       operatingHours: business.operatingHours,
-      // Order options
+      // Order options — pass all flags so layouts can display service option badges
       pickupEnabled: business.pickupEnabled,
       deliveryEnabled: business.deliveryAvailable,
+      deliveryAvailable: business.deliveryAvailable,
       giftsEnabled: business.giftsEnabled,
       takeoutEnabled: business.takeoutAvailable,
+      takeoutAvailable: business.takeoutAvailable,
       dineInEnabled: business.dineInEnabled,
+      hasTableReservation: business.hasTableReservation,
+      mobileServiceAvailable: business.mobileServiceAvailable,
+      hasBookingCalendar: business.hasBookingCalendar,
       keyFeatures: business.keyFeatures || [],
       cuisineCategories: business.cuisineCategories || [],
-      categories: business.categories || []
+      categories: business.categories || [],
+      vacationInfo: business.vacationInfo
     };
 
     // Transform database menu items to RestaurantLayout format

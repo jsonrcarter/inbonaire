@@ -43,6 +43,15 @@ const PREP_STATIONS = [
   { value: 'Expo', labelKey: 'business.menu.stationExpo', labelDefault: 'Expo' },
 ];
 
+const ITEM_TYPES = [
+  { value: 'MEAL', label: 'Meal' },
+  { value: 'DRINK', label: 'Drink' },
+  { value: 'DESSERT', label: 'Dessert' },
+  { value: 'APPETIZER', label: 'Appetizer' },
+  { value: 'SIDE', label: 'Side' },
+  { value: 'GIFT_CARD', label: 'Gift Card' },
+];
+
 const createMenuItemSchema = (t: (key: string, fallback: string) => string) => z.object({
   name: z.string().min(2, t('validation.nameMinLength', 'Name must be at least 2 characters')),
   description: z.string().optional(),
@@ -61,6 +70,7 @@ const createMenuItemSchema = (t: (key: string, fallback: string) => string) => z
   budgetEligible: z.boolean().default(false),
   prepStation: z.string().optional(),
   prepTimeMinutes: z.coerce.number().optional().default(10),
+  itemType: z.string().optional().default('MEAL'),
 });
 
 type MenuItemFormValues = z.infer<ReturnType<typeof createMenuItemSchema>>;
@@ -85,6 +95,7 @@ export interface MenuItemEditData {
   prepStation?: string;
   prepTimeMinutes?: number;
   price?: number | string;
+  itemType?: string;
   [key: string]: unknown;
 }
 
@@ -136,6 +147,7 @@ export function MenuItemForm({
       budgetEligible: editItem?.budgetEligible || false,
       prepStation: editItem?.prepStation || '',
       prepTimeMinutes: editItem?.prepTimeMinutes || 10,
+      itemType: (editItem?.itemType as string) || 'MEAL',
     },
   });
 
@@ -759,6 +771,33 @@ export function MenuItemForm({
               )}
             </div>
           )}
+        </div>
+
+        <div className="space-y-2">
+          <FormLabel>{t('business.menu.itemType', 'Item Type')}</FormLabel>
+          <FormField
+            control={form.control}
+            name="itemType"
+            render={({ field }) => (
+              <FormItem>
+                <Select value={field.value || 'MEAL'} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select item type" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {ITEM_TYPES.map(type => (
+                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormDescription className="text-xs">
+                  {field.value === 'GIFT_CARD' ? 'Gift cards appear in a special section — customers can send them to friends.' : 'Categorizes how this item appears and is handled.'}
+                </FormDescription>
+              </FormItem>
+            )}
+          />
         </div>
 
         <ModifierLinkSection

@@ -354,8 +354,28 @@ function GiftCardWallet() {
     return <Badge className="bg-green-500">{t('profile.gc.active', 'Active')} — ${balance.toFixed(2)}</Badge>;
   };
 
+  const pendingCards = myGiftCards.filter((c: any) => c.status === 'PENDING_ACCEPT' && c.isRecipient);
+  const sentPendingCards = myGiftCards.filter((c: any) => c.status === 'PENDING_ACCEPT' && c.isPurchaser && !c.isRecipient);
   const activeCards = myGiftCards.filter((c: any) => c.status === 'ACTIVE' || c.status === 'PARTIALLY_REDEEMED');
-  const inactiveCards = myGiftCards.filter((c: any) => c.status !== 'ACTIVE' && c.status !== 'PARTIALLY_REDEEMED');
+  const inactiveCards = myGiftCards.filter((c: any) => c.status !== 'ACTIVE' && c.status !== 'PARTIALLY_REDEEMED' && c.status !== 'PENDING_ACCEPT');
+
+  const acceptGiftCardMutation = useMutation({
+    mutationFn: (cardId: number) => apiRequest('POST', `/api/gift-cards/${cardId}/accept`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gift-cards/my'] });
+      toast({ title: 'Gift card accepted!', description: 'The gift card is now in your wallet.' });
+    },
+    onError: () => toast({ title: 'Error', description: 'Could not accept gift card.', variant: 'destructive' }),
+  });
+
+  const declineGiftCardMutation = useMutation({
+    mutationFn: (cardId: number) => apiRequest('POST', `/api/gift-cards/${cardId}/decline`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gift-cards/my'] });
+      toast({ title: 'Gift card declined', description: 'The amount has been refunded to the sender.' });
+    },
+    onError: () => toast({ title: 'Error', description: 'Could not decline gift card.', variant: 'destructive' }),
+  });
 
   return (
     <>
@@ -388,6 +408,74 @@ function GiftCardWallet() {
             </div>
           ) : (
             <div className="space-y-3">
+              {pendingCards.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-amber-600 flex items-center gap-1.5">
+                    <Clock className="h-4 w-4" />
+                    Pending Gift Cards ({pendingCards.length})
+                  </p>
+                  {pendingCards.map((card: any) => (
+                    <div key={card.id} className="p-4 border border-amber-200 dark:border-amber-800 rounded-lg bg-amber-50 dark:bg-amber-950/30">
+                      <div className="flex items-start justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-lg">${parseFloat(card.balance).toFixed(2)}</p>
+                            <Badge className="bg-amber-500">{t('profile.gc.pendingAccept', 'Awaiting Acceptance')}</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">{card.businessName || 'Business'}</p>
+                          {card.giftMessage && (
+                            <p className="text-xs italic text-muted-foreground">"{card.giftMessage}"</p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            From: {card.purchaserName || 'Someone'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 mt-3">
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => acceptGiftCardMutation.mutate(card.id)}
+                          disabled={acceptGiftCardMutation.isPending}
+                        >
+                          {acceptGiftCardMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
+                          Accept Gift
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => declineGiftCardMutation.mutate(card.id)}
+                          disabled={declineGiftCardMutation.isPending}
+                        >
+                          Decline
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {sentPendingCards.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-blue-600 flex items-center gap-1.5">
+                    <Send className="h-4 w-4" />
+                    Sent Gift Cards ({sentPendingCards.length})
+                  </p>
+                  {sentPendingCards.map((card: any) => (
+                    <div key={card.id} className="p-3 border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50 dark:bg-blue-950/30 opacity-80">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium">{card.businessName || 'Business'}</p>
+                          <p className="text-xs text-muted-foreground">${parseFloat(card.denomination).toFixed(2)} — waiting for acceptance</p>
+                        </div>
+                        <Badge variant="outline" className="text-blue-600 border-blue-300">Pending</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {activeCards.map((card: any) => (
                 <div key={card.id} className="p-4 border rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30">
                   <div className="flex items-start justify-between">

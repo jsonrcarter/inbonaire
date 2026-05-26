@@ -71,6 +71,8 @@ import { MenuItemForm, type MenuItemEditData } from "@/components/business/menu-
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { Trash2, Eye, EyeOff, Palmtree } from "lucide-react";
+import { SendGiftCardModal } from "@/components/send-gift-card-modal";
+import { GiftCardVisual } from "@/components/gift-card";
 
 interface MenuItem {
   id: number;
@@ -456,6 +458,8 @@ export function RestaurantLayout({
   const [showEditMenuItemDialog, setShowEditMenuItemDialog] = useState(false);
   const [deletingMenuItemId, setDeletingMenuItemId] = useState<number | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showSendGiftCardModal, setShowSendGiftCardModal] = useState(false);
+  const [selectedGiftCardItem, setSelectedGiftCardItem] = useState<MenuItem | null>(null);
 
   const deleteMenuItemMutation = useMutation({
     mutationFn: async (menuItemId: number) => {
@@ -656,9 +660,13 @@ export function RestaurantLayout({
     return dietary.some(d => d.toLowerCase() === lowerTag || d.toLowerCase().replace(/_/g, '-') === lowerTag);
   };
 
+  // Separate gift card items from regular menu items
+  const giftCardMenuItems = displayMenuItems.filter(item => item.itemType === 'GIFT_CARD');
+  const regularMenuItems = displayMenuItems.filter(item => item.itemType !== 'GIFT_CARD');
+
   // Filter menu items based on dietary preferences and special/seasonal filters
   // Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal
-  const filteredMenuItems = displayMenuItems.filter(item => {
+  const filteredMenuItems = regularMenuItems.filter(item => {
     if (veganFilterActive && !hasDietaryTag(item.dietary, 'vegan')) {
       return false;
     }
@@ -697,11 +705,11 @@ export function RestaurantLayout({
 
   // Check if any menu items match the dietary filters (dynamic visibility)
   // Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal
-  const hasVeganItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
-  const hasGlutenFreeItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
-  const hasBudgetItems = displayMenuItems.some(item => parseFloat(item.price || '0') <= BUDGET_LIMIT);
-  const hasSeasonalItems = displayMenuItems.some(item => item.isSeasonal);
-  const hasSpecialItems = displayMenuItems.some(item => item.isSpecial);
+  const hasVeganItems = regularMenuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
+  const hasGlutenFreeItems = regularMenuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
+  const hasBudgetItems = regularMenuItems.some(item => parseFloat(item.price || '0') <= BUDGET_LIMIT);
+  const hasSeasonalItems = regularMenuItems.some(item => item.isSeasonal);
+  const hasSpecialItems = regularMenuItems.some(item => item.isSpecial);
 
   const ownerVerified = isOwner || Boolean(user && user.id === business.id);
 
@@ -1363,8 +1371,101 @@ export function RestaurantLayout({
       </div>
 
       <div className="order-4 md:order-8">
+      {/* Gift Cards Section */}
+      {(giftCardMenuItems.length > 0 || (isOwner && (business as any).giftsEnabled)) && (
+        <Card className="border-violet-200 dark:border-violet-800 bg-gradient-to-br from-violet-50/50 to-pink-50/50 dark:from-violet-950/20 dark:to-pink-950/20">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Gift className="h-5 w-5 text-violet-600" />
+                <CardTitle className="text-violet-800 dark:text-violet-300">{t('businessProfile.giftCards', 'Gift Cards')}</CardTitle>
+              </div>
+              {isOwner && (
+                <Button size="sm" onClick={() => {
+                  setEditingMenuItem(null);
+                  setShowEditMenuItemDialog(true);
+                }} variant="outline" className="border-violet-300">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Gift Card
+                </Button>
+              )}
+            </div>
+            <CardDescription>Send a gift card to a friend for use at this business</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {giftCardMenuItems.length === 0 && isOwner ? (
+              <div className="text-center py-6 text-muted-foreground">
+                <Gift className="h-10 w-10 mx-auto mb-2 opacity-20" />
+                <p className="text-sm">No gift cards yet. Add a Gift Card item to let customers send gifts.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {giftCardMenuItems.map(item => (
+                  <div key={item.id} className="space-y-2">
+                    <div className="relative">
+                      <GiftCardVisual card={{
+                        id: item.id,
+                        code: 'GC-XXXX-XXXX',
+                        denomination: Number(item.price),
+                        balance: Number(item.price),
+                        status: 'ACTIVE',
+                        businessName: business.name,
+                        backgroundImageUrl: item.image || (business as any).imageUrl || null,
+                      }} />
+                      {isOwner && (
+                        <div className="absolute top-2 right-2 flex gap-1">
+                          <Button size="sm" variant="secondary" className="h-6 w-6 p-0 opacity-80" onClick={() => {
+                            setEditingMenuItem({ id: item.id, name: item.name, description: item.description, price: Number(item.price), categoryId: item.categoryId, imageUrl: item.image, isAvailable: item.isAvailable ?? true, dietaryTags: item.dietary || [], quantityMode: item.quantityMode });
+                            setShowEditMenuItemDialog(true);
+                          }}>
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <Button size="sm" variant="secondary" className="h-6 w-6 p-0 opacity-80 text-destructive" onClick={() => { setDeletingMenuItemId(item.id); setShowDeleteConfirm(true); }}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between px-1">
+                      <div>
+                        <p className="text-sm font-medium">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">{item.description}</p>
+                      </div>
+                      <span className="font-bold">${Number(item.price).toFixed(2)}</span>
+                    </div>
+                    {user && (
+                      <Button
+                        className="w-full gap-1.5 bg-violet-600 hover:bg-violet-700 text-white"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedGiftCardItem(item);
+                          setShowSendGiftCardModal(true);
+                        }}
+                      >
+                        <Gift className="h-4 w-4" />
+                        Send as Gift
+                      </Button>
+                    )}
+                    {!user && (
+                      <Button className="w-full gap-1.5" size="sm" variant="outline" onClick={() => {
+                        window.location.href = '/auth';
+                      }}>
+                        <Gift className="h-4 w-4" />
+                        Sign in to Send Gift
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      </div>
+
+      <div className="order-4 md:order-8">
       {/* Menu Section */}
-      {(displayMenuItems.length > 0 || isOwner) && (
+      {(regularMenuItems.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -1943,6 +2044,19 @@ export function RestaurantLayout({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      )}
+
+      {selectedGiftCardItem && (
+        <SendGiftCardModal
+          isOpen={showSendGiftCardModal}
+          onClose={() => { setShowSendGiftCardModal(false); setSelectedGiftCardItem(null); }}
+          businessId={business.id}
+          businessName={business.name}
+          businessImageUrl={(business as any).imageUrl || null}
+          denomination={Number(selectedGiftCardItem.price)}
+          templateItemId={selectedGiftCardItem.id}
+          backgroundImageUrl={selectedGiftCardItem.image || null}
+        />
       )}
 
       {/* Menu Item Details Dialog */}

@@ -1472,7 +1472,8 @@ export const menuItemTypeEnum = pgEnum('menu_item_type', [
   'DRINK',
   'DESSERT',
   'APPETIZER',
-  'SIDE'
+  'SIDE',
+  'GIFT_CARD'
 ]);
 
 // Permission types enum
@@ -4210,8 +4211,10 @@ export type InsertRewardRedemption = z.infer<typeof insertRewardRedemptionSchema
 // ============= GIFT CARDS SYSTEM =============
 
 export const giftCardStatusEnum = pgEnum('gift_card_status', [
+  'PENDING_ACCEPT',
   'ACTIVE',
   'PARTIALLY_REDEEMED',
+  'EXHAUSTED',
   'FULLY_REDEEMED',
   'EXPIRED',
   'CANCELLED'
@@ -4230,6 +4233,11 @@ export const giftCards = pgTable("gift_cards", {
   purchaseMethod: text("purchase_method").default('wallet'),
   giftMessage: text("gift_message"),
   expiresAt: timestamp("expires_at"),
+  // Template-based gift card fields (product listing → issued card instance)
+  templateRef: integer("template_ref"),
+  backgroundImageUrl: text("background_image_url"),
+  issuedTo: integer("issued_to"),
+  issuedBy: integer("issued_by"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

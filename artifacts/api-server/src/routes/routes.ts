@@ -14641,7 +14641,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ valid: false, message: "Gift card not found." });
       }
 
-      if (card.status === 'FULLY_REDEEMED') {
+      if (card.status === 'FULLY_REDEEMED' || card.status === 'EXHAUSTED') {
         return res.json({ valid: false, message: "This gift card has been fully redeemed." });
       }
       if (card.status === 'EXPIRED') {
@@ -14649,6 +14649,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       if (card.status === 'CANCELLED') {
         return res.json({ valid: false, message: "This gift card has been cancelled." });
+      }
+      if (card.status === 'PENDING_ACCEPT') {
+        return res.json({ valid: false, message: "This gift card is awaiting acceptance by the recipient." });
       }
       if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
         await storage.updateGiftCard(card.id, { status: 'EXPIRED' });
@@ -14687,7 +14690,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Gift card not found." });
       }
 
-      if (card.status === 'FULLY_REDEEMED' || card.status === 'EXPIRED' || card.status === 'CANCELLED') {
+      if (['FULLY_REDEEMED', 'EXHAUSTED', 'EXPIRED', 'CANCELLED', 'PENDING_ACCEPT'].includes(card.status)) {
         return res.status(400).json({ message: "This gift card cannot be used." });
       }
 
@@ -14703,7 +14706,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const currentBalance = parseFloat(card.balance);
       const redeemAmount = Math.min(parseFloat(amount), currentBalance);
       const newBalance = (currentBalance - redeemAmount).toFixed(2);
-      const newStatus = parseFloat(newBalance) <= 0 ? 'FULLY_REDEEMED' : 'PARTIALLY_REDEEMED';
+      const newStatus = parseFloat(newBalance) <= 0 ? 'EXHAUSTED' : 'PARTIALLY_REDEEMED';
 
       await storage.updateGiftCard(card.id, {
         balance: newBalance,
@@ -14792,6 +14795,191 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching business gift cards', error, req);
       res.status(500).json({ message: "Failed to fetch business gift cards" });
+    }
+  });
+
+  // ============================================================================
+  // GIFT CARDS — Send / Accept / Decline flow
+  // ============================================================================
+
+  app.post('/api/gift-cards/send', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, denomination, recipientUserId, giftMessage, templateRef, backgroundImageUrl } = req.body;
+      const userId = req.user!.id;
+
+      if (!businessId) {
+        return res.status(400).json({ message: 'Business ID is required.' });
+      }
+      if (!recipientUserId) {
+        return res.status(400).json({ message: 'Recipient user is required.' });
+      }
+
+      const amount = parseFloat(denomination);
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ message: 'Valid denomination is required.' });
+      }
+
+      const business = await storage.getBusinessById(businessId);
+      if (!business) {
+        return res.status(404).json({ message: 'Business not found.' });
+      }
+
+      const buyer = await storage.getUser(userId);
+      if (!buyer || parseFloat(buyer.walletBalance || '0') < amount) {
+        return res.status(400).json({ message: 'Insufficient wallet balance. Please top up your wallet first.' });
+      }
+
+      const recipient = await storage.getUser(recipientUserId);
+      if (!recipient) {
+        return res.status(404).json({ message: 'Recipient user not found.' });
+      }
+
+      const generateCode = () => `GC-${Math.random().toString(36).substr(2, 4).toUpperCase()}-${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+
+      const card = await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+        if (!lockedUser) throw new Error('USER_NOT_FOUND');
+        const walletBalance = parseFloat(lockedUser.walletBalance || '0');
+        if (walletBalance < amount) throw new Error('INSUFFICIENT_BALANCE');
+
+        const newBalance = (walletBalance - amount).toFixed(2);
+        await tx.update(users).set({ walletBalance: newBalance }).where(eq(users.id, userId));
+
+        await tx.insert(walletTransactions).values({
+          userId,
+          type: 'DEBIT',
+          amount: amount.toFixed(2),
+          description: `Gift card sent to ${recipient.displayName || recipient.username} — ${business.name}`,
+          balanceBefore: walletBalance.toFixed(2),
+          balanceAfter: newBalance,
+          createdAt: new Date(),
+        });
+
+        const expiresAt = new Date();
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+
+        const [createdCard] = await tx.insert(giftCards).values({
+          code: generateCode(),
+          businessId,
+          purchaserUserId: userId,
+          recipientUserId,
+          denomination: amount.toFixed(2),
+          balance: amount.toFixed(2),
+          status: 'PENDING_ACCEPT' as const,
+          purchaseMethod: 'wallet',
+          giftMessage: giftMessage || null,
+          expiresAt,
+          templateRef: templateRef || null,
+          backgroundImageUrl: backgroundImageUrl || null,
+          issuedBy: userId,
+          issuedTo: recipientUserId,
+        }).returning();
+
+        return createdCard;
+      });
+
+      try {
+        await db.insert(userNotifications).values({
+          userId: recipientUserId,
+          senderName: buyer.displayName || buyer.username || 'Someone',
+          type: 'gift',
+          details: `${buyer.displayName || buyer.username || 'Someone'} sent you a $${amount.toFixed(2)} gift card for ${business.name}${giftMessage ? `: "${giftMessage}"` : ''}! Open your wallet to accept.`,
+          icon: 'gift',
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } catch {}
+
+      res.json({ success: true, giftCard: card });
+    } catch (error: any) {
+      if (error?.message === 'INSUFFICIENT_BALANCE') {
+        return res.status(400).json({ message: 'Insufficient wallet balance.' });
+      }
+      logRouteError('Error sending gift card', error, req);
+      res.status(500).json({ message: 'Failed to send gift card' });
+    }
+  });
+
+  app.post('/api/gift-cards/:id/accept', authMiddleware, async (req, res) => {
+    try {
+      const cardId = parseInt(req.params.id);
+      const userId = req.user!.id;
+      if (isNaN(cardId)) return res.status(400).json({ message: 'Invalid card ID.' });
+
+      const [card] = await db.select().from(giftCards).where(eq(giftCards.id, cardId));
+      if (!card) return res.status(404).json({ message: 'Gift card not found.' });
+      if (card.recipientUserId !== userId) return res.status(403).json({ message: 'Not authorized.' });
+      if (card.status !== 'PENDING_ACCEPT') return res.status(400).json({ message: 'Gift card is not pending acceptance.' });
+
+      await db.update(giftCards).set({ status: 'ACTIVE', updatedAt: new Date() }).where(eq(giftCards.id, cardId));
+
+      try {
+        await db.insert(userNotifications).values({
+          userId: card.purchaserUserId,
+          senderName: 'Gift Card',
+          type: 'gift',
+          details: `Your gift card was accepted!`,
+          icon: 'gift',
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } catch {}
+
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error accepting gift card', error, req);
+      res.status(500).json({ message: 'Failed to accept gift card' });
+    }
+  });
+
+  app.post('/api/gift-cards/:id/decline', authMiddleware, async (req, res) => {
+    try {
+      const cardId = parseInt(req.params.id);
+      const userId = req.user!.id;
+      if (isNaN(cardId)) return res.status(400).json({ message: 'Invalid card ID.' });
+
+      const [card] = await db.select().from(giftCards).where(eq(giftCards.id, cardId));
+      if (!card) return res.status(404).json({ message: 'Gift card not found.' });
+      if (card.recipientUserId !== userId) return res.status(403).json({ message: 'Not authorized.' });
+      if (card.status !== 'PENDING_ACCEPT') return res.status(400).json({ message: 'Gift card is not pending acceptance.' });
+
+      await db.transaction(async (tx) => {
+        await tx.update(giftCards).set({ status: 'CANCELLED', updatedAt: new Date() }).where(eq(giftCards.id, cardId));
+
+        const amount = parseFloat(card.denomination);
+        const [purchaser] = await tx.select().from(users).where(eq(users.id, card.purchaserUserId)).for('update');
+        if (purchaser) {
+          const prevBal = parseFloat(purchaser.walletBalance || '0');
+          const newBal = (prevBal + amount).toFixed(2);
+          await tx.update(users).set({ walletBalance: newBal }).where(eq(users.id, card.purchaserUserId));
+          await tx.insert(walletTransactions).values({
+            userId: card.purchaserUserId,
+            type: 'CREDIT',
+            amount: amount.toFixed(2),
+            description: `Gift card refund (declined by recipient)`,
+            balanceBefore: prevBal.toFixed(2),
+            balanceAfter: newBal,
+            createdAt: new Date(),
+          });
+        }
+      });
+
+      try {
+        await db.insert(userNotifications).values({
+          userId: card.purchaserUserId,
+          senderName: 'Gift Card',
+          type: 'gift',
+          details: `Your gift card was declined. The amount has been refunded to your wallet.`,
+          icon: 'gift',
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } catch {}
+
+      res.json({ success: true, refunded: true });
+    } catch (error) {
+      logRouteError('Error declining gift card', error, req);
+      res.status(500).json({ message: 'Failed to decline gift card' });
     }
   });
 
