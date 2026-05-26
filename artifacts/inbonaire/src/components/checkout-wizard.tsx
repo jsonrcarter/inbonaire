@@ -99,6 +99,7 @@ export interface BusinessCapabilities {
   enableGifts?: boolean;
   onlineOrderingEnabled?: boolean;
   bookingFee?: number;
+  mobileServiceFee?: number | string | null;
   tabsEnabled?: boolean;
   businessHours?: BusinessHoursData[];
 }
@@ -115,6 +116,7 @@ export interface CheckoutWizardProps {
   isBusinessPOS?: boolean;
   userWalletBalance?: number;
   locationId?: number | null;
+  businessLogoUrl?: string | null;
 }
 
 const formatCurrency = (amount: number): string => {
@@ -153,6 +155,7 @@ export function CheckoutWizard({
   isBusinessPOS = false,
   userWalletBalance = 0,
   locationId,
+  businessLogoUrl,
 }: CheckoutWizardProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -371,6 +374,16 @@ export function CheckoutWizard({
     }
     return 0;
   }, [orderType, business?.deliveryFee]);
+
+  const mobileServiceFee = useMemo(() => {
+    if (orderType !== 'mobile-service') return 0;
+    const fee = capabilities.mobileServiceFee;
+    if (fee !== undefined && fee !== null && fee !== '') {
+      const parsed = parseFloat(String(fee));
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
+    return 0;
+  }, [orderType, capabilities.mobileServiceFee]);
   
   const discountAmount = useMemo(() =>
     (promoCodeApplied?.discountAmount || 0) + (loyaltyReward?.discountAmount || 0) + (giftCardApplied?.discountAmount || 0),
@@ -393,8 +406,8 @@ export function CheckoutWizard({
   }, [subtotal, isBusinessPOS]);
   
   const total = useMemo(() => 
-    Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + transactionFee + taxAmount - discountAmount),
-    [subtotal, tipAmount, bookingFee, deliveryFee, transactionFee, taxAmount, discountAmount]
+    Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAmount - discountAmount),
+    [subtotal, tipAmount, bookingFee, deliveryFee, mobileServiceFee, transactionFee, taxAmount, discountAmount]
   );
   
   const totalPoolContributions = useMemo(() =>
@@ -519,7 +532,7 @@ export function CheckoutWizard({
       });
       const result = await response.json();
       if (result.valid) {
-        const preGiftTotal = subtotal + tipAmount + bookingFee + deliveryFee + transactionFee + taxAmount - (promoCodeApplied?.discountAmount || 0) - (loyaltyReward?.discountAmount || 0);
+        const preGiftTotal = subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAmount - (promoCodeApplied?.discountAmount || 0) - (loyaltyReward?.discountAmount || 0);
         const applicableAmount = Math.min(result.balance, Math.max(0, preGiftTotal));
         setGiftCardApplied({
           giftCardId: result.giftCardId,
@@ -1132,7 +1145,8 @@ export function CheckoutWizard({
           body { font-family: sans-serif; padding: 20px; color: #333; }
           .receipt { max-width: 400px; margin: auto; border: 1px solid #eee; padding: 20px; border-radius: 8px; }
           .header { text-align: center; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; margin-bottom: 20px; }
-          .business-name { font-size: 20px; font-bold; margin: 0; }
+          .business-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin: 0 auto 10px; display: block; border: 2px solid #f0f0f0; }
+          .business-name { font-size: 20px; font-weight: bold; margin: 0; }
           .txn-info { font-size: 12px; color: #666; margin-top: 5px; }
           .items { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
           .items td { padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 14px; }
@@ -1146,6 +1160,7 @@ export function CheckoutWizard({
       <body>
         <div class="receipt">
           <div class="header">
+            ${businessLogoUrl ? `<img src="${businessLogoUrl}" alt="${businessName}" class="business-logo" />` : ''}
             <h1 class="business-name">${businessName}</h1>
             <div class="txn-info">
               ID: ${orderData?.transactionId}<br>
@@ -1165,6 +1180,7 @@ export function CheckoutWizard({
             ${tipAmount > 0 ? `<div><span>Tip</span><span>${formatCurrency(tipAmount)}</span></div>` : ''}
             ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
             ${deliveryFee > 0 ? `<div><span>Delivery Fee</span><span>${formatCurrency(deliveryFee)}</span></div>` : ''}
+            ${mobileServiceFee > 0 ? `<div><span>Mobile Service Fee</span><span>${formatCurrency(mobileServiceFee)}</span></div>` : ''}
             ${!isBusinessPOS && taxAmount > 0 ? `<div><span>Tax (${(taxRate * 100).toFixed(0)}%)</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
             ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
             <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
@@ -1687,6 +1703,12 @@ export function CheckoutWizard({
                       <div className="flex justify-between text-sm">
                         <span>Delivery Fee</span>
                         <span>{formatCurrency(deliveryFee)}</span>
+                      </div>
+                    )}
+                    {mobileServiceFee > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span>Mobile Service Fee</span>
+                        <span>{formatCurrency(mobileServiceFee)}</span>
                       </div>
                     )}
                     {discountAmount > 0 && (
@@ -3167,6 +3189,15 @@ export function CheckoutWizard({
                 <>
                   <Card>
                     <CardContent className="p-4 space-y-3">
+                      {businessLogoUrl && (
+                        <div className="flex justify-center pb-1">
+                          <img
+                            src={businessLogoUrl}
+                            alt={businessName}
+                            className="w-16 h-16 rounded-full object-cover border-2 border-muted"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="font-medium">{t('checkout.orderConfirmation', 'Order Confirmation')}</span>
                         <Badge variant="default" className="bg-green-600">
@@ -3221,6 +3252,12 @@ export function CheckoutWizard({
                           <div className="flex justify-between">
                             <span>Delivery Fee</span>
                             <span>{formatCurrency(deliveryFee)}</span>
+                          </div>
+                        )}
+                        {mobileServiceFee > 0 && (
+                          <div className="flex justify-between">
+                            <span>Mobile Service Fee</span>
+                            <span>{formatCurrency(mobileServiceFee)}</span>
                           </div>
                         )}
                         {!isBusinessPOS && taxAmount > 0 && (

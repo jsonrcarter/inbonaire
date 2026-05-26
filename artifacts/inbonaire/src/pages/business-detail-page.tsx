@@ -232,6 +232,7 @@ export default function BusinessDetailPage() {
       enableGifts: business?.giftsEnabled ?? true,
       onlineOrderingEnabled: business?.onlineOrdersEnabled ?? true,
       enableMobileService: business?.mobileServiceAvailable ?? false,
+      mobileServiceFee: business?.mobileServiceFee ?? null,
       enableOnlineBooking: business?.hasBookingCalendar ?? false,
       tabsEnabled: business?.tabsEnabled ?? false,
       businessHours: business?.hours || []
@@ -1096,6 +1097,7 @@ export default function BusinessDetailPage() {
           businessId={business.id}
           capabilities={getBusinessCapabilities()}
           locationId={selectedLocationId}
+          businessLogoUrl={business.logoUrl || business.imageUrl || null}
         />
         </SectionErrorBoundary>
       )}
