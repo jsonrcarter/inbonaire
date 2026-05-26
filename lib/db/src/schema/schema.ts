@@ -531,6 +531,27 @@ export const insertTicketSchema = createInsertSchema(tickets).omit({
   createdAt: true,
 });
 
+// Platform Fee Transactions — persists per-ticket platform fees for reporting and reconciliation
+export const platformFeeTransactions = pgTable("platform_fee_transactions", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  ticketTypeId: integer("ticket_type_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  purchaserId: integer("purchaser_id").notNull(),
+  quantity: integer("quantity").notNull(),
+  feePerTicket: decimal("fee_per_ticket", { precision: 10, scale: 2 }).notNull(),
+  feeTotal: decimal("fee_total", { precision: 10, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPlatformFeeTransactionSchema = createInsertSchema(platformFeeTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PlatformFeeTransaction = typeof platformFeeTransactions.$inferSelect;
+export type InsertPlatformFeeTransaction = z.infer<typeof insertPlatformFeeTransactionSchema>;
+
 // Event Attendees (for free events)
 export const eventAttendees = pgTable("event_attendees", {
   id: serial("id").primaryKey(),

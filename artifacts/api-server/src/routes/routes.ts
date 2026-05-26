@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -6332,6 +6332,16 @@ The image must be print-ready and commercially polished. Do not include any spel
             description: `Event ticket platform fee: ${quantity} ticket(s) at $${PRICING.EVENTS.TICKET_FEE.toFixed(2)}/ticket (event #${eventId})`,
             referenceId: eventId,
             referenceType: 'EVENT_TICKET_FEE',
+          });
+
+          await tx.insert(platformFeeTransactions).values({
+            eventId,
+            ticketTypeId,
+            businessId: bId,
+            purchaserId: req.user!.id,
+            quantity,
+            feePerTicket: PRICING.EVENTS.TICKET_FEE.toFixed(2),
+            feeTotal: platformFee.toFixed(2),
           });
         }
 
@@ -22531,6 +22541,37 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error getting revenue summary', error, req);
       res.status(500).json({ error: 'Failed to get revenue summary', message: error.message });
+    }
+  });
+
+  // Get event ticket platform fee report for SUPERADMIN
+  app.get('/api/admin/revenue/event-ticket-fees', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const rows = await db
+        .select({
+          id: platformFeeTransactions.id,
+          eventId: platformFeeTransactions.eventId,
+          ticketTypeId: platformFeeTransactions.ticketTypeId,
+          businessId: platformFeeTransactions.businessId,
+          purchaserId: platformFeeTransactions.purchaserId,
+          quantity: platformFeeTransactions.quantity,
+          feePerTicket: platformFeeTransactions.feePerTicket,
+          feeTotal: platformFeeTransactions.feeTotal,
+          createdAt: platformFeeTransactions.createdAt,
+        })
+        .from(platformFeeTransactions)
+        .orderBy(desc(platformFeeTransactions.createdAt));
+
+      const totalFees = rows.reduce((sum, r) => sum + parseFloat(r.feeTotal), 0);
+
+      res.json({
+        transactions: rows,
+        totalFees: parseFloat(totalFees.toFixed(2)),
+        count: rows.length,
+      });
+    } catch (error: any) {
+      logRouteError('Error getting event ticket fee report', error, req);
+      res.status(500).json({ error: 'Failed to get event ticket fee report', message: error.message });
     }
   });
 
