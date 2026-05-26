@@ -926,6 +926,9 @@ export default function ProfilePage() {
   const [ticketAttachmentUrl, setTicketAttachmentUrl] = React.useState('');
   const [isUploadingTicketAttachment, setIsUploadingTicketAttachment] = React.useState(false);
   const ticketAttachmentInputRef = React.useRef<HTMLInputElement>(null);
+  const [ticketNewAttachmentUrl, setTicketNewAttachmentUrl] = React.useState('');
+  const [isUploadingNewTicketAttachment, setIsUploadingNewTicketAttachment] = React.useState(false);
+  const ticketNewAttachmentInputRef = React.useRef<HTMLInputElement>(null);
   
   const { data: ticketMessages = [], refetch: refetchTicketMessages, isLoading: loadingTicketMessages } = useQuery<any[]>({
     queryKey: ["/api/support/tickets", selectedTicket?.id, "messages"],
@@ -967,6 +970,26 @@ export default function ProfilePage() {
       toast({ title: t('common.error', 'Error'), description: 'Failed to upload photo. Please try again.', variant: 'destructive' });
     } finally {
       setIsUploadingTicketAttachment(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleNewTicketAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: t('common.error', 'Error'), description: 'Only image files are supported.', variant: 'destructive' });
+      return;
+    }
+    setIsUploadingNewTicketAttachment(true);
+    try {
+      const url = await uploadToServer(file, 'support-attachments');
+      setTicketNewAttachmentUrl(url);
+      toast({ title: t('support.photoAttached', 'Photo attached'), description: t('support.photoAttachedNewTicket', 'Photo will be included with your ticket.') });
+    } catch {
+      toast({ title: t('common.error', 'Error'), description: 'Failed to upload photo. Please try again.', variant: 'destructive' });
+    } finally {
+      setIsUploadingNewTicketAttachment(false);
       if (e.target) e.target.value = '';
     }
   };
@@ -1138,9 +1161,23 @@ export default function ProfilePage() {
   });
 
   const submitTicketMutation = useMutation({
-    mutationFn: async (data: { subject: string; category: string; message: string }) => {
-      const res = await apiRequest('POST', '/api/support/tickets', data);
-      return res.json();
+    mutationFn: async (data: { subject: string; category: string; message: string; attachmentUrl?: string }) => {
+      const res = await apiRequest('POST', '/api/support/tickets', {
+        subject: data.subject,
+        category: data.category,
+        message: data.message,
+      });
+      const ticket = await res.json();
+      if (data.attachmentUrl && ticket?.id) {
+        try {
+          await apiRequest('POST', `/api/support/tickets/${ticket.id}/messages`, {
+            message: data.message,
+            attachmentUrl: data.attachmentUrl,
+          });
+        } catch {
+        }
+      }
+      return ticket;
     },
     onSuccess: () => {
       toast({ title: "Ticket Submitted", description: "Your support ticket has been submitted successfully." });
@@ -1149,6 +1186,7 @@ export default function ProfilePage() {
       setTicketSubject('');
       setTicketCategory('GENERAL');
       setTicketMessage('');
+      setTicketNewAttachmentUrl('');
       handleTabChange('myprofile');
       setTimeout(() => {
         const el = document.querySelector('[data-testid="tickets-card"]');
@@ -4241,6 +4279,52 @@ export default function ProfilePage() {
                     />
                     <p className="text-xs text-muted-foreground text-right">{ticketMessage.length}/500</p>
                   </div>
+                  <div className="space-y-2">
+                    <Label>{t('support.attachPhoto', 'Attach Photo')} <span className="text-muted-foreground font-normal">{t('common.optional', '(optional)')}</span></Label>
+                    <input
+                      ref={ticketNewAttachmentInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleNewTicketAttachmentUpload}
+                    />
+                    {ticketNewAttachmentUrl ? (
+                      <div className="flex items-center gap-3 p-2 bg-muted/50 rounded-lg border">
+                        <img
+                          src={ticketNewAttachmentUrl}
+                          alt="attachment preview"
+                          className="h-14 w-14 object-cover rounded"
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        />
+                        <p className="text-xs text-muted-foreground flex-1 truncate">{t('support.photoReadyToSend', 'Photo ready to send')}</p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0 text-destructive hover:text-destructive/80"
+                          onClick={() => setTicketNewAttachmentUrl('')}
+                        >
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => ticketNewAttachmentInputRef.current?.click()}
+                        disabled={isUploadingNewTicketAttachment}
+                        className="w-full"
+                      >
+                        {isUploadingNewTicketAttachment
+                          ? <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          : <Camera className="h-4 w-4 mr-2" />}
+                        {isUploadingNewTicketAttachment
+                          ? t('common.uploading', 'Uploading...')
+                          : t('support.attachPhoto', 'Attach a photo')}
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <DialogFooter>
                   <Button
@@ -4252,10 +4336,11 @@ export default function ProfilePage() {
                       submitTicketMutation.mutate({
                         subject: ticketSubject.trim() || '',
                         category: ticketCategory,
-                        message: ticketMessage
+                        message: ticketMessage,
+                        attachmentUrl: ticketNewAttachmentUrl || undefined,
                       });
                     }}
-                    disabled={submitTicketMutation.isPending}
+                    disabled={submitTicketMutation.isPending || isUploadingNewTicketAttachment}
                   >
                     {submitTicketMutation.isPending ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
