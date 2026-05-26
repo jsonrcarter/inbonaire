@@ -8337,10 +8337,9 @@ export class DatabaseStorage {
     }
 
     const isUploader = photo.userId === userId;
-    const isTechSupport = user.role === 'SUPPORT' || user.role === 'ADMIN' || user.role === 'SUPERADMIN';
 
-    if (!isUploader && !isTechSupport) {
-      throw new Error('Unauthorized: Only the uploader or tech support can delete this photo');
+    if (!isUploader) {
+      throw new Error('Unauthorized: Only the uploader can delete this photo');
     }
 
     await db.delete(eventPhotos).where(eq(eventPhotos.id, photoId));

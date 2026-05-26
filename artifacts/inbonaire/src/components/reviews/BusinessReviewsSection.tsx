@@ -40,6 +40,8 @@ interface Review {
   hasVideo?: boolean;
   createdAt: string;
   updatedAt?: string;
+  isEdited?: boolean;
+  lastEditedAt?: string;
   author?: ReviewAuthor;
   media?: ReviewMedia[];
   ownerResponse?: string;
@@ -236,8 +238,6 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
     }
   });
 
-  const hasUserReviewed = currentUserId && reviews?.some(r => r.userId === currentUserId);
-
   return (
     <Card>
       <CardHeader className="flex flex-col space-y-4">
@@ -247,7 +247,7 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
             {t('businessProfile.reviews', 'Reviews')}
           </CardTitle>
           
-          {currentUserId && !hasUserReviewed && (
+          {currentUserId && (
             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
               <DialogTrigger asChild>
                 <Button size="sm">

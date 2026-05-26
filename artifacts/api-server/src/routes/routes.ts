@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -7760,6 +7760,60 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Edit vibes photo caption (uploader only)
+  app.put("/api/vibes/photos/:photoId/caption", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const photoId = parseInt(req.params.photoId);
+      if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
+      const caption: string = req.body.caption ?? '';
+      if (caption.length > 100) return res.status(400).json({ message: "Caption must be 100 characters or less" });
+      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
+      if (!photo) return res.status(404).json({ message: "Photo not found" });
+      if (photo.userId !== req.user!.id) return res.status(403).json({ message: "You can only edit your own photos" });
+
+      // Snapshot old caption into comment_edit_history (source = vybs)
+      await db.insert(commentEditHistory).values({
+        commentId: photoId,
+        source: 'vybs',
+        previousText: photo.caption ?? null,
+        editedAt: new Date(),
+      });
+
+      const [updated] = await db.update(eventPhotos)
+        .set({ caption: caption.trim() || null, isEdited: true, lastEditedAt: new Date() })
+        .where(eq(eventPhotos.id, photoId))
+        .returning();
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating photo caption', error, req);
+      res.status(500).json({ message: "Failed to update caption" });
+    }
+  });
+
+  // Get edit history for a vibes photo caption (uploader only)
+  app.get("/api/vibes/photos/:photoId/edit-history", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const photoId = parseInt(req.params.photoId);
+      if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
+      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
+      if (!photo) return res.status(404).json({ message: "Photo not found" });
+      if (photo.userId !== req.user!.id) return res.status(403).json({ message: "Not authorized" });
+      const history = await db.select().from(commentEditHistory)
+        .where(and(eq(commentEditHistory.commentId, photoId), eq(commentEditHistory.source, 'vybs')))
+        .orderBy(desc(commentEditHistory.editedAt));
+      res.json(history);
+    } catch (error) {
+      logRouteError('Error fetching photo caption edit history', error, req);
+      res.status(500).json({ message: "Failed to fetch edit history" });
+    }
+  });
+
   // Photo flag
   app.post("/api/vibes/photos/:photoId/flag", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -7769,7 +7823,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const photoId = parseInt(req.params.photoId);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const reason: string = req.body.reason || 'INAPPROPRIATE';
-      const reasonText: string | undefined = req.body.reasonText;
+      // Accept either reasonText (old) or description (new ReportCommentDialog)
+      const reasonText: string | undefined = req.body.reasonText || req.body.description || undefined;
 
       const flagData = insertPhotoFlagSchema.parse({
         photoId,
@@ -8056,17 +8111,44 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "You can only edit your own reviews" });
       }
 
+      // Snapshot old comment text into history before saving
+      await db.insert(reviewEditHistory).values({
+        reviewId,
+        previousText: review.comment ?? null,
+        editedAt: new Date(),
+      });
+
       const updatedReview = await storage.updateReview(reviewId, {
         rating: req.body.rating,
         comment: req.body.comment,
         hasPhotos: req.body.hasPhotos,
-        hasVideo: req.body.hasVideo
+        hasVideo: req.body.hasVideo,
+        isEdited: true,
+        lastEditedAt: new Date(),
       });
 
       res.json(updatedReview);
     } catch (error) {
       logRouteError('Error updating review', error, req);
       res.status(500).json({ message: "Failed to update review" });
+    }
+  });
+
+  // Get edit history for a review (author only)
+  app.get("/api/reviews/:id/edit-history", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
+      const review = await storage.getReview(reviewId);
+      if (!review) return res.status(404).json({ message: "Review not found" });
+      if (review.userId !== req.user!.id) return res.status(403).json({ message: "Not authorized" });
+      const history = await db.select().from(reviewEditHistory)
+        .where(eq(reviewEditHistory.reviewId, reviewId))
+        .orderBy(desc(reviewEditHistory.editedAt));
+      res.json(history);
+    } catch (error) {
+      logRouteError('Error fetching review edit history', error, req);
+      res.status(500).json({ message: "Failed to fetch edit history" });
     }
   });
 
@@ -16267,6 +16349,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         content: challengeComments.content,
         likeCount: challengeComments.likeCount,
         isBusinessResponse: challengeComments.isBusinessResponse,
+        isEdited: challengeComments.isEdited,
+        lastEditedAt: challengeComments.lastEditedAt,
         createdAt: challengeComments.createdAt,
         username: users.username,
         fullName: users.fullName,
@@ -16331,27 +16415,103 @@ The image must be print-ready and commercially polished. Do not include any spel
         and(eq(challengeComments.id, commentId), eq(challengeComments.challengeId, challengeId))
       );
       if (!comment) return res.status(404).json({ error: 'Comment not found' });
-      const isOwner = comment.userId === userId;
-      let isAuthorized = false;
-      if (!isOwner) {
-        if (req.user!.role === 'SUPERADMIN' || req.user!.role === 'ADMIN') {
-          isAuthorized = true;
-        } else {
-          const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
-          if (challenge) {
-            const [biz] = await db.select().from(businesses).where(eq(businesses.id, challenge.businessId));
-            if (biz && biz.ownerId === userId) isAuthorized = true;
-          }
-        }
-      }
-      if (!isOwner && !isAuthorized) {
-        return res.status(403).json({ error: 'Not authorized to delete this comment' });
+      if (comment.userId !== userId) {
+        return res.status(403).json({ error: 'You can only delete your own comments' });
       }
       await db.delete(challengeComments).where(eq(challengeComments.id, commentId));
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting challenge comment', error, req);
       res.status(500).json({ error: 'Failed to delete comment' });
+    }
+  });
+
+  // Edit challenge comment (author only)
+  app.put('/api/challenges/:id/comments/:commentId', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      const commentId = parseInt(req.params.commentId);
+      if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const { content } = req.body;
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ error: 'Comment content is required' });
+      }
+      if (content.trim().length > 1000) {
+        return res.status(400).json({ error: 'Comment must be 1000 characters or less' });
+      }
+      const [comment] = await db.select().from(challengeComments).where(
+        and(eq(challengeComments.id, commentId), eq(challengeComments.challengeId, challengeId))
+      );
+      if (!comment) return res.status(404).json({ error: 'Comment not found' });
+      if (comment.userId !== userId) return res.status(403).json({ error: 'You can only edit your own comments' });
+
+      // Snapshot old content before editing
+      await db.insert(commentEditHistory).values({
+        commentId,
+        source: 'challenge',
+        previousText: comment.content,
+        editedAt: new Date(),
+      });
+
+      const [updated] = await db.update(challengeComments)
+        .set({ content: content.trim(), isEdited: true, lastEditedAt: new Date(), updatedAt: new Date() })
+        .where(eq(challengeComments.id, commentId))
+        .returning();
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error updating challenge comment', error, req);
+      res.status(500).json({ error: 'Failed to update comment' });
+    }
+  });
+
+  // Get edit history for a challenge comment (author only)
+  app.get('/api/challenges/:id/comments/:commentId/edit-history', authMiddleware, async (req, res) => {
+    try {
+      const commentId = parseInt(req.params.commentId);
+      if (isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
+      const [comment] = await db.select().from(challengeComments).where(eq(challengeComments.id, commentId));
+      if (!comment) return res.status(404).json({ error: 'Comment not found' });
+      if (comment.userId !== req.user!.id) return res.status(403).json({ error: 'Not authorized' });
+      const history = await db.select().from(commentEditHistory)
+        .where(and(eq(commentEditHistory.commentId, commentId), eq(commentEditHistory.source, 'challenge')))
+        .orderBy(desc(commentEditHistory.editedAt));
+      res.json(history);
+    } catch (error) {
+      logRouteError('Error fetching comment edit history', error, req);
+      res.status(500).json({ error: 'Failed to fetch edit history' });
+    }
+  });
+
+  // Report a challenge comment
+  app.post('/api/challenges/:id/comments/:commentId/report', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      const commentId = parseInt(req.params.commentId);
+      if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user!.id;
+      const description: string = req.body.description || '';
+      const [comment] = await db.select().from(challengeComments).where(
+        and(eq(challengeComments.id, commentId), eq(challengeComments.challengeId, challengeId))
+      );
+      if (!comment) return res.status(404).json({ error: 'Comment not found' });
+      if (comment.userId === userId) return res.status(400).json({ error: 'You cannot report your own comment' });
+
+      // Save as a support ticket for admin review
+      const ticketData = insertSupportTicketSchema.parse({
+        userId,
+        userName: req.user!.fullName || req.user!.username,
+        userEmail: req.user!.email || '',
+        subject: `Comment Report: Challenge #${challengeId}, Comment #${commentId}`,
+        category: 'GENERAL',
+        message: `Challenge ID: ${challengeId}\nComment ID: ${commentId}\nComment: ${comment.content.slice(0, 200)}\n\nReason: ${description.slice(0, 300)}`.slice(0, 490),
+      });
+      await storage.createSupportTicket(ticketData);
+
+      res.status(201).json({ success: true });
+    } catch (error) {
+      logRouteError('Error reporting challenge comment', error, req);
+      res.status(500).json({ error: 'Failed to submit report' });
     }
   });
 

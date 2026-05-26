@@ -595,6 +595,8 @@ export const reviews = pgTable("reviews", {
   hasVideo: boolean("has_video").default(false),
   ownerResponse: text("owner_response"),
   ownerResponseAt: timestamp("owner_response_at"),
+  isEdited: boolean("is_edited").default(false),
+  lastEditedAt: timestamp("last_edited_at"),
   updatedAt: timestamp("updated_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -650,7 +652,15 @@ export const insertReviewReportSchema = createInsertSchema(reviewReports).omit({
 export type ReviewReport = typeof reviewReports.$inferSelect;
 export type InsertReviewReport = z.infer<typeof insertReviewReportSchema>;
 
+// Review Edit History - stores previous text before each edit
+export const reviewEditHistory = pgTable("review_edit_history", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").notNull(),
+  previousText: text("previous_text"),
+  editedAt: timestamp("edited_at").defaultNow(),
+});
 
+export type ReviewEditHistory = typeof reviewEditHistory.$inferSelect;
 
 // Favorites
 export const favorites = pgTable("favorites", {
@@ -2390,6 +2400,8 @@ export const challengeComments = pgTable("challenge_comments", {
   imageUrl: text("image_url"), // Optional image attachment
   likeCount: integer("like_count").default(0),
   isBusinessResponse: boolean("is_business_response").default(false),
+  isEdited: boolean("is_edited").default(false),
+  lastEditedAt: timestamp("last_edited_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -2400,6 +2412,17 @@ export const insertChallengeCommentSchema = createInsertSchema(challengeComments
   createdAt: true,
   updatedAt: true,
 });
+
+// Comment Edit History - stores previous text before each edit (challenge comments + vybs captions)
+export const commentEditHistory = pgTable("comment_edit_history", {
+  id: serial("id").primaryKey(),
+  commentId: integer("comment_id").notNull(),
+  source: text("source").notNull(), // 'challenge' | 'vybs'
+  previousText: text("previous_text"),
+  editedAt: timestamp("edited_at").defaultNow(),
+});
+
+export type CommentEditHistory = typeof commentEditHistory.$inferSelect;
 
 // Challenge Likes schema
 export const challengeLikes = pgTable("challenge_likes", {
@@ -2616,6 +2639,8 @@ export const eventPhotos = pgTable("event_photos", {
   flaggedCount: integer("flagged_count").default(0).notNull(),
   likeCount: integer("like_count").default(0).notNull(), // Cached count
   viewCount: integer("view_count").default(0).notNull(), // View counter
+  isEdited: boolean("is_edited").default(false),
+  lastEditedAt: timestamp("last_edited_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

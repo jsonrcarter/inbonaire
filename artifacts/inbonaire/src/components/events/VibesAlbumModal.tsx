@@ -6,16 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { getEventCategoryLabel } from "@shared/constants";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   X,
   Heart,
@@ -35,6 +27,9 @@ import {
   AlertCircle,
   Play,
   Film,
+  Pencil,
+  Edit2,
+  Check,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
@@ -42,6 +37,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { parseContentViolationError } from "@/lib/content-moderation";
+import { ReportCommentDialog } from "@/components/reviews/ReportCommentDialog";
+import { EditHistoryDialog } from "@/components/reviews/EditHistoryDialog";
 
 interface VibesAlbumModalProps {
   open: boolean;
@@ -62,6 +59,8 @@ interface Photo {
   likeCount: number;
   viewCount: number;
   flaggedCount: number;
+  isEdited?: boolean;
+  lastEditedAt?: string;
   createdAt: string;
   uploader?: {
     id: number;
@@ -101,14 +100,6 @@ const PHOTO_GRADIENTS = [
   "from-pink-300 to-fuchsia-300 dark:from-pink-800 dark:to-fuchsia-800",
 ];
 
-const REPORT_REASONS = [
-  { value: "INAPPROPRIATE_CONTENT", label: "Inappropriate Content" },
-  { value: "NUDITY_SEXUAL", label: "Nudity or Sexual Content" },
-  { value: "SPAM_ADVERTISING", label: "Spam or Advertising" },
-  { value: "OFFENSIVE_HATEFUL", label: "Offensive or Hateful" },
-  { value: "VIOLENCE", label: "Violence" },
-  { value: "OTHER", label: "Other" },
-];
 
 const MAX_VIDEO_CLIP_SECONDS = 15;
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
@@ -136,8 +127,9 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportPhotoId, setReportPhotoId] = useState<number | null>(null);
-  const [reportReason, setReportReason] = useState('');
-  const [reportMessage, setReportMessage] = useState('');
+  const [editingCaptionId, setEditingCaptionId] = useState<number | null>(null);
+  const [editCaptionText, setEditCaptionText] = useState('');
+  const [historyPhotoId, setHistoryPhotoId] = useState<number | null>(null);
 
   const touchStartXRef = useRef<number | null>(null);
 
@@ -147,6 +139,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       setSelectedPhotoIndex(null);
       setShowUploadForm(false);
       setReportDialogOpen(false);
+      setEditingCaptionId(null);
+      setHistoryPhotoId(null);
     }
   }, [open]);
 
@@ -489,21 +483,19 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     }
   });
 
-  const flagMutation = useMutation({
-    mutationFn: async ({ photoId, reason, reasonText }: { photoId: number; reason: string; reasonText?: string }) => {
-      return await apiRequest('POST', `/api/vibes/photos/${photoId}/flag`, { reason, reasonText });
+  const captionEditMutation = useMutation({
+    mutationFn: async ({ photoId, caption }: { photoId: number; caption: string }) => {
+      const res = await apiRequest('PUT', `/api/vibes/photos/${photoId}/caption`, { caption });
+      return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Report submitted", description: "Our team will review it shortly." });
-      setReportDialogOpen(false);
-      setReportPhotoId(null);
-      setReportReason('');
-      setReportMessage('');
+      toast({ title: "Caption updated" });
+      setEditingCaptionId(null);
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
     },
     onError: () => {
-      toast({ title: "Report failed", description: "Please try again.", variant: "destructive" });
-    }
+      toast({ title: "Error", description: "Failed to update caption", variant: "destructive" });
+    },
   });
 
   const deleteMutation = useMutation({
@@ -539,15 +531,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const openReportDialog = (photoId: number) => {
     setReportPhotoId(photoId);
-    setReportReason('');
-    setReportMessage('');
     setReportDialogOpen(true);
-  };
-
-  const handleSubmitReport = () => {
-    if (!reportPhotoId || !reportReason) return;
-    if (reportReason === 'OTHER' && !reportMessage.trim()) return;
-    flagMutation.mutate({ photoId: reportPhotoId, reason: reportReason, reasonText: reportMessage || undefined });
   };
 
   const selectedPhoto = selectedPhotoIndex !== null && album?.photos ? album.photos[selectedPhotoIndex] : null;
@@ -688,10 +672,67 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                   {/* Caption, stats, actions */}
                   <div className="px-4 sm:px-6 pb-6 pt-3 max-w-2xl mx-auto w-full">
                     <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 space-y-3 border border-white/20">
-                      {selectedPhoto.caption && (
-                        <p className="text-white text-base sm:text-lg font-semibold text-center drop-shadow-sm">
-                          {selectedPhoto.caption}
-                        </p>
+                      {/* Caption with inline editing for uploader */}
+                      {editingCaptionId === selectedPhoto.id ? (
+                        <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            className="w-full bg-white/20 text-white placeholder-white/60 rounded-lg px-3 py-2 text-sm border border-white/30 focus:outline-none focus:border-white/60"
+                            value={editCaptionText}
+                            onChange={(e) => setEditCaptionText(e.target.value)}
+                            placeholder="Add a caption..."
+                            maxLength={100}
+                            autoFocus
+                          />
+                          <div className="flex justify-center gap-2">
+                            <Button
+                              size="sm"
+                              className="bg-white/20 hover:bg-white/30 text-white border-0"
+                              onClick={() => captionEditMutation.mutate({ photoId: selectedPhoto.id, caption: editCaptionText })}
+                              disabled={captionEditMutation.isPending}
+                            >
+                              {captionEditMutation.isPending ? "Saving..." : "Save"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-white hover:bg-white/20"
+                              onClick={() => setEditingCaptionId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center">
+                          {selectedPhoto.caption ? (
+                            <p className="text-white text-base sm:text-lg font-semibold drop-shadow-sm">
+                              {selectedPhoto.caption}
+                            </p>
+                          ) : null}
+                          {selectedPhoto.isEdited && (
+                            <button
+                              className="flex items-center gap-1 mx-auto mt-1 text-xs text-white/70 hover:text-white transition-colors"
+                              onClick={() => {
+                                if (user && selectedPhoto.userId === user.id) setHistoryPhotoId(selectedPhoto.id);
+                              }}
+                            >
+                              <Edit2 className="h-3 w-3" />
+                              <span>
+                                Edited{selectedPhoto.lastEditedAt ? ` · ${format(new Date(selectedPhoto.lastEditedAt), 'MMM d')}` : ''}
+                                {user && selectedPhoto.userId === user.id && <> · <span className="underline">View history</span></>}
+                              </span>
+                            </button>
+                          )}
+                          {user && selectedPhoto.userId === user.id && (
+                            <button
+                              className="flex items-center gap-1 mx-auto mt-1 text-xs text-white/60 hover:text-white transition-colors"
+                              onClick={(e) => { e.stopPropagation(); setEditCaptionText(selectedPhoto.caption || ''); setEditingCaptionId(selectedPhoto.id); }}
+                            >
+                              <Pencil className="h-3 w-3" />
+                              {selectedPhoto.caption ? 'Edit caption' : 'Add caption'}
+                            </button>
+                          )}
+                        </div>
                       )}
 
                       <div className="flex items-center justify-center gap-6 text-white text-sm font-medium">
@@ -723,7 +764,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                             Like
                           </Button>
                         )}
-                        {user && (
+                        {user && selectedPhoto.userId !== user.id && (
                           <Button
                             size="sm"
                             onClick={() => openReportDialog(selectedPhoto.id)}
@@ -1154,49 +1195,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
         </DialogContent>
       </Dialog>
 
-      {/* ─── REPORT DIALOG ─── */}
-      {reportDialogOpen && (
-        <Dialog open={reportDialogOpen} onOpenChange={(v) => !v && setReportDialogOpen(false)}>
-          <DialogContent className="max-w-sm" data-testid="dialog-report-photo">
-            <DialogTitle>Report Photo</DialogTitle>
-            <div className="space-y-4">
-              <div>
-                <Label>Reason</Label>
-                <Select value={reportReason} onValueChange={setReportReason}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a reason" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {REPORT_REASONS.map(r => (
-                      <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {reportReason === 'OTHER' && (
-                <div>
-                  <Label>Details</Label>
-                  <Input
-                    placeholder="Please describe the issue"
-                    value={reportMessage}
-                    onChange={(e) => setReportMessage(e.target.value)}
-                    maxLength={200}
-                  />
-                </div>
-              )}
-              <div className="flex gap-2 justify-end">
-                <Button variant="ghost" onClick={() => setReportDialogOpen(false)}>Cancel</Button>
-                <Button
-                  onClick={handleSubmitReport}
-                  disabled={!reportReason || (reportReason === 'OTHER' && !reportMessage.trim()) || flagMutation.isPending}
-                >
-                  {flagMutation.isPending ? 'Submitting...' : 'Submit Report'}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      <ReportCommentDialog
+        open={reportDialogOpen}
+        onOpenChange={(open) => { setReportDialogOpen(open); if (!open) setReportPhotoId(null); }}
+        endpoint={reportPhotoId !== null ? `/api/vibes/photos/${reportPhotoId}/flag` : ''}
+      />
+
+      <EditHistoryDialog
+        open={historyPhotoId !== null}
+        onOpenChange={(open) => !open && setHistoryPhotoId(null)}
+        endpoint={historyPhotoId !== null ? `/api/vibes/photos/${historyPhotoId}/edit-history` : ''}
+        title="Caption Edit History"
+      />
     </>
   );
 }

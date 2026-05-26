@@ -79,6 +79,7 @@ import LoadingFallback from "@/components/loading-fallback";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { RestaurantMap } from "@/components/restaurant-map";
+import { ChallengeCommentsSection } from "@/components/challenges/ChallengeCommentsSection";
 
 const eventGradients = [
   'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -3216,6 +3217,10 @@ export default function EventsPage() {
                       </ul>
                     </div>
                   )}
+
+                  <div className="border-t pt-4">
+                    <ChallengeCommentsSection challengeId={selectedChallenge.id} />
+                  </div>
 
                   <div className="flex items-center gap-3 pt-4 border-t">
                     <Button 
