@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { CountdownTimer } from "@/components/countdown-timer";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
@@ -299,6 +300,9 @@ function EventCard({
                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                 <span className="truncate">{event.location}</span>
               </div>
+              {event.date && new Date(event.date) > new Date() && (
+                <CountdownTimer targetDate={event.date} />
+              )}
             </div>
 
             <div className="text-xs text-muted-foreground">

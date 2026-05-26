@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { CountdownTimer } from "@/components/countdown-timer";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Input } from "@/components/ui/input";
@@ -394,6 +395,9 @@ export default function SearchPage() {
               <Calendar className="h-3.5 w-3.5" />
               <span>{formatDate(event.startDate)}</span>
             </div>
+          )}
+          {event.startDate && new Date(event.startDate) > new Date() && (
+            <CountdownTimer targetDate={event.startDate} />
           )}
           {event.location && (
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">

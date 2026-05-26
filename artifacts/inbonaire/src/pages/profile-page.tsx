@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { CountdownTimer } from "@/components/countdown-timer";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
@@ -3286,6 +3287,9 @@ export default function ProfilePage() {
                               {booking.serviceName && `${booking.serviceName} • `}
                               {format(bookingDate, 'MMM d, yyyy h:mm a')}
                             </p>
+                            {bookingDate > new Date() && (
+                              <CountdownTimer targetDate={bookingDate} className="mt-0.5" />
+                            )}
                             {isWithin12Hours && (
                               <div className="mt-1 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
                                 <Clock className="h-3 w-3" />
@@ -6672,6 +6676,12 @@ export default function ProfilePage() {
                         <div className="flex items-center gap-2 text-sm">
                           <Clock className="h-4 w-4 text-muted-foreground" />
                           <span>{format(new Date(selectedTicket.event.startDate), 'PPP p')}</span>
+                        </div>
+                      )}
+                      {selectedTicket.event?.startDate && new Date(selectedTicket.event.startDate) > new Date() && (
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <span className="text-muted-foreground">Starts in</span>
+                          <CountdownTimer targetDate={selectedTicket.event.startDate} />
                         </div>
                       )}
                       {selectedTicket.event?.location && (

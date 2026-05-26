@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, Sparkles, Tag } from "lucide-react";
 import { FlashSaleTimer } from "./flash-sale-timer";
+import { CountdownTimer } from "./countdown-timer";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
 import { useCartStore } from "@/lib/cart-store";
@@ -220,6 +221,11 @@ export function SpecialOfferCard({
               {offer.items.length} {t('food.items', 'items included')}
             </p>
           )}
+          {validUntil && (
+            <div className="flex items-center gap-1 mt-1">
+              <CountdownTimer targetDate={isFlashSaleActive && offer?.flashSaleEndTime ? offer.flashSaleEndTime : validUntil} />
+            </div>
+          )}
         </CardContent>
       </Card>
     );
@@ -333,6 +339,12 @@ export function SpecialOfferCard({
           </div>
         )}
         
+        {validUntil && (
+          <div className="flex items-center gap-1 mb-2">
+            <CountdownTimer targetDate={isFlashSaleActive && offer?.flashSaleEndTime ? offer.flashSaleEndTime : validUntil} />
+          </div>
+        )}
+
         {offer?.items && (
           <Button 
             size="sm"

@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink } from "lucide-react";
+import { CountdownTimer } from "@/components/countdown-timer";
 import { format } from "date-fns";
 import QRCode from "qrcode";
 import { cn } from "@/lib/utils";
@@ -217,6 +218,13 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                       <span data-testid="event-time">
                         {format(eventDate, "h:mm a")}
                       </span>
+                    </div>
+                  )}
+
+                  {eventDate && eventDate > new Date() && (
+                    <div className="flex items-center gap-1.5 text-sm">
+                      <span className="text-muted-foreground">Starts in</span>
+                      <CountdownTimer targetDate={eventDate} />
                     </div>
                   )}
 

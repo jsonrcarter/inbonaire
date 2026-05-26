@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
 import { FlashSaleTimer } from "./flash-sale-timer";
+import { CountdownTimer } from "./countdown-timer";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Tag } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
@@ -201,6 +202,11 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
           !deal.validUntil && (
             <p className="text-xs text-primary font-medium mt-1.5">{t('businessProfile.specialOffers', 'Limited time offer')}</p>
           )
+        )}
+        {deal.validUntil && (
+          <div className="flex items-center gap-1 mt-1.5">
+            <CountdownTimer targetDate={deal.validUntil} />
+          </div>
         )}
       </div>
     </div>
