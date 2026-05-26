@@ -2,10 +2,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch } from "lucide-react";
+import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch, Share2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
+import { useToast } from "@/hooks/use-toast";
 
 interface SpecialOfferDetailModalProps {
   isOpen: boolean;
@@ -85,8 +86,22 @@ export function SpecialOfferDetailModal({
 }: SpecialOfferDetailModalProps) {
   const [, setLocation] = useLocation();
   const { t } = useLanguage();
+  const { toast } = useToast();
   
   if (!deal) return null;
+
+  const handleShare = async () => {
+    const url = deal.business?.id
+      ? `${window.location.origin}/business/${deal.business.id}`
+      : window.location.href;
+    const shareData = { title: deal.title, text: deal.description || deal.title, url };
+    if (navigator.share && navigator.canShare?.(shareData)) {
+      try { await navigator.share(shareData); } catch (_) {}
+    } else {
+      await navigator.clipboard.writeText(url).catch(() => {});
+      toast({ title: t('common.linkCopied', 'Link copied!'), description: url });
+    }
+  };
 
   const theme = colorThemes[deal.colorTheme || "pink"] || colorThemes.pink;
   const showDietaryTags = businessType === "RESTAURANT" && deal.dietaryTags && deal.dietaryTags.length > 0;
@@ -176,14 +191,24 @@ export function SpecialOfferDetailModal({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Button
-              onClick={handleVisitPage}
-              variant="outline"
-              className={`w-full ${theme.border} ${theme.text}`}
-            >
-              <ExternalLink className="w-4 h-4 mr-2" />
-              {t('events.visitPage', 'Visit Page')}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={handleVisitPage}
+                variant="outline"
+                className={`flex-1 ${theme.border} ${theme.text}`}
+              >
+                <ExternalLink className="w-4 h-4 mr-2" />
+                {t('events.visitPage', 'Visit Page')}
+              </Button>
+              <Button
+                onClick={handleShare}
+                variant="outline"
+                className={`${theme.border} ${theme.text}`}
+                aria-label={t('common.share', 'Share')}
+              >
+                <Share2 className="w-4 h-4" />
+              </Button>
+            </div>
             <div className="flex gap-2">
               {(businessType === "SERVICE" || deal.business?.businessType === "SERVICE") ? (
                 <Button

@@ -18251,6 +18251,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/budget-menu-items', async (req, res) => {
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 14.00;
+      const priceFloor = parseFloat(req.query.minPrice as string) || 0;
       
       // Fetch menu items filtered at DB level by price and budgetEligible flag
       const dbMenuItems = await storage.getMenuItemsByMaxPrice(priceLimit);
@@ -18284,8 +18285,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           })
       );
       
-      // Only return meal items from restaurants with a valid business record
-      const mealItems = budgetItems.filter(item => item.isMeal && item.business !== null && item.business?.businessType === 'RESTAURANT');
+      // Only return meal items from restaurants with a valid business record, above the price floor
+      const mealItems = budgetItems.filter(item => {
+        if (!item.isMeal || !item.business || item.business.businessType !== 'RESTAURANT') return false;
+        if (priceFloor > 0) {
+          const itemPrice = parseFloat(String((item as any).price)) || 0;
+          if (itemPrice < priceFloor) return false;
+        }
+        return true;
+      });
       
       res.json(mealItems);
     } catch (error) {
@@ -18298,6 +18306,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/budget-products', async (req, res) => {
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
+      const priceFloor = parseFloat(req.query.minPrice as string) || 0;
 
       // Fetch products filtered at DB level by price, inStock, and isActive
       const dbProducts = await storage.getProductsByMaxPrice(priceLimit);
@@ -18314,7 +18323,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           })
       );
 
-      res.json(budgetProducts.filter(Boolean));
+      const filtered = budgetProducts.filter((p): p is NonNullable<typeof p> => {
+        if (!p) return false;
+        if (priceFloor > 0) {
+          const price = parseFloat(String((p as any).price)) || 0;
+          if (price < priceFloor) return false;
+        }
+        return true;
+      });
+      res.json(filtered);
     } catch (error) {
       logRouteError('Error fetching budget products', error, req);
       res.status(500).json({ error: 'Failed to fetch budget products' });
@@ -18325,6 +18342,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/budget-services', async (req, res) => {
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
+      const priceFloor = parseFloat(req.query.minPrice as string) || 0;
 
       const allServices = await storage.getBusinessesByType('SERVICE');
 
@@ -18351,12 +18369,20 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
 
           // Require parseable price data — exclude services with no pricing info.
-          // When both min and max are known, the max must fit within the budget.
+          // When both min and max are known, the max must fit within the budget ceiling
+          // and the service must not be priced entirely below the floor (max >= priceFloor).
           if (min !== null && !isNaN(min) && max !== null && !isNaN(max)) {
+            if (priceFloor > 0 && max < priceFloor) return false;
             return max <= priceLimit;
           }
-          if (min !== null && !isNaN(min)) return min <= priceLimit;
-          if (max !== null && !isNaN(max)) return max <= priceLimit;
+          if (min !== null && !isNaN(min)) {
+            if (priceFloor > 0 && min < priceFloor) return false;
+            return min <= priceLimit;
+          }
+          if (max !== null && !isNaN(max)) {
+            if (priceFloor > 0 && max < priceFloor) return false;
+            return max <= priceLimit;
+          }
           return false;
         })
         .map((service) => {

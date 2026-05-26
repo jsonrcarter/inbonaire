@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { X } from "lucide-react";
+import { X, Share2 } from "lucide-react";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { useAuth } from '@/hooks/use-auth';
 import { useLocation } from "wouter";
@@ -94,7 +94,7 @@ export default function FoodPage() {
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_food_budget_limit");
     const parsed = saved ? parseFloat(saved) : NaN;
-    return Number.isFinite(parsed) ? parsed : 14.00;
+    return Number.isFinite(parsed) ? Math.max(10, parsed) : 14.00;
   });
 
   useEffect(() => {
@@ -163,9 +163,9 @@ export default function FoodPage() {
 
   // Fetch budget menu items (only when budget filter is active)
   const { data: budgetMenuItems = [], isLoading: budgetItemsLoading, isError: budgetItemsError, refetch: refetchBudgetItems } = useQuery({
-    queryKey: ["/api/budget-menu-items", { maxPrice: budgetLimit }],
+    queryKey: ["/api/budget-menu-items", { minPrice: 10, maxPrice: budgetLimit }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-menu-items?maxPrice=${budgetLimit}`);
+      const res = await fetch(`/api/budget-menu-items?minPrice=10&maxPrice=${budgetLimit}`);
       if (!res.ok) throw new Error("Failed to fetch budget menu items");
       return res.json();
     },
@@ -178,7 +178,7 @@ export default function FoodPage() {
     const rawPrice = deal.dealPrice || deal.originalPrice;
     if (!rawPrice) return false;
     const price = parseFloat(rawPrice);
-    return !isNaN(price) && price <= budgetLimit;
+    return !isNaN(price) && price >= 10 && price <= budgetLimit;
   });
 
   // Handle menu item click in budget mode
@@ -412,7 +412,7 @@ export default function FoodPage() {
           {showMapView ? (
             <div className="mt-4 h-[600px] rounded-xl overflow-hidden border shadow-sm">
               <GoogleMapsProvider>
-                <RestaurantMap restaurants={filteredRestaurants} additionalLocations={allBusinessLocations} />
+                <RestaurantMap key={`map-${veganFilterActive}-${glutenFreeFilterActive}-${healthyChoiceFilterActive}-${budgetFilterActive}-${selectedCategory}-${searchQuery}`} restaurants={filteredRestaurants} additionalLocations={allBusinessLocations} />
               </GoogleMapsProvider>
             </div>
           ) : (
@@ -509,9 +509,9 @@ export default function FoodPage() {
                 <Input
                   type="number"
                   step="0.50"
-                  min="0"
+                  min="10"
                   value={budgetLimit}
-                  onChange={(e) => setBudgetLimit(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setBudgetLimit(Math.max(10, parseFloat(e.target.value) || 10))}
                   className="w-24 h-9"
                 />
               </div>
@@ -992,12 +992,34 @@ export default function FoodPage() {
                 <div key={deal.id} className="border rounded-lg p-4">
                   <h3 className="font-semibold mb-2">{deal.title}</h3>
                   <p className="text-sm text-muted-foreground mb-2">{deal.description}</p>
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-2 flex-wrap">
                     <Badge variant="secondary">{deal.businessName}</Badge>
-                    <Button size="sm" onClick={() => {
-                      setShowSponsoredPopup(false);
-                      if (deal.businessId) navigate(`/business/${deal.businessId}`);
-                    }}>{t('common.viewDetails')}</Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5"
+                        onClick={async () => {
+                          const url = deal.businessId
+                            ? `${window.location.origin}/business/${deal.businessId}`
+                            : window.location.href;
+                          const shareData = { title: deal.title, text: deal.description || deal.title, url };
+                          if (navigator.share && navigator.canShare?.(shareData)) {
+                            try { await navigator.share(shareData); } catch (_) {}
+                          } else {
+                            await navigator.clipboard.writeText(url).catch(() => {});
+                            toast({ title: t('common.linkCopied', 'Link copied!'), description: url });
+                          }
+                        }}
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        {t('common.share', 'Share')}
+                      </Button>
+                      <Button size="sm" onClick={() => {
+                        setShowSponsoredPopup(false);
+                        if (deal.businessId) navigate(`/business/${deal.businessId}`);
+                      }}>{t('common.viewDetails')}</Button>
+                    </div>
                   </div>
                 </div>
               ))}

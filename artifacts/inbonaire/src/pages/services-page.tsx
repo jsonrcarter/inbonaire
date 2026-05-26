@@ -115,11 +115,11 @@ function BudgetFilterControl({ active, onToggle, limit, onLimitChange, presets, 
       </div>
       {active && (
         <div className="flex items-center gap-3 px-1">
-          <span className="text-xs text-muted-foreground w-6">$5</span>
+          <span className="text-xs text-muted-foreground w-6">$10</span>
           <Slider
             value={[limit]}
             onValueChange={([val]) => onLimitChange(val)}
-            min={5}
+            min={10}
             max={150}
             step={5}
             className="flex-1"
@@ -165,7 +165,7 @@ export default function ServicesPage() {
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_services_budget_limit");
     const parsed = saved ? Number(saved) : 25;
-    return Number.isFinite(parsed) && parsed >= 5 && parsed <= 150 ? parsed : 25;
+    return Number.isFinite(parsed) && parsed >= 10 && parsed <= 150 ? parsed : 25;
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [, navigate] = useLocation();
@@ -281,9 +281,9 @@ export default function ServicesPage() {
 
   // Fetch budget services from API (enabled only when budget filter is active)
   const { data: budgetServices = [] } = useQuery<any[]>({
-    queryKey: ["/api/budget-services", { maxPrice: budgetLimit }],
+    queryKey: ["/api/budget-services", { minPrice: 10, maxPrice: budgetLimit }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-services?maxPrice=${budgetLimit}`);
+      const res = await fetch(`/api/budget-services?minPrice=10&maxPrice=${budgetLimit}`);
       if (!res.ok) throw new Error("Failed to fetch budget services");
       return res.json();
     },

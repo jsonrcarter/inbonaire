@@ -29,7 +29,7 @@ import { LegalFooterLinks } from "@/components/legal-footer-links";
 
 import { BusinessCard } from "@/components/business-card";
 
-const MIN_PRICE = 0;
+const MIN_PRICE = 10;
 const MAX_PRICE = 100;
 const BUDGET_PRESETS = [10, 15, 25, 50, 75];
 
@@ -54,7 +54,8 @@ export default function ShoppingPage() {
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_shop_budget_limit");
-    return saved ? Number(saved) : 25;
+    const parsed = saved ? Number(saved) : 25;
+    return Math.max(10, Number.isFinite(parsed) ? parsed : 25);
   });
 
   useEffect(() => {
@@ -134,9 +135,9 @@ export default function ShoppingPage() {
 
   // Fetch budget products (only when budget filter is active)
   const { data: budgetProducts = [], isLoading: budgetProductsLoading, isError: budgetProductsError, refetch: refetchBudgetProducts } = useQuery<any[]>({
-    queryKey: ["/api/budget-products", { maxPrice: budgetLimit }],
+    queryKey: ["/api/budget-products", { minPrice: 10, maxPrice: budgetLimit }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-products?maxPrice=${budgetLimit}`);
+      const res = await fetch(`/api/budget-products?minPrice=10&maxPrice=${budgetLimit}`);
       if (!res.ok) throw new Error("Failed to fetch budget products");
       return res.json();
     },
@@ -151,7 +152,7 @@ export default function ShoppingPage() {
         const rawPrice = deal.dealPrice || deal.originalPrice;
         if (!rawPrice) return false;
         const price = parseFloat(rawPrice);
-        return !isNaN(price) && price <= budgetLimit;
+        return !isNaN(price) && price >= 10 && price <= budgetLimit;
       });
     }
     return result;
@@ -393,11 +394,11 @@ export default function ShoppingPage() {
             </div>
             {budgetFilterActive && (
               <div className="flex items-center gap-3 px-1">
-                <span className="text-xs text-muted-foreground w-6">$5</span>
+                <span className="text-xs text-muted-foreground w-6">$10</span>
                 <Slider
                   value={[budgetLimit]}
                   onValueChange={([val]) => setBudgetLimit(val)}
-                  min={5}
+                  min={10}
                   max={100}
                   step={5}
                   className="flex-1"
