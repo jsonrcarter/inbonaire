@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { useDraftState } from '@/hooks/use-draft-state';
+import { useAuth } from '@/hooks/use-auth';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useUpload } from '@/hooks/use-upload';
-import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload, Video } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload, Video, RotateCcw } from 'lucide-react';
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 const LISTING_TYPES = [
@@ -290,6 +292,26 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const isFree = isAdmin || isFounder;
   const isEditing = !!editListing;
   const isTourType = TOUR_TYPE_VALUES.includes(listingType);
+
+  const { user } = useAuth();
+  const { hasDraft, saveDraft, clearDraft } = useDraftState({
+    userId: user?.id,
+    formType: 'tour_listing',
+    isOpen: open && !isEditing,
+    onRestore: (draft: any) => {
+      if (isEditing) return;
+      if (draft.title != null) setTitle(draft.title);
+      if (draft.description != null) setDescription(draft.description);
+      if (draft.listingType != null) setListingType(draft.listingType);
+      if (draft.location != null) setLocation(draft.location);
+      if (draft.linkedBusinessId != null) setLinkedBusinessId(draft.linkedBusinessId);
+    },
+  });
+
+  useEffect(() => {
+    if (isEditing || !open) return;
+    saveDraft({ title, description, listingType, location, linkedBusinessId } as Record<string, unknown>);
+  }, [title, description, listingType, location, linkedBusinessId, open, isEditing]);
   const hasLinkedBusiness = linkedBusinessId && linkedBusinessId !== 'none';
 
   const { data: serviceBusinesses } = useQuery<ServiceBusiness[]>({
@@ -360,6 +382,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
         queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
         queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
         queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
+        clearDraft();
         resetForm();
         if (!isEditing) setActiveTab('manage');
         setShowPaymentStep(false);
@@ -381,6 +404,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
+      clearDraft();
       resetForm();
       if (!isEditing) setActiveTab('manage');
     },
@@ -629,7 +653,14 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
     }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Tours & Attractions Listings</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            Tours & Attractions Listings
+            {hasDraft && !isEditing && activeTab === 'create' && (
+              <Badge variant="secondary" className="ml-1 text-xs font-normal">
+                Resuming draft
+              </Badge>
+            )}
+          </DialogTitle>
         </DialogHeader>
 
         {showPaymentStep ? (
@@ -693,20 +724,34 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                 </p>
               </div>
 
-              <Button 
-                onClick={handleSubmit} 
-                disabled={isPending}
-                className="w-full"
-              >
-                {isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : !isFree ? (
-                  <CreditCard className="h-4 w-4 mr-2" />
-                ) : (
-                  <Plus className="h-4 w-4 mr-2" />
+              <div className="flex gap-2">
+                {hasDraft && !isEditing && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground text-xs shrink-0"
+                    onClick={() => { clearDraft(); resetForm(); }}
+                  >
+                    <RotateCcw className="h-3 w-3 mr-1" />
+                    Clear draft
+                  </Button>
                 )}
-                {!isFree ? `Pay $${tourListingFee} & Create Listing` : 'Create Listing'}
-              </Button>
+                <Button 
+                  onClick={handleSubmit} 
+                  disabled={isPending}
+                  className="flex-1"
+                >
+                  {isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : !isFree ? (
+                    <CreditCard className="h-4 w-4 mr-2" />
+                  ) : (
+                    <Plus className="h-4 w-4 mr-2" />
+                  )}
+                  {!isFree ? `Pay $${tourListingFee} & Create Listing` : 'Create Listing'}
+                </Button>
+              </div>
             </TabsContent>
 
             <TabsContent value="manage" className="space-y-4 mt-4">

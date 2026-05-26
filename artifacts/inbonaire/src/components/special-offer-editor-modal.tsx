@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useDraftState } from "@/hooks/use-draft-state";
+import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,8 @@ import {
   Megaphone,
   Store,
   ExternalLink,
-  ShoppingCart
+  ShoppingCart,
+  RotateCcw
 } from "lucide-react";
 
 interface SpecialOfferEditorModalProps {
@@ -180,6 +183,33 @@ export function SpecialOfferEditorModal({
     setPreviewTab("card");
   };
 
+  const { user } = useAuth();
+  const { hasDraft, saveDraft, clearDraft } = useDraftState({
+    userId: user?.id,
+    formType: 'special_offer',
+    isOpen: isOpen && !isEditing,
+    onRestore: (draft: any) => {
+      if (isEditing) return;
+      if (draft.title != null) setTitle(draft.title);
+      if (draft.description != null) setDescription(draft.description);
+      if (draft.discount != null) setDiscount(draft.discount);
+      if (draft.originalPrice != null) setOriginalPrice(draft.originalPrice);
+      if (draft.dealPrice != null) setDealPrice(draft.dealPrice);
+      if (draft.durationDays != null) setDurationDays(draft.durationDays);
+      if (draft.isGiftable != null) setIsGiftable(draft.isGiftable);
+      if (draft.selectedDietaryTags != null) setSelectedDietaryTags(draft.selectedDietaryTags);
+      if (draft.colorTheme != null) setColorTheme(draft.colorTheme);
+    },
+  });
+
+  useEffect(() => {
+    if (isEditing || !isOpen) return;
+    saveDraft({
+      title, description, discount, originalPrice, dealPrice,
+      durationDays, isGiftable, selectedDietaryTags, colorTheme,
+    } as Record<string, unknown>);
+  }, [title, description, discount, originalPrice, dealPrice, durationDays, isGiftable, selectedDietaryTags, colorTheme, isOpen, isEditing]);
+
   const totalCost = durationDays === 30 ? FLAT_RATE_30_DAYS : durationDays * PRICE_PER_DAY;
   const canAffordWithWallet = userWalletBalance >= totalCost;
   const canAffordWithCredit = userAdCredit >= totalCost;
@@ -249,6 +279,7 @@ export function SpecialOfferEditorModal({
     onSuccess: () => {
       toast({ title: "Special Offer Created", description: `Your offer will run for ${durationDays} day(s). Total cost: $${totalCost.toFixed(2)}` });
       queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}/deals`] });
+      clearDraft();
       onSuccess?.();
       onClose();
       resetForm();
@@ -344,6 +375,11 @@ export function SpecialOfferEditorModal({
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             {isEditing ? "Edit Special Offer" : "Create Special Offer"}
+            {hasDraft && !isEditing && (
+              <Badge variant="secondary" className="ml-1 text-xs font-normal">
+                Resuming draft
+              </Badge>
+            )}
           </DialogTitle>
           <DialogDescription>
             {isEditing
@@ -583,6 +619,18 @@ export function SpecialOfferEditorModal({
                 <Button variant="destructive" onClick={() => deleteMutation.mutate()} disabled={isPending} className="mr-auto" size="sm">
                   <Trash2 className="w-4 h-4 mr-2" />
                   Delete
+                </Button>
+              )}
+              {hasDraft && !isEditing && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mr-auto text-muted-foreground text-xs"
+                  onClick={() => { clearDraft(); resetForm(); }}
+                >
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Clear draft
                 </Button>
               )}
               <Button variant="outline" onClick={onClose} disabled={isPending || isUploadingImage} size="sm">

@@ -1,4 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useDraftState } from '@/hooks/use-draft-state';
+import { useAuth } from '@/hooks/use-auth';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { BarcodeScanner, BarcodeData } from '@/components/barcode-scanner';
 import { PasscodeDialog } from '@/components/passcode-dialog';
@@ -57,7 +59,8 @@ import {
   Pencil,
   Trash2,
   ImagePlus,
-  ShoppingBag
+  ShoppingBag,
+  RotateCcw
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
@@ -191,6 +194,30 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
 
   const businessId = businessAccount?.businessId;
+  const { user } = useAuth();
+
+  const { hasDraft: hasInventoryDraft, saveDraft: saveInventoryDraft, clearDraft: clearInventoryDraft } = useDraftState({
+    userId: user?.id,
+    formType: 'inventory_item',
+    isOpen: showAddItemDialog,
+    onRestore: (draft: any) => {
+      if (draft.name != null) addItemForm.setValue('name', draft.name);
+      if (draft.category != null) addItemForm.setValue('category', draft.category);
+      if (draft.quantity != null) addItemForm.setValue('quantity', draft.quantity);
+      if (draft.unit != null) addItemForm.setValue('unit', draft.unit);
+      if (draft.supplier != null) addItemForm.setValue('supplier', draft.supplier);
+      if (draft.barcode != null) addItemForm.setValue('barcode', draft.barcode);
+      if (draft.reorderPoint != null) addItemForm.setValue('reorderPoint', draft.reorderPoint);
+      if (draft.price != null) addItemForm.setValue('price', draft.price);
+    },
+  });
+
+  const watchedInventoryFields = addItemForm.watch();
+  useEffect(() => {
+    if (!showAddItemDialog) return;
+    saveInventoryDraft(watchedInventoryFields as Record<string, unknown>);
+  }, [watchedInventoryFields, showAddItemDialog]);
+
   const { data: rawInventoryItems = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/business', businessId, 'inventory'],
     queryFn: async () => {
@@ -374,6 +401,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
       });
       
       queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+      clearInventoryDraft();
       setShowAddItemDialog(false);
       addItemForm.reset();
     } catch (error) {
@@ -1387,7 +1415,14 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
       <Dialog open={showAddItemDialog} onOpenChange={setShowAddItemDialog}>
         <DialogContent className="sm:max-w-lg bg-background">
           <DialogHeader>
-            <DialogTitle>{t('business.inventory.addInventoryItem', 'Add Inventory Item')}</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              {t('business.inventory.addInventoryItem', 'Add Inventory Item')}
+              {hasInventoryDraft && (
+                <Badge variant="secondary" className="ml-1 text-xs font-normal">
+                  Resuming draft
+                </Badge>
+              )}
+            </DialogTitle>
             <DialogDescription>
               {t('business.inventory.addNewItem', 'Add a new item to your inventory')}
             </DialogDescription>
@@ -1539,6 +1574,18 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                 />
               </div>
               <DialogFooter>
+                {hasInventoryDraft && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mr-auto text-muted-foreground text-xs"
+                    onClick={() => { clearInventoryDraft(); addItemForm.reset(); }}
+                  >
+                    <RotateCcw className="h-3 w-3 mr-1" />
+                    {t('common.clearDraft', 'Clear draft')}
+                  </Button>
+                )}
                 <Button type="button" variant="outline" onClick={() => setShowAddItemDialog(false)}>
                   {t('common.cancel', 'Cancel')}
                 </Button>

@@ -1,6 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { parseContentViolationError } from "@/lib/content-moderation";
+import { useDraftState } from "@/hooks/use-draft-state";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +19,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, Upload, Plus, X, Trash2 } from "lucide-react";
+import { Loader2, Upload, Plus, X, Trash2, RotateCcw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/hooks/use-language";
 
 const PREDEFINED_SIZES = ['Baby', 'Toddler', 'Kids', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
@@ -40,7 +43,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
   const { toast } = useToast();
   const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+  const DRAFT_TYPE = `listing_${businessType}`;
+  const { user } = useAuth();
+
   const { data: productCategories = [] } = useQuery<ProductCategory[]>({
     queryKey: ['/api/business', businessId, 'product-categories'],
     queryFn: async () => {
@@ -70,6 +75,20 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     enableSizeOptions: false,
     sizeVariants: [] as { name: string; price: string; quantity: string }[]
   });
+
+  const { hasDraft, saveDraft, clearDraft } = useDraftState({
+    userId: user?.id,
+    formType: DRAFT_TYPE,
+    isOpen,
+    onRestore: (draft) => {
+      setFormData((prev) => ({ ...prev, ...draft }));
+    },
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    saveDraft(formData as Record<string, unknown>);
+  }, [formData, isOpen]);
 
   const getEndpoint = () => {
     switch (businessType) {
@@ -119,6 +138,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
           variant: "destructive"
         });
       }
+      clearDraft();
       resetForm();
       onClose();
     },
@@ -340,6 +360,11 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5" />
             {getTitle()}
+            {hasDraft && (
+              <Badge variant="secondary" className="ml-1 text-xs font-normal">
+                Resuming draft
+              </Badge>
+            )}
           </DialogTitle>
           <DialogDescription>
             Fill in the details below to add a new item to your catalog
@@ -631,6 +656,18 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
         </div>
 
         <DialogFooter className="gap-2">
+          {hasDraft && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mr-auto text-muted-foreground text-xs"
+              onClick={() => { clearDraft(); resetForm(); }}
+            >
+              <RotateCcw className="h-3 w-3 mr-1" />
+              Clear draft
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>

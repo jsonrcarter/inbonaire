@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useDraftState } from '@/hooks/use-draft-state';
+import { useAuth } from '@/hooks/use-auth';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +24,7 @@ import {
   Package,
   Link2,
   Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import { ModifierLinkSection } from './modifier-link-section';
 
@@ -144,6 +147,7 @@ export function MenuItemForm({
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
       toast({ title: t('common.success', 'Success'), description: t('business.menu.itemCreated', 'Menu item created successfully') });
+      clearDraft();
       onSuccess();
     },
     onError: (error: Error) => {
@@ -205,6 +209,27 @@ export function MenuItemForm({
   const priceSmall = form.watch('priceSmall');
   const priceLarge = form.watch('priceLarge');
   const displayPriceOption = form.watch('displayPriceOption');
+
+  const { user } = useAuth();
+  const { hasDraft, saveDraft, clearDraft } = useDraftState({
+    userId: user?.id,
+    formType: 'menu_item',
+    isOpen: !isEditing,
+    onRestore: (draft: any) => {
+      if (isEditing) return;
+      Object.entries(draft).forEach(([key, value]) => {
+        if (value != null) {
+          form.setValue(key as any, value as any);
+        }
+      });
+    },
+  });
+
+  const watchedMenuFields = form.watch();
+  useEffect(() => {
+    if (isEditing) return;
+    saveDraft(watchedMenuFields as Record<string, unknown>);
+  }, [watchedMenuFields, isEditing]);
 
   const toggleDietaryTag = (tag: string) => {
     const current = form.getValues('dietaryTags');
@@ -743,6 +768,18 @@ export function MenuItemForm({
         />
 
         <DialogFooter>
+          {hasDraft && !isEditing && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mr-auto text-muted-foreground text-xs"
+              onClick={() => { clearDraft(); form.reset(); }}
+            >
+              <RotateCcw className="h-3 w-3 mr-1" />
+              {t('common.clearDraft', 'Clear draft')}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onCancel}>
             {t('common.cancel', 'Cancel')}
           </Button>

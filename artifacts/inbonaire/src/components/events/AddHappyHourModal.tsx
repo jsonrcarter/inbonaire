@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { useDraftState } from '@/hooks/use-draft-state';
+import { useAuth } from '@/hooks/use-auth';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { uploadToServer } from '@/lib/upload';
-import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent, ImageIcon, X } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Beer, Clock, MapPin, Percent, ImageIcon, X, RotateCcw } from 'lucide-react';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -61,6 +63,30 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
   const [location, setLocation] = useState('');
   const [selectedBusinessId, setSelectedBusinessId] = useState('');
   const isEditing = !!editListing;
+  const { user } = useAuth();
+
+  const { hasDraft, saveDraft, clearDraft } = useDraftState({
+    userId: user?.id,
+    formType: 'happy_hour',
+    isOpen: open && !isEditing,
+    onRestore: (draft: any) => {
+      if (isEditing) return;
+      if (draft.title != null) setTitle(draft.title);
+      if (draft.description != null) setDescription(draft.description);
+      if (draft.startTime != null) setStartTime(draft.startTime);
+      if (draft.endTime != null) setEndTime(draft.endTime);
+      if (draft.selectedDays != null) setSelectedDays(draft.selectedDays);
+      if (draft.drinkSpecials != null) setDrinkSpecials(draft.drinkSpecials);
+      if (draft.foodSpecials != null) setFoodSpecials(draft.foodSpecials);
+      if (draft.discountPercentage != null) setDiscountPercentage(draft.discountPercentage);
+      if (draft.location != null) setLocation(draft.location);
+    },
+  });
+
+  useEffect(() => {
+    if (isEditing || !open) return;
+    saveDraft({ title, description, startTime, endTime, selectedDays, drinkSpecials, foodSpecials, discountPercentage, location } as Record<string, unknown>);
+  }, [title, description, startTime, endTime, selectedDays, drinkSpecials, foodSpecials, discountPercentage, location, open, isEditing]);
 
   useEffect(() => {
     return () => {
@@ -109,6 +135,7 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
       toast({ title: 'Success', description: 'Happy hour listing created' });
       queryClient.invalidateQueries({ queryKey: ['/api/happy-hour'] });
       queryClient.invalidateQueries({ queryKey: ['/api/happy-hour/my'] });
+      clearDraft();
       resetForm();
       if (!isEditing) setActiveTab('manage');
     },
@@ -391,6 +418,11 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
           <DialogTitle className="flex items-center gap-2">
             <Beer className="h-5 w-5 text-amber-500" />
             Happy Hour Listings
+            {hasDraft && !isEditing && activeTab === 'create' && (
+              <Badge variant="secondary" className="ml-1 text-xs font-normal">
+                Resuming draft
+              </Badge>
+            )}
           </DialogTitle>
         </DialogHeader>
 
@@ -402,10 +434,24 @@ export function AddHappyHourModal({ open, onOpenChange, isAdmin, editListing }: 
 
           <TabsContent value="create" className="space-y-4 mt-4">
             {renderFormFields()}
-            <Button onClick={handleSubmit} disabled={isPending} className="w-full">
-              {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
-              Create Listing
-            </Button>
+            <div className="flex gap-2">
+              {hasDraft && !isEditing && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground text-xs"
+                  onClick={() => { clearDraft(); resetForm(); }}
+                >
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Clear draft
+                </Button>
+              )}
+              <Button onClick={handleSubmit} disabled={isPending} className="flex-1">
+                {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                Create Listing
+              </Button>
+            </div>
           </TabsContent>
 
           <TabsContent value="manage" className="space-y-4 mt-4">
