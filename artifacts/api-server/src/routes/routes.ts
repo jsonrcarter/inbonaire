@@ -5218,6 +5218,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         paymentStatus: 'PENDING'
       });
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_SPECIAL_OFFER_PAYMENT_INTENT', {
+          dealId: deal.id,
+          dealTitle: deal.title,
+          totalCost,
+          durationDays,
+        }).catch(() => {});
+      }
+
       res.json({
         paymentIntentId: `wallet_preview_${deal.id}`,
         amount: totalCost,
@@ -5316,6 +5325,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const updatedDeal = await storage.getDeal(deal.id);
       logger.info(`Special offer ${deal.id} activated via wallet deduction by user ${req.user!.id}`);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_SPECIAL_OFFER_CONFIRM_PAYMENT', {
+          dealId: deal.id,
+          dealTitle: deal.title,
+          paymentMethod,
+          totalCost,
+          durationDays,
+        }).catch(() => {});
+      }
 
       res.json({
         success: true,
@@ -11267,6 +11286,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         delete updateData.tableId;
       }
       const updated = await storage.updateWaitlistEntry(id, updateData);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_WAITLIST_ENTRY_UPDATE', {
+          entryId: id,
+          changes: req.body,
+        }).catch(() => {});
+      }
+
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating waitlist entry', error, req);
@@ -11290,6 +11317,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       const entry = waitlist.find((e: any) => e.id === id);
       if (!entry) return res.status(404).json({ message: "Waitlist entry not found for this business" });
       await storage.removeFromWaitlist(id);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_WAITLIST_ENTRY_DELETE', {
+          entryId: id,
+        }).catch(() => {});
+      }
+
       res.status(204).send();
     } catch (error) {
       logRouteError('Error removing from waitlist', error, req);
@@ -16720,8 +16754,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateUser(req.user!.id, { bannerImage: url });
       } else if (type === 'business-logo' && businessId) {
         await storage.updateBusiness(parseInt(businessId), { logoUrl: url });
+        if (userRole === 'SUPERADMIN') {
+          const bizForAudit = await storage.getBusiness(parseInt(businessId));
+          if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
+            logSuperadminBusinessEdit(req, parseInt(businessId), bizForAudit.name, 'SUPERADMIN_BUSINESS_LOGO_UPLOAD', { url }).catch(() => {});
+          }
+        }
       } else if (type === 'business-cover' && businessId) {
         await storage.updateBusiness(parseInt(businessId), { imageUrl: url });
+        if (userRole === 'SUPERADMIN') {
+          const bizForAudit = await storage.getBusiness(parseInt(businessId));
+          if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
+            logSuperadminBusinessEdit(req, parseInt(businessId), bizForAudit.name, 'SUPERADMIN_BUSINESS_COVER_UPLOAD', { url }).catch(() => {});
+          }
+        }
       }
 
       res.json({ 

@@ -5590,6 +5590,12 @@ function BusinessEditHistoryTab() {
       SUPERADMIN_GALLERY_PHOTO_ADD: "Gallery Photo Add",
       SUPERADMIN_GALLERY_PHOTO_DELETE: "Gallery Photo Delete",
       SUPERADMIN_RENTAL_ACCESS_PURCHASE: "Rental Access Purchase",
+      SUPERADMIN_BUSINESS_LOGO_UPLOAD: "Logo File Upload",
+      SUPERADMIN_BUSINESS_COVER_UPLOAD: "Cover Image Upload",
+      SUPERADMIN_SPECIAL_OFFER_PAYMENT_INTENT: "Special Offer Payment Intent",
+      SUPERADMIN_SPECIAL_OFFER_CONFIRM_PAYMENT: "Special Offer Payment Confirmed",
+      SUPERADMIN_WAITLIST_ENTRY_UPDATE: "Waitlist Entry Update",
+      SUPERADMIN_WAITLIST_ENTRY_DELETE: "Waitlist Entry Delete",
     };
     return map[action] ?? action.replace(/^SUPERADMIN_/, "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   }
