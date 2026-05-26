@@ -3701,6 +3701,27 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Business not found" });
       }
 
+      // Subscription visibility enforcement for non-admin users
+      const isAdminUser = req.isAuthenticated() && ['ADMIN', 'SUPERADMIN'].includes((req.user as any)?.role || '');
+      if (!isAdminUser) {
+        const now = new Date();
+        const subStatus = (business as any).subscriptionStatus;
+        const isInFreeTrial = (business as any).isInFreeTrial && (business as any).trialEndsAt && now < new Date((business as any).trialEndsAt);
+        const isFreeGrant = (business as any).isFreeSubscription && (!(business as any).freeSubscriptionUntil || now < new Date((business as any).freeSubscriptionUntil));
+        const inGracePeriod = (business as any).subscriptionGracePeriodEnd && now < new Date((business as any).subscriptionGracePeriodEnd);
+        const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
+        if (!isActive) {
+          return res.json({
+            id: business.id,
+            name: business.name,
+            businessType: business.businessType,
+            logoUrl: (business as any).logoUrl || null,
+            imageUrl: (business as any).imageUrl || null,
+            inactive: true,
+          });
+        }
+      }
+
       const categories = await storage.getBusinessCategories(id);
       const hours = await storage.getBusinessHours(id);
       const reviews = await storage.getReviewsByBusiness(id);
@@ -10538,6 +10559,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Cannot create a booking in the past" });
       }
 
+      // Block bookings for businesses with inactive subscriptions
+      if (req.body.businessId) {
+        const bookingBusiness = await storage.getBusiness(Number(req.body.businessId));
+        if (bookingBusiness) {
+          const now = new Date();
+          const subStatus = (bookingBusiness as any).subscriptionStatus;
+          const isInFreeTrial = (bookingBusiness as any).isInFreeTrial && (bookingBusiness as any).trialEndsAt && now < new Date((bookingBusiness as any).trialEndsAt);
+          const isFreeGrant = (bookingBusiness as any).isFreeSubscription && (!(bookingBusiness as any).freeSubscriptionUntil || now < new Date((bookingBusiness as any).freeSubscriptionUntil));
+          const inGracePeriod = (bookingBusiness as any).subscriptionGracePeriodEnd && now < new Date((bookingBusiness as any).subscriptionGracePeriodEnd);
+          const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
+          if (!isActive) {
+            return res.status(403).json({ message: "This business is not currently accepting bookings" });
+          }
+        }
+      }
+
       // Block bookings when the business has no hours configured for the requested day
       if (req.body.businessId) {
         const configuredHours = await storage.getBusinessHours(Number(req.body.businessId));
@@ -12306,6 +12343,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const business = await storage.getBusiness(businessId);
+
+      // Block orders for businesses with inactive subscriptions
+      if (business) {
+        const now = new Date();
+        const subStatus = (business as any).subscriptionStatus;
+        const isInFreeTrial = (business as any).isInFreeTrial && (business as any).trialEndsAt && now < new Date((business as any).trialEndsAt);
+        const isFreeGrant = (business as any).isFreeSubscription && (!(business as any).freeSubscriptionUntil || now < new Date((business as any).freeSubscriptionUntil));
+        const inGracePeriod = (business as any).subscriptionGracePeriodEnd && now < new Date((business as any).subscriptionGracePeriodEnd);
+        const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
+        if (!isActive) {
+          return res.status(403).json({ error: "This business is not currently accepting orders" });
+        }
+      }
+
       const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * taxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '3.50')) : 0;
@@ -23443,18 +23494,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         inFreeTrial: inFreeTrial.length,
         expiredTrials: expiredTrials.length,
         businessesByType: byType,
-        businesses: allBusinesses.map(b => ({
-          id: b.id,
-          name: b.name,
-          businessType: b.businessType,
-          subscriptionStatus: (b as any).subscriptionStatus || 'inactive',
-          subscriptionType: (b as any).subscriptionType || 'NONE',
-          isInFreeTrial: (b as any).isInFreeTrial || false,
-          trialEndsAt: (b as any).trialEndsAt,
-          subscriptionStartDate: (b as any).subscriptionStartDate,
-          isFreeSubscription: (b as any).isFreeSubscription || false,
-          freeSubscriptionUntil: (b as any).freeSubscriptionUntil || null,
-          ownerId: b.ownerId,
+        businesses: await Promise.all(allBusinesses.map(async b => {
+          let ownerStatus: string | null = null;
+          if (b.ownerId) {
+            try {
+              const owner = await storage.getUser(b.ownerId);
+              ownerStatus = owner?.status || null;
+            } catch {}
+          }
+          return {
+            id: b.id,
+            name: b.name,
+            businessType: b.businessType,
+            subscriptionStatus: (b as any).subscriptionStatus || 'inactive',
+            subscriptionType: (b as any).subscriptionType || 'NONE',
+            isInFreeTrial: (b as any).isInFreeTrial || false,
+            trialEndsAt: (b as any).trialEndsAt,
+            subscriptionStartDate: (b as any).subscriptionStartDate,
+            isFreeSubscription: (b as any).isFreeSubscription || false,
+            freeSubscriptionUntil: (b as any).freeSubscriptionUntil || null,
+            ownerId: b.ownerId,
+            ownerStatus,
+            createdAt: (b as any).createdAt || null,
+          };
         }))
       });
     } catch (error: any) {

@@ -59,7 +59,7 @@ import {
   Key
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -325,14 +325,6 @@ export default function AdminDashboardPage() {
                 <Users className="h-4 w-4" />
                 <span className="hidden sm:inline">{t('admin.users', 'Users')}</span>
               </TabsTrigger>
-              <TabsTrigger value="businesses" className="flex items-center gap-1 text-xs sm:text-sm">
-                <Building2 className="h-4 w-4" />
-                <span className="hidden sm:inline">{t('admin.businesses', 'Businesses')}</span>
-              </TabsTrigger>
-              <TabsTrigger value="drivers" className="flex items-center gap-1 text-xs sm:text-sm">
-                <Truck className="h-4 w-4" />
-                <span className="hidden sm:inline">Drivers</span>
-              </TabsTrigger>
               {user?.role === 'SUPERADMIN' && (
                 <TabsTrigger value="subscriptions" className="flex items-center gap-1 text-xs sm:text-sm">
                   <Crown className="h-4 w-4" />
@@ -394,14 +386,6 @@ export default function AdminDashboardPage() {
 
           <TabsContent value="users">
             <UserManagementTab />
-          </TabsContent>
-
-          <TabsContent value="businesses">
-            <BusinessManagementTab />
-          </TabsContent>
-
-          <TabsContent value="drivers">
-            <DriversManagementTab />
           </TabsContent>
 
           {user?.role === 'SUPERADMIN' && (
@@ -471,6 +455,7 @@ function UserManagementTab() {
   const isSuperAdmin = currentUser?.role === 'SUPERADMIN';
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("newest");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [userDetailsDialogOpen, setUserDetailsDialogOpen] = useState(false);
@@ -540,13 +525,21 @@ function UserManagementTab() {
     },
   });
 
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter === "all" || user.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
+  const filteredUsers = users
+    .filter((user) => {
+      const matchesSearch =
+        user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        user.email.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesRole = roleFilter === "all" || user.role === roleFilter;
+      return matchesSearch && matchesRole;
+    })
+    .sort((a, b) => {
+      if (sortOrder === "id_asc") return a.id - b.id;
+      if (sortOrder === "oldest") {
+        return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      }
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
 
   return (
     <Card>
@@ -585,6 +578,16 @@ function UserManagementTab() {
               <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
               <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
               <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortOrder} onValueChange={setSortOrder}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest → Oldest</SelectItem>
+              <SelectItem value="oldest">Oldest → Newest</SelectItem>
+              <SelectItem value="id_asc">Profile ID: Low → High</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -647,6 +650,16 @@ function UserManagementTab() {
                           >
                             <Link href={`/profile/${user.id}`}>
                               <ExternalLink className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            title="Send Message"
+                          >
+                            <Link href={`/messages?userId=${user.id}`}>
+                              <MessageSquare className="h-4 w-4" />
                             </Link>
                           </Button>
                           <Button
@@ -2679,10 +2692,40 @@ function SubscriptionManagementTab() {
     sendBreakMutation.mutate(payload);
   };
 
+  const suspendBizMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      return await apiRequest('POST', `/api/admin/users/${userId}/suspend`);
+    },
+    onSuccess: () => {
+      toast({ title: 'Business owner suspended successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+    },
+    onError: () => {
+      toast({ title: 'Failed to suspend business owner', variant: 'destructive' });
+    },
+  });
+
+  const unsuspendBizMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      return await apiRequest('POST', `/api/admin/users/${userId}/unsuspend`);
+    },
+    onSuccess: () => {
+      toast({ title: 'Business owner unsuspended successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+    },
+    onError: () => {
+      toast({ title: 'Failed to unsuspend business owner', variant: 'destructive' });
+    },
+  });
+
   const businesses = overview?.businesses || [];
-  const filteredBusinesses = businesses.filter((b: any) =>
-    b.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredBusinesses = businesses
+    .filter((b: any) => b.name?.toLowerCase().includes(searchQuery.toLowerCase()))
+    .sort((a: any, b: any) => {
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : a.id;
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : b.id;
+      return bTime - aTime;
+    });
 
   if (isLoading) {
     return (
@@ -2895,6 +2938,7 @@ function SubscriptionManagementTab() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-16">Account ID</TableHead>
                     <TableHead>Business</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
@@ -2906,6 +2950,7 @@ function SubscriptionManagementTab() {
                 <TableBody>
                   {filteredBusinesses.map((biz: any) => (
                     <TableRow key={biz.id}>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{biz.ownerId ?? '-'}</TableCell>
                       <TableCell className="font-medium">{biz.name}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
@@ -2944,6 +2989,16 @@ function SubscriptionManagementTab() {
                           <Button
                             variant="outline"
                             size="sm"
+                            asChild
+                            title="View business profile"
+                          >
+                            <Link href={`/business/${biz.id}`}>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => openTierDialog(biz)}
                             title="Change subscription tier"
                           >
@@ -2968,6 +3023,28 @@ function SubscriptionManagementTab() {
                           >
                             <XCircle className="h-3 w-3" />
                           </Button>
+                          {biz.ownerStatus === 'SUSPENDED' ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => biz.ownerId && unsuspendBizMutation.mutate(biz.ownerId)}
+                              disabled={unsuspendBizMutation.isPending || !biz.ownerId}
+                              title="Unsuspend business owner"
+                            >
+                              <UserCheck className="h-3 w-3" />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => biz.ownerId && suspendBizMutation.mutate(biz.ownerId)}
+                              disabled={suspendBizMutation.isPending || !biz.ownerId}
+                              className="text-orange-600 hover:text-orange-700"
+                              title="Suspend business owner"
+                            >
+                              <UserX className="h-3 w-3" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

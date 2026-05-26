@@ -527,6 +527,46 @@ export default function BusinessDetailPage() {
     );
   }
 
+  // Show inactive overlay for non-admin users when business subscription is expired/inactive
+  const isAdmin = user && ['ADMIN', 'SUPERADMIN'].includes(user.role || '');
+  if (business.inactive && !isAdmin) {
+    const heroImage = business.imageUrl || business.logoUrl;
+    return (
+      <div className="min-h-screen bg-background relative overflow-hidden">
+        <AppHeader showBackButton={true} />
+        {heroImage && (
+          <div
+            className="absolute inset-0 z-0"
+            style={{
+              backgroundImage: `url(${heroImage})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              filter: 'blur(12px) brightness(0.4)',
+              transform: 'scale(1.05)',
+            }}
+          />
+        )}
+        {!heroImage && <div className="absolute inset-0 z-0 bg-muted" />}
+        <div className="relative z-10 flex flex-col items-center justify-center min-h-[80vh] px-4">
+          <div className="bg-background/90 backdrop-blur-sm border rounded-2xl p-10 max-w-md w-full text-center shadow-2xl">
+            {business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name}
+                className="w-20 h-20 rounded-full object-cover mx-auto mb-4 border-4 border-background shadow"
+              />
+            )}
+            <h2 className="text-2xl font-bold mb-2">{business.name}</h2>
+            <p className="text-muted-foreground text-lg font-medium mt-4">This business will be back soon</p>
+            <p className="text-sm text-muted-foreground mt-2">
+              This business is temporarily unavailable. Check back later!
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const isOnVacation = !!business?.vacationInfo?.isOnVacation;
 
   // Render business type-specific layout
