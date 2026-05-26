@@ -1162,11 +1162,13 @@ export const tradingItems = pgTable("trading_items", {
   status: tradingItemStatusEnum("status").default('PENDING'),
   interestedParties: integer("interested_parties").default(0),
   viewCount: integer("view_count").default(0),
+  uniqueViewerCount: integer("unique_viewer_count").default(0),
   buyerId: integer("buyer_id"),
   buyerConfirmed: boolean("buyer_confirmed").default(false),
   sellerConfirmed: boolean("seller_confirmed").default(false),
   escrowHoldId: integer("escrow_hold_id"),
   expiresAt: timestamp("expires_at"),
+  soldAt: timestamp("sold_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1181,6 +1183,18 @@ export const insertTradingItemSchema = createInsertSchema(tradingItems).omit({
 
 export type TradingItem = typeof tradingItems.$inferSelect;
 export type InsertTradingItem = z.infer<typeof insertTradingItemSchema>;
+
+// Per-user view tracking for deduplication (one row per user per item)
+export const tradingItemUserViews = pgTable("trading_item_user_views", {
+  id: serial("id").primaryKey(),
+  itemId: integer("item_id").notNull(),
+  userId: integer("user_id").notNull(),
+  viewedAt: timestamp("viewed_at").defaultNow(),
+}, (t) => ({
+  uniq: uniqueIndex("trading_item_user_views_item_user_uniq").on(t.itemId, t.userId),
+}));
+
+export type TradingItemUserView = typeof tradingItemUserViews.$inferSelect;
 
 // Business account schema for inBonairePro
 export const businessAccounts = pgTable("business_accounts", {

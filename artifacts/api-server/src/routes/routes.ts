@@ -3847,6 +3847,48 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // PUT /api/businesses/:id/categories — replace all business categories (SHOP max 2)
+  app.put("/api/businesses/:id/categories", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid business ID" });
+
+      const business = await storage.getBusiness(id);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
+      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
+      if (!isAdmin && business.ownerId !== req.user!.id && (!businessAccount || businessAccount.businessId !== id)) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+
+      const { categories } = req.body;
+      if (!Array.isArray(categories)) return res.status(400).json({ message: "categories must be an array" });
+
+      if (business.businessType === 'SHOP' && categories.length > 2) {
+        return res.status(400).json({ message: "SHOP businesses may have at most 2 categories" });
+      }
+
+      const VALID_SHOP_CATEGORIES = new Set(['CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','OTHER','ELECTRONICS']);
+      for (const cat of categories) {
+        if (typeof cat !== 'string' || !VALID_SHOP_CATEGORIES.has(cat)) {
+          return res.status(400).json({ message: `Invalid category: ${cat}` });
+        }
+      }
+
+      await storage.deleteBusinessCategoriesByBusiness(id);
+      for (const cat of categories) {
+        await storage.createBusinessCategory({ businessId: id, category: cat as InsertBusinessCategory['category'] });
+      }
+
+      res.json({ categories });
+    } catch (error) {
+      logRouteError('Error updating business categories', error, req);
+      res.status(500).json({ message: "Failed to update categories" });
+    }
+  });
+
   // Dedicated logo update endpoint — minimal DB touch, only updates logoUrl
   app.patch("/api/businesses/:id/logo", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -13359,7 +13401,29 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
       const items = await storage.getTradingItems(userId);
-      const enriched = await enrichTradingItemsWithSeller(items);
+      // Auto-expire: transition SOLD items older than 5 days to EXPIRED status
+      const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+      const now = Date.now();
+      const expirePromises: Promise<any>[] = [];
+      for (const item of items) {
+        if (item.status === 'SOLD') {
+          const soldAt = (item as any).soldAt ? new Date((item as any).soldAt).getTime() : (item.updatedAt ? new Date(item.updatedAt).getTime() : 0);
+          if (now - soldAt >= FIVE_DAYS_MS) {
+            expirePromises.push(storage.updateTradingItem(item.id, { status: 'EXPIRED' } as any).catch(() => null));
+          }
+        }
+      }
+      await Promise.all(expirePromises);
+      // Hide EXPIRED and recently-expired SOLD items from public results
+      const visibleItems = items.filter((item: any) => {
+        if (item.status === 'EXPIRED') return false;
+        if (item.status === 'SOLD') {
+          const soldAt = item.soldAt ? new Date(item.soldAt).getTime() : (item.updatedAt ? new Date(item.updatedAt).getTime() : 0);
+          return now - soldAt < FIVE_DAYS_MS;
+        }
+        return true;
+      });
+      const enriched = await enrichTradingItemsWithSeller(visibleItems);
       res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching trading items', error, req);
@@ -13387,11 +13451,39 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!item) {
         return res.status(404).json({ error: 'Trading item not found' });
       }
-      await storage.incrementTradingItemViews(id);
       res.json(item);
     } catch (error) {
       logRouteError('Error fetching trading item', error, req);
       res.status(500).json({ error: 'Failed to fetch trading item' });
+    }
+  });
+
+  // Record a view: always increments total viewCount; uniqueViewerCount only increments once per user
+  app.post('/api/trading/items/:id/view', authMiddleware, async (req, res) => {
+    if (!req.user) return res.json({ recorded: false });
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
+    try {
+      // Always increment total view count
+      await storage.incrementTradingItemViews(id);
+      // Increment unique viewer count only on first visit per user (DB-level dedup)
+      const isNewUniqueViewer = await storage.recordTradingItemView(id, req.user.id);
+      // Write updated counts to Firestore for realtime sync on listing cards (optional)
+      try {
+        const { getFirestore: getFs } = await import('../firestore-service');
+        const fsDb = getFs();
+        const item = await storage.getTradingItem(id);
+        if (item) {
+          await fsDb.collection('tradingItems').doc(String(id)).set(
+            { viewCount: item.viewCount ?? 0, uniqueViewerCount: item.uniqueViewerCount ?? 0 },
+            { merge: true }
+          );
+        }
+      } catch { /* Firestore optional */ }
+      res.json({ recorded: true, isNewUniqueViewer });
+    } catch (error) {
+      logRouteError('Error recording trading item view', error, req);
+      res.status(500).json({ error: 'Failed to record view' });
     }
   });
 
@@ -13574,6 +13666,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading interest push:', err));
+
+      // Write updated interest count to Firestore for realtime sync (optional)
+      try {
+        const { getFirestore: getFs } = await import('../firestore-service');
+        const fsDb = getFs();
+        const updated = await storage.getTradingItem(id);
+        if (updated) {
+          await fsDb.collection('tradingItems').doc(String(id)).set(
+            { interestedParties: updated.interestedParties ?? 0 },
+            { merge: true }
+          );
+        }
+      } catch { /* Firestore optional */ }
 
       res.json({ success: true, conversationStarted: true, recipientId: item.userId });
     } catch (error) {
@@ -13758,12 +13863,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
         }
 
-        const itemUpdate: Record<string, boolean | string | Date> = {
+        const itemUpdate: Record<string, boolean | string | Date | null> = {
           buyerConfirmed: newBuyerConfirmed,
           sellerConfirmed: newSellerConfirmed,
           updatedAt: new Date(),
         };
-        if (bothConfirmed) itemUpdate.status = 'SOLD';
+        if (bothConfirmed) {
+          itemUpdate.status = 'SOLD';
+          itemUpdate.soldAt = new Date();
+        }
         await tx.update(tradingItems).set(itemUpdate).where(eq(tradingItems.id, id));
 
         return {
@@ -22413,6 +22521,25 @@ The image must be print-ready and commercially polished. Do not include any spel
   setTimeout(runTradingEscrowExpiry, 15000);
   setInterval(runTradingEscrowExpiry, 30 * 60 * 1000);
   logger.info('[TradingEscrow] Escrow expiry scheduler started — runs every 30 minutes');
+
+  // ===== TRADING ITEM AUTO-EXPIRY JOB (SOLD → EXPIRED after 5 days) =====
+  const runTradingItemExpiry = async () => {
+    try {
+      const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+      const soldItems = await storage.getExpiredSoldTradingItems(cutoff);
+      for (const item of soldItems) {
+        await storage.updateTradingItem(item.id, { status: 'EXPIRED' } as any);
+      }
+      if (soldItems.length > 0) {
+        logger.info(`[TradingItemExpiry] Transitioned ${soldItems.length} sold items to EXPIRED`);
+      }
+    } catch (error) {
+      logRouteError('[TradingItemExpiry] Error in auto-expiry job', error);
+    }
+  };
+  setTimeout(runTradingItemExpiry, 25000);
+  setInterval(runTradingItemExpiry, 60 * 60 * 1000); // Every hour
+  logger.info('[TradingItemExpiry] Auto-expiry scheduler started — runs every hour');
 
   // ===== VACATION AUTO-REACTIVATION JOB =====
   const runVacationAutoReactivation = async () => {

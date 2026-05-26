@@ -1,4 +1,7 @@
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { onSnapshot } from 'firebase/firestore';
+import { db, isFirebaseConfigured, doc } from '../firebase';
 import { 
   createDocument,
   getDocument,
@@ -377,4 +380,25 @@ export function useDeleteFirestoreDocument(collectionName: string) {
       queryClient.invalidateQueries({ queryKey: ['firestore', collectionName] });
     }
   });
+}
+
+/** Subscribes to realtime view/interest counts for a trading item from Firestore. */
+export function useFirestoreTradingItem(itemId: number | undefined) {
+  const [counts, setCounts] = useState<{ viewCount?: number; uniqueViewerCount?: number; interestedParties?: number } | null>(null);
+  useEffect(() => {
+    if (!itemId || !isFirebaseConfigured || !db) return;
+    const ref = doc(db, 'tradingItems', String(itemId));
+    const unsub = onSnapshot(ref, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        setCounts({
+          viewCount: data.viewCount,
+          uniqueViewerCount: data.uniqueViewerCount,
+          interestedParties: data.interestedParties,
+        });
+      }
+    }, () => { /* ignore Firestore errors — feature is optional */ });
+    return () => unsub();
+  }, [itemId]);
+  return counts;
 }

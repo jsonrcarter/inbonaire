@@ -114,7 +114,7 @@ import {
   systemHealthMetrics, SystemHealthMetric, InsertSystemHealthMetric,
   adminActivityLog, AdminActivityLog, InsertAdminActivityLog,
   // Trading/Marketplace
-  tradingItems, TradingItem, InsertTradingItem,
+  tradingItems, tradingItemUserViews, TradingItem, InsertTradingItem,
   // QR Tokens
   qrTokens, QrToken, InsertQrToken,
   // Tour Listings
@@ -438,6 +438,10 @@ export interface IStorage {
   deleteTradingItem(id: number): Promise<void>;
   incrementTradingItemViews(id: number): Promise<void>;
   incrementTradingItemInterest(id: number): Promise<void>;
+  /** Records a view. Returns true if first time this user viewed this item (viewCount incremented). */
+  recordTradingItemView(itemId: number, userId: number): Promise<boolean>;
+  /** Returns SOLD items whose soldAt (or updatedAt) is older than the cutoff. */
+  getExpiredSoldTradingItems(cutoff: Date): Promise<TradingItem[]>;
 
   // QR Token methods - secure backend-validated QR codes
   getQrToken(token: string): Promise<QrToken | undefined>;
@@ -5905,6 +5909,28 @@ export class MemStorage {
     }
   }
 
+  private tradingViewsSet = new Set<string>();
+  async recordTradingItemView(itemId: number, userId: number): Promise<boolean> {
+    const key = `${itemId}:${userId}`;
+    if (this.tradingViewsSet.has(key)) return false;
+    this.tradingViewsSet.add(key);
+    // Increment unique viewer count (not total viewCount)
+    const item = this.tradingItemsMap.get(itemId);
+    if (item) {
+      (item as any).uniqueViewerCount = ((item as any).uniqueViewerCount || 0) + 1;
+      this.tradingItemsMap.set(itemId, item);
+    }
+    return true;
+  }
+
+  async getExpiredSoldTradingItems(cutoff: Date): Promise<TradingItem[]> {
+    return Array.from(this.tradingItemsMap.values()).filter(item => {
+      if (item.status !== 'SOLD') return false;
+      const ref = (item as any).soldAt || item.updatedAt;
+      return ref && new Date(ref) < cutoff;
+    });
+  }
+
   // QR Token
   async getQrToken(token: string): Promise<QrToken | undefined> {
     return Array.from(this.qrTokensMap.values()).find(t => t.token === token);
@@ -7947,6 +7973,29 @@ export class DatabaseStorage {
     await db.update(tradingItems)
       .set({ interestedParties: sql`${tradingItems.interestedParties} + 1` })
       .where(eq(tradingItems.id, id));
+  }
+
+  async recordTradingItemView(itemId: number, userId: number): Promise<boolean> {
+    const inserted = await db.insert(tradingItemUserViews)
+      .values({ itemId, userId })
+      .onConflictDoNothing()
+      .returning({ id: tradingItemUserViews.id });
+    if (inserted.length > 0) {
+      // Increment unique viewer count (once per user per item)
+      await db.update(tradingItems)
+        .set({ uniqueViewerCount: sql`${tradingItems.uniqueViewerCount} + 1` })
+        .where(eq(tradingItems.id, itemId));
+      return true;
+    }
+    return false;
+  }
+
+  async getExpiredSoldTradingItems(cutoff: Date): Promise<TradingItem[]> {
+    const items = await db.select().from(tradingItems).where(eq(tradingItems.status, 'SOLD' as any));
+    return items.filter(item => {
+      const ref = (item as any).soldAt ?? item.updatedAt;
+      return ref && new Date(ref) < cutoff;
+    });
   }
 
   // QR Token methods - secure backend-validated QR codes

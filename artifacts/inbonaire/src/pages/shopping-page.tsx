@@ -7,30 +7,24 @@ import LoadingFallback from "@/components/loading-fallback";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
-  MapPin, ChevronUp, ShoppingBag, Store, Tag,
-  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles, Building2, X
+  ChevronUp, ShoppingBag, Store, Tag,
+  Heart, DollarSign, Sparkles, X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { PremiumBadge } from "@/components/ui/premium-badge";
-import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
-import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 
 import { BusinessCard } from "@/components/business-card";
 
-const MIN_PRICE = 10;
-const MAX_PRICE = 100;
 const BUDGET_PRESETS = [10, 15, 25, 50, 75];
 
 import { queryClient } from "@/lib/queryClient";
@@ -48,7 +42,6 @@ export default function ShoppingPage() {
     canonicalUrl: 'https://inbonaire.com/shopping',
   });
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [selectedShopCategory, setSelectedShopCategory] = useState(() => localStorage.getItem("inbonaire_shop_category") || "ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(() => localStorage.getItem("inbonaire_shop_budget") === "true");
   const budgetWasActiveOnMount = useRef(localStorage.getItem("inbonaire_shop_budget") === "true");
   const [budgetBannerDismissed, setBudgetBannerDismissed] = useState(false);
@@ -59,10 +52,6 @@ export default function ShoppingPage() {
   });
 
   useEffect(() => {
-    localStorage.setItem("inbonaire_shop_category", selectedShopCategory);
-  }, [selectedShopCategory]);
-
-  useEffect(() => {
     localStorage.setItem("inbonaire_shop_budget", budgetFilterActive.toString());
   }, [budgetFilterActive]);
 
@@ -70,10 +59,6 @@ export default function ShoppingPage() {
     localStorage.setItem("inbonaire_shop_budget_limit", budgetLimit.toString());
   }, [budgetLimit]);
   
-  const [productFilters, setProductFilters] = useState<ProductFilters>(() => 
-    getDefaultFilters(MIN_PRICE, MAX_PRICE)
-  );
-
   useCartVisibility({ isBusinessPage: false });
 
   const { data: favoriteShops = [], isLoading: favoritesLoading, isError: favoritesError } = useQuery<any[]>({
@@ -167,78 +152,18 @@ export default function ShoppingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Filter and sort shops based on selected category, budget, and product filters
+  // Filter shops — budget only (category filter removed)
   const filteredShops = useMemo(() => {
-    let result = shops.filter((shop: any) => {
-      // Category filter
-      if (selectedShopCategory !== "ALL" && !shop.categories.includes(selectedShopCategory)) {
-        return false;
-      }
-      
-      // Price range filter
-      // Enum-to-dollar approximations (update these if business pricing tiers change):
-      //   LOW    → $5  – $15
-      //   MEDIUM → $15 – $35
-      //   HIGH   → $35 – $75
-      const hasPriceData = shop.priceRangeMin != null || shop.priceRangeMax != null || shop.priceRange != null;
-      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : null);
-      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : shop.priceRange === 'HIGH' ? 75 : null);
-      
-      // Budget filter
+    return shops.filter((shop: any) => {
       if (budgetFilterActive) {
-        if (!hasPriceData) {
-          // Conservatively exclude shops with no price range data when budget filter is active
-          return false;
-        }
+        const hasPriceData = shop.priceRangeMin != null || shop.priceRangeMax != null || shop.priceRange != null;
+        if (!hasPriceData) return false;
+        const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : shop.priceRange === 'HIGH' ? 35 : null);
         if (shopMinPrice !== null && shopMinPrice > budgetLimit) return false;
       }
-
-      if ((shopMaxPrice !== null && shopMaxPrice < productFilters.priceRange[0]) || (shopMinPrice !== null && shopMinPrice > productFilters.priceRange[1])) {
-        return false;
-      }
-      
-      // Rating filter
-      if (productFilters.minRating > 0) {
-        const shopRating = shop.avgRating ?? 0;
-        if (shopRating < productFilters.minRating) {
-          return false;
-        }
-      }
-      
-      // In-stock filter
-      if (productFilters.inStockOnly) {
-        if (shop.isOpen === false || shop.inStock === false) {
-          return false;
-        }
-      }
-      
       return true;
     });
-    
-    // Apply sorting
-    if (productFilters.sortBy !== "default") {
-      result = [...result].sort((a: any, b: any) => {
-        switch (productFilters.sortBy) {
-          case "price-low":
-            const aMinPrice = a.priceRangeMin ?? (a.priceRange === 'LOW' ? 5 : a.priceRange === 'MEDIUM' ? 15 : a.priceRange === 'HIGH' ? 35 : 0);
-            const bMinPrice = b.priceRangeMin ?? (b.priceRange === 'LOW' ? 5 : b.priceRange === 'MEDIUM' ? 15 : b.priceRange === 'HIGH' ? 35 : 0);
-            return aMinPrice - bMinPrice;
-          case "price-high":
-            const aMaxPrice = a.priceRangeMax ?? (a.priceRange === 'LOW' ? 15 : a.priceRange === 'MEDIUM' ? 35 : a.priceRange === 'HIGH' ? 75 : 0);
-            const bMaxPrice = b.priceRangeMax ?? (b.priceRange === 'LOW' ? 15 : b.priceRange === 'MEDIUM' ? 35 : b.priceRange === 'HIGH' ? 75 : 0);
-            return bMaxPrice - aMaxPrice;
-          case "rating":
-            return (b.avgRating ?? 0) - (a.avgRating ?? 0);
-          case "newest":
-            return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
-          default:
-            return 0;
-        }
-      });
-    }
-    
-    return result;
-  }, [shops, selectedShopCategory, budgetFilterActive, budgetLimit, productFilters]);
+  }, [shops, budgetFilterActive, budgetLimit]);
 
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -308,55 +233,6 @@ export default function ShoppingPage() {
               )}
             </section>
           )}
-
-          {/* Category Filter Buttons - 1x1 Grid Style */}
-          <div className="mb-4">
-            <div className="grid grid-cols-3 md:grid-cols-5 gap-2">
-              {SHOP_CATEGORIES.map((category, idx) => {
-                const isSelected = selectedShopCategory === category.id;
-                const IconComponent = {
-                  ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home
-                }[category.icon] || ShoppingBag;
-                
-                const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60', 'border-teal-500/60', 'border-red-500/60'];
-                const borderColor = borderColors[idx % borderColors.length];
-                
-                return (
-                  <button
-                    key={category.id}
-                    onClick={() => setSelectedShopCategory(category.id)}
-                    className={cn(
-                      "flex flex-col items-center justify-center p-2 rounded-lg border-[1.4px] transition-all duration-200",
-                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[48px]",
-                      isSelected 
-                        ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg" 
-                        : cn("bg-card text-foreground hover:border-[#FFA600]/50", borderColor)
-                    )}
-                    data-testid={`button-category-${category.id.toLowerCase()}`}
-                  >
-                    <IconComponent className={cn(
-                      "h-5 w-5 mb-0.5",
-                      isSelected ? "text-white" : "text-[#FFA600]"
-                    )} />
-                    <span className={cn(
-                      "text-xs font-medium text-center leading-tight",
-                      isSelected ? "text-white" : "text-foreground"
-                    )}>
-                      {category.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Advanced Filters Panel */}
-          <ProductFiltersPanel
-            filters={productFilters}
-            onFiltersChange={setProductFilters}
-            minPrice={MIN_PRICE}
-            maxPrice={MAX_PRICE}
-          />
 
           {/* Budget Filter */}
           <div className="mb-4 space-y-3">

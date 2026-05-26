@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { CATEGORY_OPTIONS } from "@/lib/utils/constants";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { FinancialExportSection } from "@/components/business/financial-export-section";
 import { SubscriptionManagementTab } from "@/components/business/subscription-management-tab";
@@ -53,6 +55,64 @@ export default function MyBusinessPage() {
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isCategoryEditorOpen, setIsCategoryEditorOpen] = useState(false);
+
+  // Fetch full business details to get current categories (for SHOP category picker)
+  const { data: businessDetail, refetch: refetchBusinessDetail } = useQuery({
+    queryKey: [`/api/businesses/${business?.id}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${business!.id}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!business?.id && business?.businessType === 'SHOP',
+  });
+  const [shopCategories, setShopCategories] = useState<string[]>([]);
+  useEffect(() => {
+    if (businessDetail?.categories) {
+      setShopCategories(businessDetail.categories);
+    }
+  }, [businessDetail?.categories?.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const updateCategoriesMutation = useMutation({
+    mutationFn: async (categories: string[]) => {
+      const res = await fetch(`/api/businesses/${business!.id}/categories`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categories }),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to update categories');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Categories saved' });
+      refetchBusinessDetail();
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+    },
+    onError: (err: any) => {
+      toast({ title: err.message || 'Failed to save categories', variant: 'destructive' });
+    },
+  });
+
+  const [shopCategoryError, setShopCategoryError] = useState<string | null>(null);
+
+  const toggleShopCategory = useCallback((catValue: string) => {
+    setShopCategories(prev => {
+      if (prev.includes(catValue)) {
+        setShopCategoryError(null);
+        return prev.filter(c => c !== catValue);
+      }
+      if (prev.length >= 2) {
+        setShopCategoryError("Maximum of 2 categories reached. Deselect one before adding another.");
+        return prev;
+      }
+      setShopCategoryError(null);
+      return [...prev, catValue];
+    });
+  }, []);
 
   if (isLoading) {
     return (
@@ -222,6 +282,53 @@ export default function MyBusinessPage() {
                         </div>
                       </CardContent>
                     </Card>
+
+                    {business?.businessType === 'SHOP' && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Tag className="h-5 w-5" />
+                            Shop Categories
+                          </CardTitle>
+                          <CardDescription>
+                            Choose up to 2 categories that best describe your shop. These help customers find you.
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid grid-cols-2 gap-2">
+                            {(CATEGORY_OPTIONS.SHOP || []).map((cat) => {
+                              const isSelected = shopCategories.includes(cat.value);
+                              return (
+                                <button
+                                  key={cat.value}
+                                  type="button"
+                                  onClick={() => toggleShopCategory(cat.value)}
+                                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all text-left ${
+                                    isSelected
+                                      ? 'bg-primary border-primary text-primary-foreground'
+                                      : 'bg-card border-border text-foreground hover:border-primary/50'
+                                  }`}
+                                >
+                                  {cat.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {shopCategoryError && (
+                            <p className="text-xs text-destructive font-medium">
+                              {shopCategoryError}
+                            </p>
+                          )}
+                          <Button
+                            onClick={() => updateCategoriesMutation.mutate(shopCategories)}
+                            disabled={updateCategoriesMutation.isPending}
+                            size="sm"
+                          >
+                            {updateCategoriesMutation.isPending ? 'Saving...' : 'Save Categories'}
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    )}
 
                     <Card>
                       <CardHeader>

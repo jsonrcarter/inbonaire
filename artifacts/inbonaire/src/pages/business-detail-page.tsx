@@ -431,7 +431,7 @@ export default function BusinessDetailPage() {
     enabled: !!user
   });
 
-  const isFavorited = favorites.some((fav: any) => fav.businessId === parseInt(id || '0'));
+  const isFavorited = favorites.some((fav: any) => fav.id === parseInt(id || '0'));
 
   // Add/remove favorite mutations
   const addFavoriteMutation = useMutation({

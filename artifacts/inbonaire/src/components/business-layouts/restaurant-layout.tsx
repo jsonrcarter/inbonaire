@@ -375,13 +375,12 @@ export function RestaurantLayout({
     return { total, counts, avg };
   }, [businessReviews]);
 
-  // Query for favorite status using react-query
-  const { data: favoriteData } = useQuery<{ isFavorite: boolean }>({
-    queryKey: ['/api/businesses', business.id],
-    enabled: !!user && !!business.id,
-    select: (data: any) => ({ isFavorite: data?.isFavorite ?? false })
+  // Query for favorite status from favorites list
+  const { data: favorites = [] } = useQuery<any[]>({
+    queryKey: ['/api/favorites'],
+    enabled: !!user,
   });
-  const isFavorite = favoriteData?.isFavorite ?? false;
+  const isFavorite = favorites.some((fav: any) => fav.id === business.id);
   
   // Toggle favorite mutation
   const toggleFavoriteMutation = useMutation({

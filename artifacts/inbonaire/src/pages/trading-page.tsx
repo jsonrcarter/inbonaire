@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useMemo, useEffect, useRef, type ChangeEvent, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -31,10 +31,11 @@ import { Switch } from "@/components/ui/switch";
 import {
   Search, Plus, Eye, Heart, ChevronLeft, Package, Tag, DollarSign,
   ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2,
-  Wallet, CheckCircle2, MessageCircle, User, XCircle, Video
+  Wallet, CheckCircle2, MessageCircle, User, XCircle, Video, ChevronDown, ChevronUp, Archive
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LoadingFallback from "@/components/loading-fallback";
+import { useFirestoreTradingItem } from "@/lib/firestore/hooks";
 
 const CONDITIONS = [
   { value: "NEW", label: "New" },
@@ -71,6 +72,12 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
   const otherConfirmed = isBuyer ? item.sellerConfirmed : (isSeller ? item.buyerConfirmed : false);
   const myConfirmed = isBuyer ? item.buyerConfirmed : (isSeller ? item.sellerConfirmed : false);
   const needsMyConfirmation = item.status === 'RESERVED' && currentUserId && otherConfirmed && !myConfirmed;
+
+  // Realtime view/interest counts from Firestore (falls back to DB values if unavailable)
+  const realtimeCounts = useFirestoreTradingItem(item.id);
+  const displayViews = realtimeCounts?.viewCount ?? item.viewCount ?? 0;
+  const displayUniqueViewers = realtimeCounts?.uniqueViewerCount ?? (item as any).uniqueViewerCount ?? 0;
+  const displayInterest = realtimeCounts?.interestedParties ?? item.interestedParties ?? 0;
 
   return (
     <Card
@@ -139,8 +146,12 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
           </div>
         )}
         <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{item.viewCount || 0}</span>
-          <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{item.interestedParties || 0}</span>
+          <span className="flex items-center gap-1" title={`${displayUniqueViewers} unique viewer${displayUniqueViewers === 1 ? '' : 's'}`}>
+            <Eye className="w-3 h-3" />
+            {displayViews}
+            {displayUniqueViewers > 0 && <span className="text-muted-foreground/60">({displayUniqueViewers})</span>}
+          </span>
+          <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{displayInterest}</span>
         </div>
       </div>
     </Card>
@@ -1016,12 +1027,22 @@ export default function TradingPage() {
     },
   });
 
+  const [showArchived, setShowArchived] = useState(false);
+
   const activeItems = useMemo(() => {
     return allItems.filter(item => item.status === "ACTIVE" || item.status === "RESERVED");
   }, [allItems]);
 
+  const activeMyItems = useMemo(() => {
+    return myItems.filter(item => item.status === "ACTIVE" || item.status === "PENDING" || item.status === "RESERVED");
+  }, [myItems]);
+
+  const archivedMyItems = useMemo(() => {
+    return myItems.filter(item => item.status === "SOLD" || item.status === "EXPIRED" || item.status === "REMOVED");
+  }, [myItems]);
+
   const filteredItems = useMemo(() => {
-    const source = tab === "my-listings" ? myItems : activeItems;
+    const source = tab === "my-listings" ? activeMyItems : activeItems;
     return source.filter(item => {
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
@@ -1035,10 +1056,26 @@ export default function TradingPage() {
     });
   }, [tab, activeItems, myItems, searchQuery, filterCondition, filterCategory]);
 
-  const handleItemClick = (item: TradingItem) => {
+  const handleItemClick = useCallback((item: TradingItem) => {
     setSelectedItem(item);
     setDetailOpen(true);
-  };
+    // Record a deduplicated view event on the server
+    if (user) {
+      apiRequest("POST", `/api/trading/items/${item.id}/view`).catch(() => {});
+    }
+  }, [user]);
+
+  // Realtime Firestore counts for the open detail dialog
+  const realtimeCounts = useFirestoreTradingItem(selectedItem?.id);
+  const displayItem = useMemo(() => {
+    if (!selectedItem) return null;
+    if (!realtimeCounts) return selectedItem;
+    return {
+      ...selectedItem,
+      ...(realtimeCounts.viewCount !== undefined ? { viewCount: realtimeCounts.viewCount } : {}),
+      ...(realtimeCounts.interestedParties !== undefined ? { interestedParties: realtimeCounts.interestedParties } : {}),
+    } as typeof selectedItem;
+  }, [selectedItem, realtimeCounts]);
 
   const handleEdit = () => {
     if (selectedItem) {
@@ -1177,11 +1214,11 @@ export default function TradingPage() {
               description="Please check your connection and try again."
               onRetry={() => refetch()}
             />
-          ) : filteredItems.length === 0 ? (
+          ) : filteredItems.length === 0 && (tab !== "my-listings" || archivedMyItems.length === 0) ? (
             <div className="py-16 text-center">
               <Package className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
               <p className="text-muted-foreground font-medium">
-                {tab === "my-listings" ? "You haven't posted any listings yet" : "No listings found"}
+                {tab === "my-listings" ? "You haven't posted any active listings yet" : "No listings found"}
               </p>
               {tab === "my-listings" && user && (
                 <Button
@@ -1199,17 +1236,43 @@ export default function TradingPage() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-12">
-              {filteredItems.map(item => (
-                <TradingItemCard key={item.id} item={item} onClick={() => handleItemClick(item)} currentUserId={user?.id} />
-              ))}
-            </div>
+            <>
+              {filteredItems.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-4">
+                  {filteredItems.map(item => (
+                    <TradingItemCard key={item.id} item={item} onClick={() => handleItemClick(item)} currentUserId={user?.id} />
+                  ))}
+                </div>
+              )}
+              {tab === "my-listings" && archivedMyItems.length > 0 && (
+                <div className="mb-12">
+                  <button
+                    type="button"
+                    onClick={() => setShowArchived(v => !v)}
+                    className="flex items-center gap-2 w-full py-2 px-3 rounded-lg bg-muted/50 hover:bg-muted text-sm font-medium text-muted-foreground transition-colors mb-3"
+                  >
+                    <Archive className="w-4 h-4" />
+                    Sold &amp; Archived
+                    <span className="ml-1 text-xs bg-muted rounded-full px-2 py-0.5">{archivedMyItems.length}</span>
+                    {showArchived ? <ChevronUp className="w-4 h-4 ml-auto" /> : <ChevronDown className="w-4 h-4 ml-auto" />}
+                  </button>
+                  {showArchived && (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                      {archivedMyItems.map(item => (
+                        <TradingItemCard key={item.id} item={item} onClick={() => handleItemClick(item)} currentUserId={user?.id} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {tab !== "my-listings" && <div className="mb-12" />}
+            </>
           )}
         </div>
       </div>
 
       <ListingDetailDialog
-        item={selectedItem}
+        item={displayItem}
         open={detailOpen}
         onOpenChange={setDetailOpen}
         onInterest={() => selectedItem && interestMutation.mutate(selectedItem.id)}
