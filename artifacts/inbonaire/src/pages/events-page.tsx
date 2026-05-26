@@ -39,6 +39,7 @@ import {
   X,
   DollarSign,
   ChevronDown,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -655,7 +656,8 @@ export default function EventsPage() {
     status: string;
     organizer: string;
     ticketsAvailable: boolean;
-  }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', endDate: '', ticketLink: '', price: '0', status: 'active', organizer: '', ticketsAvailable: true });
+    capacity: string;
+  }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', endDate: '', ticketLink: '', price: '0', status: 'active', organizer: '', ticketsAvailable: true, capacity: '' });
   const [showEditUrlInput, setShowEditUrlInput] = useState(false);
   const [showEditTicketTiers, setShowEditTicketTiers] = useState(false);
   const [editTicketTiers, setEditTicketTiers] = useState<Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }>>([]);
@@ -1248,6 +1250,7 @@ export default function EventsPage() {
       status: event.status || 'active',
       organizer: event.organizer || '',
       ticketsAvailable: event.ticketsAvailable !== false,
+      capacity: event.capacity !== undefined && event.capacity !== null ? String(event.capacity) : '',
     });
     setShowEditUrlInput(false);
     setIsUploadingEventImage(false);
@@ -1316,6 +1319,7 @@ export default function EventsPage() {
       status: editEventData.status || "active",
       organizer: editEventData.organizer.trim() || null,
       ticketsAvailable: editEventData.ticketsAvailable,
+      capacity: editEventData.capacity ? parseInt(editEventData.capacity, 10) : null,
     };
     if (editEventData.startDate) {
       payload.startDate = new Date(editEventData.startDate).toISOString();
@@ -2694,10 +2698,18 @@ export default function EventsPage() {
                       <Input value={editEventData.ticketLink} onChange={(e) => setEditEventData(prev => ({ ...prev, ticketLink: e.target.value }))} placeholder="https://..." />
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Label>Tickets Available</Label>
-                    <Switch checked={editEventData.ticketsAvailable} onCheckedChange={(checked) => setEditEventData(prev => ({ ...prev, ticketsAvailable: checked }))} />
-                    <span className="text-sm text-muted-foreground">{editEventData.ticketsAvailable ? "Available" : "Sold Out"}</span>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>{t('events.capacity', 'Capacity (max attendees)')}</Label>
+                      <Input type="number" min="0" step="1" value={editEventData.capacity} onChange={(e) => setEditEventData(prev => ({ ...prev, capacity: e.target.value }))} placeholder="Unlimited" />
+                    </div>
+                    <div className="space-y-2 flex flex-col justify-end">
+                      <div className="flex items-center gap-3">
+                        <Label>Tickets Available</Label>
+                        <Switch checked={editEventData.ticketsAvailable} onCheckedChange={(checked) => setEditEventData(prev => ({ ...prev, ticketsAvailable: checked }))} />
+                        <span className="text-sm text-muted-foreground">{editEventData.ticketsAvailable ? "Available" : "Sold Out"}</span>
+                      </div>
+                    </div>
                   </div>
                   <div className="border rounded-lg p-3 space-y-2">
                     <button type="button" className="flex items-center justify-between w-full text-sm font-medium" onClick={() => setShowEditTicketTiers(!showEditTicketTiers)}>
@@ -2861,6 +2873,32 @@ export default function EventsPage() {
                               ${parseFloat(selectedEvent.price).toFixed(2)}
                             </p>
                           )}
+                        </div>
+                      )}
+                      {selectedEvent.capacity != null && selectedEvent.capacity > 0 && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.attendance', 'Attendance')}</h4>
+                          <div className="mt-1.5 space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-sm">
+                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span className="tabular-nums">{selectedEvent.attendeeCount ?? 0}</span>
+                              <span className="text-muted-foreground">/</span>
+                              <span className="tabular-nums">{selectedEvent.capacity}</span>
+                              <span className="text-muted-foreground">{selectedEvent.attendeeCount === 1 ? 'spot' : 'spots'}</span>
+                            </div>
+                            <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full transition-all",
+                                  (selectedEvent.attendeeCount ?? 0) >= selectedEvent.capacity ? "bg-red-500" : (selectedEvent.attendeeCount ?? 0) / selectedEvent.capacity >= 0.8 ? "bg-amber-500" : "bg-green-500"
+                                )}
+                                style={{ width: `${Math.min(100, ((selectedEvent.attendeeCount ?? 0) / selectedEvent.capacity) * 100)}%` }}
+                              />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {((selectedEvent.attendeeCount ?? 0) >= selectedEvent.capacity) ? t('events.soldOut') : `${Math.max(0, selectedEvent.capacity - (selectedEvent.attendeeCount ?? 0))} ${selectedEvent.capacity - (selectedEvent.attendeeCount ?? 0) === 1 ? 'spot' : 'spots'} remaining`}
+                            </p>
+                          </div>
                         </div>
                       )}
                       <div>

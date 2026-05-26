@@ -5688,7 +5688,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allowedEventFields = [
         'title', 'description', 'imageUrl', 'location',
         'startDate', 'endDate', 'category', 'organizer',
-        'ticketLink', 'price', 'ticketsAvailable', 'businessId', 'status', 'refundsEnabled'
+        'ticketLink', 'price', 'ticketsAvailable', 'businessId', 'status', 'refundsEnabled', 'capacity'
       ];
       const eventData: any = {};
       for (const field of allowedEventFields) {
@@ -5745,7 +5745,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allowedEventUpdateFields = [
         'title', 'description', 'imageUrl', 'location',
         'startDate', 'endDate', 'category', 'organizer',
-        'ticketLink', 'price', 'ticketsAvailable', 'status', 'refundsEnabled'
+        'ticketLink', 'price', 'ticketsAvailable', 'status', 'refundsEnabled', 'capacity'
       ];
       const updateData: any = {};
       for (const field of allowedEventUpdateFields) {
