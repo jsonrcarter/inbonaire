@@ -39,7 +39,7 @@
     --bottom-nav-height: 4rem; /* 64px - h-16 */
     
     /* Light mode variables */
-    --background: 0 0% 100%;  /* Pure white for light mode */
+    --background: 47 56% 92%;  /* Warm off-white #EFEDE6 */
     --foreground: 0 0% 3.9%;  /* Very dark text */
 
     --card: 0 0% 88.6% / 0.12;  /* #E2E2E2 at 12% opacity */
@@ -103,9 +103,9 @@
 
   .sunset {
     /* Sunset mode — deep amber/dusk palette, golden hour feel */
-    /* Noticeably darker than light mode: bg≈#E2C9AC, card≈#D7B898, border≈#BF8F62 */
+    /* Noticeably darker than light mode: bg≈#FFEFD5, card≈#D7B898, border≈#BF8F62 */
 
-    --background: 28 48% 78%;    /* #E2C9AC — deep warm amber (was pale cream 96% L) */
+    --background: 37 100% 92%;    /* #FFEFD5 — papaya whip, warm golden glow */
     --foreground: 20 30% 15%;    /* #3D1F0A — dark warm brown, high contrast on amber */
 
     --card: 30 44% 72%;          /* #D7B898 — richer amber card background */
