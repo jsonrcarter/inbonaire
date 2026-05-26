@@ -37,6 +37,7 @@ import { CardPaymentForm } from "@/components/ui/card-payment-form";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 
 const PROMOTIONAL_BANNER_DURATION = 30;
 
@@ -489,12 +490,14 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
         </TabsContent>
 
         <TabsContent value="poster-maker" className="mt-6">
-          <PosterMaker
-            businessId={businessId}
-            businessType={businessType}
-            businessAccount={businessAccount}
-            isSuperAdmin={isSuperAdmin}
-          />
+          <SectionErrorBoundary sectionName="AI Poster Maker">
+            <PosterMaker
+              businessId={businessId}
+              businessType={businessType}
+              businessAccount={businessAccount}
+              isSuperAdmin={isSuperAdmin}
+            />
+          </SectionErrorBoundary>
         </TabsContent>
       </Tabs>
 

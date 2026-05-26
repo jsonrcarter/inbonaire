@@ -183,7 +183,12 @@ const gradientVariants = [
   "from-blue-400 via-indigo-500 to-purple-600",
 ];
 
-export function PosterMaker({ businessId, businessType, businessAccount, isSuperAdmin = false }: PosterMakerProps) {
+const VALID_BUSINESS_TYPES = ["RESTAURANT", "SHOP", "SERVICE"] as const;
+
+export function PosterMaker({ businessId, businessType: rawBusinessType, businessAccount, isSuperAdmin = false }: PosterMakerProps) {
+  const businessType: "RESTAURANT" | "SHOP" | "SERVICE" = VALID_BUSINESS_TYPES.includes(rawBusinessType as any)
+    ? (rawBusinessType as "RESTAURANT" | "SHOP" | "SERVICE")
+    : "SERVICE";
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [state, setState] = useState<PosterMakerState>('form');

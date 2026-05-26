@@ -63,6 +63,7 @@ import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Spark
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
+import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { ContentModerationTab } from "@/components/admin/content-moderation-tab";
 import { AdminPlatformExportSection } from "@/components/business/financial-export-section";
 
@@ -3519,12 +3520,14 @@ function ContentHubPosterSection() {
         </CardContent>
       </Card>
       {selected && (
-        <PosterMaker
-          businessId={(selected as any).id}
-          businessType={bizType as any}
-          businessAccount={selected}
-          isSuperAdmin={true}
-        />
+        <SectionErrorBoundary sectionName="AI Poster Maker">
+          <PosterMaker
+            businessId={(selected as any).id}
+            businessType={bizType as any}
+            businessAccount={selected}
+            isSuperAdmin={true}
+          />
+        </SectionErrorBoundary>
       )}
     </div>
   );

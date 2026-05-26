@@ -1443,7 +1443,7 @@ export default function BusinessDashboardPage() {
                 <AdsTab 
                   businessId={business?.id || 0} 
                   businessAccount={businessAccount} 
-                  businessType={businessAccount?.businessType as any} 
+                  businessType={(business?.businessType || "SERVICE") as any} 
                 />
                 </SectionErrorBoundary>
               </TabsContent>
