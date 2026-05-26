@@ -258,6 +258,13 @@ export default function PricingPage() {
               <div className="flex items-start gap-4">
                 <div className="text-2xl text-muted-foreground">&bull;</div>
                 <div>
+                  <h4 className="font-semibold">Event Ticket Platform Fee</h4>
+                  <p className="text-muted-foreground">$0.65 per paid ticket sold through inBonaire (charged to the business, deducted from payout). Free-ticket events are exempt.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-4">
+                <div className="text-2xl text-muted-foreground">&bull;</div>
+                <div>
                   <h4 className="font-semibold">Delivery Fee</h4>
                   <p className="text-muted-foreground">$3.50 per delivery order (added to customer total)</p>
                 </div>

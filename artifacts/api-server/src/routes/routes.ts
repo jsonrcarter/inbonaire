@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -172,7 +172,7 @@ import { randomUUID, createHash } from 'crypto';
 import { createCharge, createCustomerVault, chargeVault, ensureDollarAmount, verifyCxpayWebhookSignature } from '../cxpayClient';
 import { createTransaction as createSentooTransaction, getTransactionStatus as getSentooTransactionStatus, verifyWebhookSignature as verifySentooSignature } from '../sentooClient';
 import { SubscriptionService } from '../subscription-service';
-import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent } from '../shared/pricing';
+import { TRANSACTION_FEES, PRICING, calculateOnlineOrderFees, calculatePlatformFee, calculateConsumerServiceFee, calculateInPersonFee, getPlatformFeePercent, calculateEventTicketFee } from '../shared/pricing';
 import { EVENT_CATEGORIES, normalizeEventCategory } from '../shared/constants';
 
 import { registerObjectStorageRoutes } from '../replit_integrations/object_storage';
@@ -6250,6 +6250,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const event = await storage.getEvent(eventId);
 
+      const ticketUnitPrice = parseFloat(ticketType.price as string) || 0;
+      const platformFee = calculateEventTicketFee(ticketUnitPrice, quantity);
+
       const createdTickets = await db.transaction(async (tx) => {
         const txTickets = [];
         for (let i = 0; i < quantity; i++) {
@@ -6299,6 +6302,38 @@ The image must be print-ready and commercially polished. Do not include any spel
         await tx.update(eventTicketTypes).set({
           soldCount: sql`${eventTicketTypes.soldCount} + ${quantity}`
         }).where(eq(eventTicketTypes.id, ticketTypeId));
+
+        // Record platform fee as a durable audit entry when tickets are paid
+        if (platformFee > 0 && event?.businessId) {
+          const bId = event.businessId;
+          const [existingCredit] = await tx
+            .select()
+            .from(businessCredits)
+            .where(eq(businessCredits.businessId, bId))
+            .limit(1);
+
+          let creditId: number;
+          if (existingCredit) {
+            creditId = existingCredit.id;
+          } else {
+            const [newCredit] = await tx
+              .insert(businessCredits)
+              .values({ businessId: bId, balance: '0', creditType: 'AD_ONLY' })
+              .returning();
+            creditId = newCredit.id;
+          }
+
+          await tx.insert(businessCreditTransactions).values({
+            businessCreditId: creditId,
+            businessId: bId,
+            amount: platformFee.toFixed(2),
+            transactionType: 'DEBIT',
+            origin: 'MANUAL',
+            description: `Event ticket platform fee: ${quantity} ticket(s) at $${PRICING.EVENTS.TICKET_FEE.toFixed(2)}/ticket (event #${eventId})`,
+            referenceId: eventId,
+            referenceType: 'EVENT_TICKET_FEE',
+          });
+        }
 
         return txTickets;
       });

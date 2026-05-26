@@ -16,7 +16,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Ticket, Gift, CreditCard, Wallet, Minus, Plus, X, Check, Loader2, Clock, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import QRCode from "qrcode";
-import { calculateOnlineFee } from "@shared/pricing";
+import { calculateOnlineFee, calculateEventTicketFee, PRICING } from "@shared/pricing";
 
 interface TicketType {
   id: number;
@@ -261,6 +261,34 @@ export function TicketPurchaseModal({
     if (subtotal === 0) return 0;
     // All ticket purchases are online payments
     return calculateOnlineFee(subtotal);
+  };
+
+  const calculatePlatformFeeForTickets = () => {
+    if (!ticketTypes) return 0;
+    let totalFee = 0;
+    Object.entries(selectedTickets).forEach(([ticketTypeId, qty]) => {
+      const ticketType = ticketTypes.find(t => t.id === parseInt(ticketTypeId));
+      if (ticketType) {
+        totalFee += calculateEventTicketFee(parseFloat(ticketType.price), qty);
+      }
+    });
+    return parseFloat(totalFee.toFixed(2));
+  };
+
+  const hasPaidTicketsSelected = () => {
+    if (!ticketTypes) return false;
+    return Object.entries(selectedTickets).some(([ticketTypeId, qty]) => {
+      const ticketType = ticketTypes.find(t => t.id === parseInt(ticketTypeId));
+      return ticketType && parseFloat(ticketType.price) > 0 && qty > 0;
+    });
+  };
+
+  const getPaidTicketCount = () => {
+    if (!ticketTypes) return 0;
+    return Object.entries(selectedTickets).reduce((sum, [ticketTypeId, qty]) => {
+      const ticketType = ticketTypes.find(t => t.id === parseInt(ticketTypeId));
+      return ticketType && parseFloat(ticketType.price) > 0 ? sum + qty : sum;
+    }, 0);
   };
 
   const calculateTotal = () => {
@@ -936,6 +964,15 @@ export function TicketPurchaseModal({
                   <span>Transaction Fee (Online)</span>
                   <span>${calculateTransactionFee().toFixed(2)}</span>
                 </div>
+                {hasPaidTicketsSelected() && (
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>
+                      Platform fee (business):{" "}
+                      <span className="font-medium">${PRICING.EVENTS.TICKET_FEE.toFixed(2)} × {getPaidTicketCount()}</span>
+                    </span>
+                    <span>${calculatePlatformFeeForTickets().toFixed(2)}</span>
+                  </div>
+                )}
                 <Separator />
               </>
             )}
@@ -943,6 +980,11 @@ export function TicketPurchaseModal({
               <span>Total{getTotalTickets() > 0 ? '' : ' (Select tickets to see price)'}</span>
               <span data-testid="total-price">${calculateTotal()}</span>
             </div>
+            {hasPaidTicketsSelected() && (
+              <p className="text-xs text-muted-foreground">
+                Platform fee is paid by the business and does not affect your total.
+              </p>
+            )}
           </div>
           
           {/* Action Buttons */}

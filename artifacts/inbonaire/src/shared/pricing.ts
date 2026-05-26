@@ -115,6 +115,16 @@ export const PRICING = {
   },
 
   /**
+   * Event Ticket Platform Fee
+   * Applied per paid ticket sold through inBonaire (price > $0).
+   * Free-ticket events (price = $0) are never charged.
+   */
+  EVENTS: {
+    TICKET_FEE: 0.65,
+    description: "Per-ticket platform fee charged to the business for every paid ticket sold through inBonaire. Free tickets are exempt."
+  },
+
+  /**
    * Advertising Options
    */
   ADVERTISING: {
@@ -181,6 +191,17 @@ export const PRICING = {
 } as const;
 
 export const TRANSACTION_FEES = PRICING.TRANSACTION_FEES;
+
+/**
+ * Calculate the platform fee for event ticket purchases.
+ * Returns $0 for free tickets (ticketPrice = 0).
+ * @param ticketPrice - price per ticket (0 for free events)
+ * @param quantity - number of tickets being purchased
+ */
+export function calculateEventTicketFee(ticketPrice: number, quantity: number): number {
+  if (ticketPrice <= 0) return 0;
+  return parseFloat((PRICING.EVENTS.TICKET_FEE * quantity).toFixed(2));
+}
 
 /**
  * Get the platform fee percentage for a given subtotal using 3-tier bracket:
