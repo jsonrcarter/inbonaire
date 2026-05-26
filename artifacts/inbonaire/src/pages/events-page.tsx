@@ -553,6 +553,7 @@ export default function EventsPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<number[]>([]);
+  const [preInvitedFriendId, setPreInvitedFriendId] = useState<number | null>(null);
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
@@ -868,7 +869,20 @@ export default function EventsPage() {
     if (params.get('tab') === 'challenges') {
       setActiveEventTab('challenges');
     }
+    const inviteId = parseInt(params.get('invite') || '', 10);
+    if (!isNaN(inviteId) && inviteId > 0) {
+      setPreInvitedFriendId(inviteId);
+    }
   }, []);
+
+  // When the invite dialog opens and we have a pre-invited friend, auto-select them
+  React.useEffect(() => {
+    if (showInviteDialog && preInvitedFriendId !== null) {
+      setSelectedFriends(prev =>
+        prev.includes(preInvitedFriendId) ? prev : [...prev, preInvitedFriendId]
+      );
+    }
+  }, [showInviteDialog]);
 
   // Auto-scroll for sponsored slideshow
   React.useEffect(() => {

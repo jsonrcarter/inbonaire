@@ -945,7 +945,7 @@ function NewChatDialog({ open, onOpenChange, friends, onSelectFriend, onNavigate
                   size="sm"
                   variant="outline"
                   className="mt-3 rounded-full"
-                  onClick={() => { onOpenChange(false); onNavigate('/my-people'); }}
+                  onClick={() => { onOpenChange(false); onNavigate('/my-people?from=/chat'); }}
                 >
                   <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Friends
                 </Button>

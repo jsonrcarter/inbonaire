@@ -214,6 +214,7 @@ export default function App() {
                               <ProtectedRoute path="/orders" component={() => <SectionErrorBoundary fallbackTitle="Orders error"><OrdersPage /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <ProtectedRoute path="/messages" component={ChatPage} />
+                              <Route path="/book" component={EventsPage} />
                               <Route path="/events/:id" component={({ params }) => <Redirect to={`/events?highlight=${params.id}`} />} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/search" component={SearchPage} />
