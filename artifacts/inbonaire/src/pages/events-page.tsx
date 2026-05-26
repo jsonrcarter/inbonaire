@@ -614,6 +614,18 @@ export default function EventsPage() {
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [showEventDetails, setShowEventDetails] = useState(false);
+  const { data: liveTicketTiers } = useQuery<Array<{ id: number; ticketType: string; price: string; totalAvailable: number; soldCount: number; availableTickets: number; isSoldOut: boolean }>>({
+    queryKey: ["/api/events", selectedEvent?.id, "ticket-types"],
+    queryFn: async () => {
+      if (!selectedEvent?.id) return [];
+      const res = await fetch(`/api/events/${selectedEvent.id}/ticket-types`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: showEventDetails && !!selectedEvent?.id,
+    refetchInterval: 30000,
+    staleTime: 20000,
+  });
   const [selectedHappyHour, setSelectedHappyHour] = useState<any>(null);
   
   // Gift sending states
@@ -2917,6 +2929,46 @@ export default function EventsPage() {
                       )}
                     </div>
                   </div>
+
+                  {/* Live ticket tier availability */}
+                  {liveTicketTiers && liveTicketTiers.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <h4 className="font-medium text-sm text-foreground">Tickets</h4>
+                      <div className="space-y-3">
+                        {liveTicketTiers.map((tier) => {
+                          const sold = tier.soldCount ?? 0;
+                          const total = tier.totalAvailable ?? 0;
+                          const pct = total > 0 ? (sold / total) * 100 : 0;
+                          const soldOut = tier.isSoldOut ?? (total > 0 && sold >= total);
+                          return (
+                            <div key={tier.id} className="space-y-1.5">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="font-medium text-foreground">{tier.ticketType.replace('_', ' ')}</span>
+                                <span className="text-muted-foreground">
+                                  {sold} / {total} sold
+                                  {soldOut && (
+                                    <Badge variant="destructive" className="ml-2 text-xs py-0 px-1.5">{t('events.soldOut')}</Badge>
+                                  )}
+                                </span>
+                              </div>
+                              <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                                <div
+                                  className={cn(
+                                    "h-full rounded-full transition-all",
+                                    soldOut ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-green-500"
+                                  )}
+                                  style={{ width: `${Math.min(100, pct)}%` }}
+                                />
+                              </div>
+                              {total > 0 && !soldOut && (
+                                <p className="text-xs text-muted-foreground">{Math.max(0, total - sold)} remaining · ${parseFloat(tier.price || '0').toFixed(2)}</p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-3 pt-4 border-t">
                     {selectedEvent.ticketsAvailable ? (
