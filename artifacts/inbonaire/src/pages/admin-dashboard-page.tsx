@@ -5568,8 +5568,20 @@ function BusinessEditHistoryTab() {
       SUPERADMIN_BUSINESS_ORDER_SETTINGS_EDIT: "Order Settings Edit",
       SUPERADMIN_MENU_ITEM_EDIT: "Menu Item Edit",
       SUPERADMIN_MENU_ITEM_DELETE: "Menu Item Delete",
+      SUPERADMIN_BUSINESS_LOCATION_CREATE: "Location Create",
+      SUPERADMIN_BUSINESS_LOCATION_EDIT: "Location Edit",
+      SUPERADMIN_BUSINESS_LOCATION_DELETE: "Location Delete",
+      SUPERADMIN_PDF_MENU_UPLOAD: "PDF Menu Upload",
+      SUPERADMIN_PDF_MENU_DELETE: "PDF Menu Delete",
+      SUPERADMIN_DEAL_CREATE: "Deal Create",
+      SUPERADMIN_DEAL_EDIT: "Deal Edit",
+      SUPERADMIN_DEAL_DELETE: "Deal Delete",
+      SUPERADMIN_PROMO_CODE_CREATE: "Promo Code Create",
+      SUPERADMIN_PROMO_CODE_EDIT: "Promo Code Edit",
+      SUPERADMIN_PROMO_CODE_DELETE: "Promo Code Delete",
+      SUPERADMIN_LOYALTY_PROGRAM_EDIT: "Loyalty Program Edit",
     };
-    return map[action] ?? action;
+    return map[action] ?? action.replace(/^SUPERADMIN_/, "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   }
 
   function detailsSummary(details: any): string {

@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -2781,7 +2781,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const menuItem = await storage.updateMenuItem(menuItemId, updateData);
 
-      if (['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+      if (userRole === 'SUPERADMIN') {
         const bizForAudit = await storage.getBusiness(menuItem.businessId);
         if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
           logSuperadminBusinessEdit(req, menuItem.businessId, bizForAudit.name, 'SUPERADMIN_MENU_ITEM_EDIT', {
@@ -2862,7 +2862,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Delete menu item
       await storage.deleteMenuItem(menuItemId);
 
-      if (['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+      if (userRole === 'SUPERADMIN') {
         const bizForAudit = await storage.getBusiness(businessId);
         if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
           logSuperadminBusinessEdit(req, businessId, bizForAudit.name, 'SUPERADMIN_MENU_ITEM_DELETE', {
@@ -4149,6 +4149,14 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const location = await storage.createBusinessLocation(parsed.data);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_LOCATION_CREATE', {
+          locationId: location.id,
+          locationName: (location as any).name,
+        }).catch(() => {});
+      }
+
       res.status(201).json(location);
     } catch (error) {
       logRouteError('Error creating business location', error, req);
@@ -4175,6 +4183,14 @@ app.post("/api/business/setup", async (req, res) => {
 
       const { id: _id, businessId: _bid, createdAt: _ca, updatedAt: _ua, ...safeData } = req.body;
       const updated = await storage.updateBusinessLocation(locationId, safeData);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_LOCATION_EDIT', {
+          locationId,
+          changedFields: Object.keys(safeData),
+        }).catch(() => {});
+      }
+
       res.json(updated);
     } catch (error) {
       logRouteError('Error updating business location', error, req);
@@ -4200,6 +4216,14 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       await storage.deleteBusinessLocation(locationId);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_LOCATION_DELETE', {
+          locationId,
+          locationName: (existing as any).name,
+        }).catch(() => {});
+      }
+
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting business location', error, req);
@@ -4528,6 +4552,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         title: (req.body as any)?.title || file.name,
       });
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PDF_MENU_UPLOAD', {
+          fileName: file.name,
+          fileSizeBytes: file.size,
+        }).catch(() => {});
+      }
+
       res.json(pdfMenu);
     } catch (error: any) {
       logRouteError('Error uploading PDF menu', error, req);
@@ -4570,6 +4601,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn(`Failed to delete PDF file for business ${businessId}:`, e);
       }
       await storage.deletePdfMenu(pdfMenu.id);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PDF_MENU_DELETE', {
+          fileName: pdfMenu.fileName,
+        }).catch(() => {});
+      }
 
       res.json({ success: true });
     } catch (error: any) {
@@ -4901,6 +4938,13 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const deal = await storage.createDeal(dealData);
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_DEAL_CREATE', {
+          dealId: deal.id,
+          dealTitle: deal.title,
+        }).catch(() => {});
+      }
+
       sendNewDealNotification(deal.id).catch(err =>
         logger.error('Failed to send new deal push notifications:', err)
       );
@@ -4963,6 +5007,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const deal = await storage.updateDeal(id, validationResult.data);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_DEAL_EDIT', {
+          dealId: id,
+          dealTitle: existingDeal.title,
+          changedFields: Object.keys(validationResult.data),
+        }).catch(() => {});
+      }
+
       res.json(deal);
     } catch (error) {
       logRouteError('Error updating deal', error, req);
@@ -5018,6 +5071,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const deal = await storage.updateDeal(id, validationResult.data);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_DEAL_EDIT', {
+          dealId: id,
+          dealTitle: existingDeal.title,
+          changedFields: Object.keys(validationResult.data),
+        }).catch(() => {});
+      }
+
       res.json(deal);
     } catch (error) {
       logRouteError('Error updating deal', error, req);
@@ -5052,6 +5114,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteDeal(id);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, business.id, business.name, 'SUPERADMIN_DEAL_DELETE', {
+          dealId: id,
+          dealTitle: existingDeal.title,
+        }).catch(() => {});
+      }
+
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting deal', error, req);
@@ -5428,6 +5498,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         validUntil: parsed.data.validUntil ? new Date(parsed.data.validUntil) : null,
       });
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PROMO_CODE_CREATE', {
+          promoCodeId: promoCode.id,
+          promoCode: promoCode.code,
+        }).catch(() => {});
+      }
+
       res.status(201).json(promoCode);
     } catch (error: any) {
       logRouteError('Error creating promo code', error, req);
@@ -5474,6 +5551,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updatePromoCode(codeId, updateData);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PROMO_CODE_EDIT', {
+          promoCodeId: codeId,
+          promoCode: existing.code,
+          changedFields: Object.keys(updateData),
+        }).catch(() => {});
+      }
+
       res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating promo code', error, req);
@@ -5500,6 +5586,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deletePromoCode(codeId);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PROMO_CODE_DELETE', {
+          promoCodeId: codeId,
+          promoCode: existing.code,
+        }).catch(() => {});
+      }
+
       res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error deleting promo code', error, req);
@@ -31153,6 +31247,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         tiers: tiers || null,
         punchCardConfig: punchCardConfig || null,
       });
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_LOYALTY_PROGRAM_EDIT', {
+          enabled,
+          programType,
+          pointsPerDollar,
+        }).catch(() => {});
+      }
+
       res.json(program);
     } catch (error) {
       logRouteError('Error saving loyalty program', error, req);
