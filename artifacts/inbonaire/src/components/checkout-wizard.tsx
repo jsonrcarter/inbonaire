@@ -367,9 +367,9 @@ export function CheckoutWizard({
     if (orderType !== 'delivery') return 0;
     if (business?.deliveryFee !== undefined && business?.deliveryFee !== null) {
       const parsed = parseFloat(business.deliveryFee);
-      return Number.isFinite(parsed) ? parsed : 3.50;
+      return Number.isFinite(parsed) ? parsed : 0;
     }
-    return 3.50;
+    return 0;
   }, [orderType, business?.deliveryFee]);
   
   const discountAmount = useMemo(() =>

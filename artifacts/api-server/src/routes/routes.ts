@@ -3823,6 +3823,7 @@ app.post("/api/business/setup", async (req, res) => {
         hasTableReservation: z.boolean().optional(),
         acceptsOrders: z.boolean().optional(),
         mobileServiceAvailable: z.boolean().optional(),
+        mobileServiceFee: z.union([z.number(), z.string()]).optional(),
         hasBookingCalendar: z.boolean().optional(),
         giftsEnabled: z.boolean().optional(),
         bookingsEnabled: z.boolean().optional(),
@@ -4732,7 +4733,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         bookingsEnabled: business.bookingsEnabled ?? false,
         tabsEnabled: business.tabsEnabled ?? false,
         deliveryRadius: business.deliveryRadius || 5,
-        deliveryFee: business.deliveryFee || '3.50',
+        deliveryFee: business.deliveryFee ?? null,
+        mobileServiceFee: business.mobileServiceFee ?? null,
+        mobileServiceAvailable: business.mobileServiceAvailable ?? false,
         estimatedPickupTime: business.estimatedPickupTime || 15,
         estimatedDeliveryTime: business.estimatedDeliveryTime || 30,
         minimumOrderAmount: business.minimumOrderAmount || '0.00',
@@ -4775,6 +4778,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         tabsEnabled,
         deliveryRadius,
         deliveryFee,
+        mobileServiceFee,
         estimatedDeliveryTime
       } = req.body;
 
@@ -4787,7 +4791,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         tabsEnabled: tabsEnabled ?? business.tabsEnabled
       };
       if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
-      if (deliveryFee !== undefined) updateData.deliveryFee = String(deliveryFee);
+      if (deliveryFee !== undefined) updateData.deliveryFee = deliveryFee === '' || deliveryFee === null ? null : String(deliveryFee);
+      if (mobileServiceFee !== undefined) updateData.mobileServiceFee = mobileServiceFee === '' || mobileServiceFee === null ? null : String(mobileServiceFee);
       if (estimatedDeliveryTime !== undefined) updateData.estimatedDeliveryTime = parseInt(estimatedDeliveryTime);
 
       const updatedBusiness = await storage.updateBusiness(businessId, updateData);
@@ -4800,7 +4805,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         bookingsEnabled: updatedBusiness.bookingsEnabled ?? false,
         tabsEnabled: updatedBusiness.tabsEnabled ?? false,
         deliveryRadius: updatedBusiness.deliveryRadius || 5,
-        deliveryFee: updatedBusiness.deliveryFee || '3.50',
+        deliveryFee: updatedBusiness.deliveryFee ?? null,
+        mobileServiceFee: updatedBusiness.mobileServiceFee ?? null,
+        mobileServiceAvailable: updatedBusiness.mobileServiceAvailable ?? false,
         estimatedDeliveryTime: updatedBusiness.estimatedDeliveryTime || 30
       });
     } catch (error) {

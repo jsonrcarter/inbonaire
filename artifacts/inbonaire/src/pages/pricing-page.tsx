@@ -85,7 +85,7 @@ export default function PricingPage() {
                 <div className="text-2xl text-muted-foreground">&bull;</div>
                 <div>
                   <h4 className="font-semibold">Delivery Fee</h4>
-                  <p className="text-muted-foreground">$3.50 per delivery order (added to customer total)</p>
+                  <p className="text-muted-foreground">Set by each business — shown to the customer at checkout. Businesses choose their own delivery fee in their dashboard.</p>
                 </div>
               </div>
               <div className="flex items-start gap-4">

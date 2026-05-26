@@ -1040,6 +1040,7 @@ interface DeliverySettingsEditorProps {
   businessId: number;
   currentSettings: {
     mobileServiceAvailable?: boolean;
+    mobileServiceFee?: string | null;
     hasBookingCalendar?: boolean;
     giftsEnabled?: boolean;
     hasTableReservation?: boolean;
@@ -1048,7 +1049,7 @@ interface DeliverySettingsEditorProps {
     pickupEnabled?: boolean;
     deliveryAvailable?: boolean;
     deliveryRadius?: number;
-    deliveryFee?: string;
+    deliveryFee?: string | null;
     estimatedDeliveryTime?: number;
   };
   businessType: string;
@@ -1066,6 +1067,7 @@ export function DeliverySettingsEditor({
   const { toast } = useToast();
   const defaultSettings = {
     mobileServiceAvailable: false,
+    mobileServiceFee: '' as string | null,
     hasBookingCalendar: false,
     giftsEnabled: false,
     hasTableReservation: false,
@@ -1074,7 +1076,7 @@ export function DeliverySettingsEditor({
     pickupEnabled: false,
     deliveryAvailable: false,
     deliveryRadius: 5,
-    deliveryFee: '3.50',
+    deliveryFee: '' as string | null,
     estimatedDeliveryTime: 30,
   };
   const [settings, setSettings] = useState(currentSettings || defaultSettings);
@@ -1162,7 +1164,8 @@ export function DeliverySettingsEditor({
                       <Input
                         id="deliveryFee"
                         type="number"
-                        value={settings.deliveryFee || '3.50'}
+                        placeholder="0.00"
+                        value={settings.deliveryFee ?? ''}
                         onChange={(e) => setSettings(prev => ({ ...prev, deliveryFee: e.target.value }))}
                         min={0}
                         step={0.50}
@@ -1182,6 +1185,22 @@ export function DeliverySettingsEditor({
                       className="mt-1 w-24"
                     />
                   </div>
+                </div>
+              )}
+              {key === 'mobileServiceAvailable' && settings.mobileServiceAvailable && (
+                <div className="ml-4 mt-2 p-3 bg-muted/30 rounded-lg">
+                  <Label htmlFor="mobileServiceFee" className="text-xs">Visit / Travel Fee ($) <span className="text-muted-foreground font-normal">— leave blank for no fee</span></Label>
+                  <Input
+                    id="mobileServiceFee"
+                    type="number"
+                    placeholder="0.00"
+                    value={settings.mobileServiceFee ?? ''}
+                    onChange={(e) => setSettings(prev => ({ ...prev, mobileServiceFee: e.target.value }))}
+                    min={0}
+                    step={0.50}
+                    className="mt-1 w-36"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1.5">Charged to the customer when you travel to their location.</p>
                 </div>
               )}
             </div>

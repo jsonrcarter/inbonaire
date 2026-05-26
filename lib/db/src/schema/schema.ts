@@ -287,7 +287,8 @@ export const businesses = pgTable("businesses", {
 
   // Order settings
   deliveryRadius: integer("delivery_radius").default(5),
-  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('3.50'),
+  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }),
+  mobileServiceFee: decimal("mobile_service_fee", { precision: 10, scale: 2 }),
   estimatedPickupTime: integer("estimated_pickup_time").default(15),
   estimatedDeliveryTime: integer("estimated_delivery_time").default(30),
   minimumOrderAmount: decimal("minimum_order_amount", { precision: 10, scale: 2 }).default('0'),
