@@ -396,9 +396,12 @@ export default function SearchPage() {
               <span>{formatDate(event.startDate)}</span>
             </div>
           )}
-          {event.startDate && new Date(event.startDate) > new Date() && (
-            <CountdownTimer targetDate={event.startDate} />
-          )}
+          {(() => {
+            const target = event.startDate || event.date;
+            return target && new Date(target) > new Date()
+              ? <CountdownTimer targetDate={target} />
+              : null;
+          })()}
           {event.location && (
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <MapPin className="h-3.5 w-3.5" />

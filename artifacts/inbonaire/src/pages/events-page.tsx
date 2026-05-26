@@ -300,9 +300,25 @@ function EventCard({
                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                 <span className="truncate">{event.location}</span>
               </div>
-              {event.date && new Date(event.date) > new Date() && (
-                <CountdownTimer targetDate={event.date} />
-              )}
+              {(() => {
+                const startTarget = event.startDate
+                  ? new Date(event.startDate)
+                  : event.date instanceof Date
+                    ? (() => {
+                        const d = new Date(event.date);
+                        if (event.time && event.time !== 'TBD') {
+                          const parsed = new Date(`1970-01-01 ${event.time}`);
+                          if (!isNaN(parsed.getTime())) {
+                            d.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
+                          }
+                        }
+                        return d;
+                      })()
+                    : null;
+                return startTarget && startTarget > new Date()
+                  ? <CountdownTimer targetDate={startTarget} />
+                  : null;
+              })()}
             </div>
 
             <div className="text-xs text-muted-foreground">
