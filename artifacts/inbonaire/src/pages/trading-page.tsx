@@ -29,8 +29,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
-  Search, Plus, Eye, Heart, ChevronLeft, Package, Tag, DollarSign,
-  ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2,
+  Search, Plus, Eye, Heart, ChevronLeft, ChevronRight, Package, Tag, DollarSign,
+  ImagePlus, Trash2, Edit, X, Filter, ShoppingBag, Loader2, Maximize2,
   Wallet, CheckCircle2, MessageCircle, User, XCircle, Video, ChevronDown, ChevronUp, Archive
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -270,6 +270,110 @@ function VideoPlayer({ src }: { src: string }) {
   );
 }
 
+function PhotoLightbox({
+  images,
+  initialIndex,
+  onClose,
+}: {
+  images: string[];
+  initialIndex: number;
+  onClose: () => void;
+}) {
+  const [idx, setIdx] = useState(initialIndex);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") setIdx(i => Math.min(i + 1, images.length - 1));
+      if (e.key === "ArrowLeft") setIdx(i => Math.max(i - 1, 0));
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [images.length, onClose]);
+
+  const prev = () => setIdx(i => Math.max(0, i - 1));
+  const next = () => setIdx(i => Math.min(images.length - 1, i + 1));
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] bg-black/95 flex flex-col"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {/* Close button */}
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 z-10 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+        aria-label="Close lightbox"
+      >
+        <X className="w-6 h-6" />
+      </button>
+
+      {/* Main image */}
+      <div
+        className="flex-1 flex items-center justify-center relative"
+        onTouchStart={(e) => setTouchStart(e.changedTouches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchStart == null) return;
+          const delta = e.changedTouches[0].clientX - touchStart;
+          if (delta < -40) next();
+          if (delta > 40) prev();
+          setTouchStart(null);
+        }}
+      >
+        {idx > 0 && (
+          <button
+            onClick={(e) => { e.stopPropagation(); prev(); }}
+            className="absolute left-2 sm:left-6 z-10 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+            aria-label="Previous photo"
+          >
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+        )}
+        <img
+          src={images[idx]}
+          alt=""
+          className="max-w-full max-h-full object-contain select-none"
+          draggable={false}
+        />
+        {idx < images.length - 1 && (
+          <button
+            onClick={(e) => { e.stopPropagation(); next(); }}
+            className="absolute right-2 sm:right-6 z-10 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
+            aria-label="Next photo"
+          >
+            <ChevronRight className="w-6 h-6" />
+          </button>
+        )}
+        {/* Photo counter */}
+        <div className="absolute top-4 left-4 z-10 px-3 py-1 rounded-full bg-black/50 text-white text-sm font-medium">
+          {idx + 1} / {images.length}
+        </div>
+      </div>
+
+      {/* Thumbnail strip */}
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto px-4 py-3 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent bg-black/60">
+          {images.map((img, i) => (
+            <button
+              key={i}
+              onClick={() => setIdx(i)}
+              className={cn(
+                "w-14 h-14 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all",
+                i === idx ? "border-white" : "border-transparent opacity-50 hover:opacity-80"
+              )}
+            >
+              <img src={img} alt="" className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ListingDetailDialog({
   item,
   open,
@@ -310,6 +414,8 @@ function ListingDetailDialog({
   cancelPending: boolean;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
 
   useEffect(() => {
     setImageIndex(0);
@@ -331,81 +437,59 @@ function ListingDetailDialog({
           <DialogTitle className="text-lg">{item.title}</DialogTitle>
         </DialogHeader>
 
-        {item.videoUrl ? (
-          <div className="space-y-2">
-            <VideoPlayer src={item.videoUrl} />
-            {images.length > 0 && (
-              <>
-                <div className="aspect-video bg-muted rounded-lg overflow-hidden relative">
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Package className="w-12 h-12 text-muted-foreground/30" />
-                  </div>
-                  <img
-                    src={images[imageIndex]}
-                    alt={item.title}
-                    className="relative w-full h-full object-contain"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                  />
+        {/* Media: photos always first, video below */}
+        <div className="space-y-2">
+          {images.length > 0 ? (
+            <div className="relative">
+              <div
+                className="aspect-video bg-muted rounded-lg overflow-hidden relative cursor-zoom-in group"
+                onClick={() => {
+                  setLightboxIndex(imageIndex);
+                  setLightboxOpen(true);
+                }}
+              >
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Package className="w-16 h-16 text-muted-foreground/30" />
                 </div>
-                {images.length > 1 && (
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {images.map((img, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setImageIndex(i)}
-                        className={cn(
-                          "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
-                          i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
-                        )}
-                      >
-                        <img src={img} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : images.length > 0 ? (
-          <div className="relative">
-            <div className="aspect-video bg-muted rounded-lg overflow-hidden relative">
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Package className="w-16 h-16 text-muted-foreground/30" />
+                <img
+                  src={images[imageIndex]}
+                  alt={item.title}
+                  className="relative w-full h-full object-contain"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                />
+                <div className="absolute top-2 right-2 p-1.5 rounded-full bg-black/40 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Maximize2 className="w-4 h-4" />
+                </div>
               </div>
-              <img
-                src={images[imageIndex]}
-                alt={item.title}
-                className="relative w-full h-full object-contain"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-              />
+              {images.length > 1 && (
+                <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
+                  {images.map((img, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setImageIndex(i)}
+                      className={cn(
+                        "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
+                        i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
+                      )}
+                    >
+                      <img
+                        src={img}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            {images.length > 1 && (
-              <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
-                {images.map((img, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setImageIndex(i)}
-                    className={cn(
-                      "w-16 h-16 rounded-md overflow-hidden border-2 flex-shrink-0 transition-all relative",
-                      i === imageIndex ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
-                    )}
-                  >
-                    <img
-                      src={img}
-                      alt=""
-                      className="w-full h-full object-cover"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
-            <Package className="w-16 h-16 text-muted-foreground/30" />
-          </div>
-        )}
+          ) : (
+            <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
+              <Package className="w-16 h-16 text-muted-foreground/30" />
+            </div>
+          )}
+          {item.videoUrl && <VideoPlayer src={item.videoUrl} />}
+        </div>
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -524,6 +608,14 @@ function ListingDetailDialog({
           )}
         </DialogFooter>
       </DialogContent>
+
+      {lightboxOpen && images.length > 0 && (
+        <PhotoLightbox
+          images={images}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </Dialog>
   );
 }
