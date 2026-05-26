@@ -608,6 +608,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         paidAt: new Date(),
       } as any);
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BANNER_AD_CREATE', {
+          planId,
+          category,
+          durationDays: plan.duration,
+          totalCost: plan.price,
+        }).catch(() => {});
+      }
+
       res.json(ad);
     } catch (error: any) {
       logRouteError('Error creating banner ad', error, req);
@@ -650,6 +659,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "Purchased advertisement credits via InWallet",
         "MANUAL"
       );
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_AD_CREDITS_PURCHASE', {
+          amount: numAmount,
+        }).catch(() => {});
+      }
 
       res.json(transaction);
     } catch (error: any) {
@@ -711,6 +726,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.error('Failed to send payout complete notification:', notifError);
       }
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_PAYOUT_ACCOUNT_SETUP', {
+          bankName,
+        }).catch(() => {});
+      }
+
       res.json({ success: true, message: "Payout account completed. $40 in advertisement credits have been added." });
     } catch (error: any) {
       logRouteError('Error completing payout account', error, req);
@@ -745,6 +766,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       await storage.updateBusiness(businessId, { quickMessages: validated.data });
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_QUICK_MESSAGES_EDIT', {
+          messageCount: validated.data.length,
+        }).catch(() => {});
+      }
+
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to update quick messages" });

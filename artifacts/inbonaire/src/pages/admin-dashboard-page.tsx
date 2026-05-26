@@ -5580,6 +5580,10 @@ function BusinessEditHistoryTab() {
       SUPERADMIN_PROMO_CODE_EDIT: "Promo Code Edit",
       SUPERADMIN_PROMO_CODE_DELETE: "Promo Code Delete",
       SUPERADMIN_LOYALTY_PROGRAM_EDIT: "Loyalty Program Edit",
+      SUPERADMIN_BANNER_AD_CREATE: "Banner Ad Create",
+      SUPERADMIN_AD_CREDITS_PURCHASE: "Ad Credits Purchase",
+      SUPERADMIN_PAYOUT_ACCOUNT_SETUP: "Payout Account Setup",
+      SUPERADMIN_QUICK_MESSAGES_EDIT: "Quick Messages Edit",
     };
     return map[action] ?? action.replace(/^SUPERADMIN_/, "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   }
