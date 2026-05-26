@@ -2464,6 +2464,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getChallengesByBusiness(bizAccount.id)
         : [];
 
+      // Fetch challenges the user has JOINED (visibility controlled by shareChallenges)
+      let joinedChallenges: any[] = [];
+      if (showChallenges || isOwner) {
+        const participations = await storage.getUserChallengeParticipations(userId);
+        const enrichedJoined = await Promise.all(
+          participations
+            .filter((p) => p.status !== 'WITHDRAWN')
+            .map(async (p) => {
+              const c = await storage.getChallenge(p.challengeId);
+              if (!c) return null;
+              return {
+                id: c.id,
+                title: c.title,
+                type: c.type,
+                imageUrl: c.imageUrl ?? null,
+                challengeStatus: c.status,
+                participationStatus: p.status,
+                endDate: c.endDate,
+                prizeDescription: c.prizeDescription ?? null,
+                currentParticipants: c.currentParticipants ?? 0,
+                joinedAt: p.createdAt,
+              };
+            })
+        );
+        joinedChallenges = enrichedJoined.filter(Boolean) as any[];
+      }
+
       const shareBirthday = (profile as any).shareBirthday !== false;
       const publicProfile = {
         id: profile.id,
@@ -2483,6 +2510,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         showEvents: showEvents,
         hostedEvents: hostedEventsRows,
         hostedChallenges: hostedChallenges,
+        joinedChallenges,
         shareBirthday,
         dateOfBirth: (isOwner || shareBirthday) ? (profile as any).dateOfBirth || null : null,
       };
@@ -14585,17 +14613,60 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const participations = await storage.getUserChallengeParticipations(userId);
-      
-      // Enhance with challenge details
-      const enhancedParticipations = await Promise.all(participations.map(async (p) => {
-        const challenge = await storage.getChallenge(p.challengeId);
-        return {
-          ...p,
-          challenge
-        };
-      }));
-      
-      res.json(enhancedParticipations);
+
+      const enriched = await Promise.all(participations
+        .filter((p) => p.status !== 'WITHDRAWN')
+        .map(async (p) => {
+          const challenge = await storage.getChallenge(p.challengeId);
+          if (!challenge) return null;
+
+          // Count total steps for this challenge
+          const steps = await db.select({ id: challengeSteps.id })
+            .from(challengeSteps)
+            .where(eq(challengeSteps.challengeId, p.challengeId));
+          const totalSteps = steps.length;
+
+          // Count completed steps for this user
+          const progressRecords = await storage.getUserChallengeProgress(p.challengeId, userId);
+          const completedCount = progressRecords.length;
+          const progressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0;
+
+          // Get business name
+          let businessName: string | null = null;
+          if (challenge.businessId) {
+            const [biz] = await db.select({ name: businesses.name })
+              .from(businesses)
+              .where(eq(businesses.id, challenge.businessId))
+              .limit(1);
+            businessName = biz?.name ?? null;
+          }
+
+          return {
+            id: challenge.id,
+            participationId: p.id,
+            title: challenge.title,
+            description: challenge.description,
+            imageUrl: challenge.imageUrl ?? null,
+            type: challenge.type,
+            challengeStatus: challenge.status,
+            participationStatus: p.status,
+            startDate: challenge.startDate,
+            endDate: challenge.endDate,
+            prizeDescription: challenge.prizeDescription ?? null,
+            prizeType: challenge.prizeType ?? null,
+            prizeAmount: challenge.prizeAmount ?? null,
+            businessId: challenge.businessId,
+            businessName,
+            currentParticipants: challenge.currentParticipants ?? 0,
+            progress: progressPercent,
+            completedSteps: completedCount,
+            totalSteps,
+            joinedAt: p.createdAt,
+            completedAt: (p as any).completedAt ?? null,
+          };
+        }));
+
+      res.json(enriched.filter(Boolean));
     } catch (error) {
       logRouteError('Error fetching user challenges', error, req);
       res.status(500).json({ error: 'Failed to fetch your challenges' });
@@ -21637,6 +21708,41 @@ The image must be print-ready and commercially polished. Do not include any spel
           detail: review.comment || null,
           timestamp: review.createdAt,
         });
+      }
+
+      // Challenge join/complete events for friends who share challenges
+      if (friendIds.length > 0) {
+        const friendChallengeJoins = await db.select({
+          id: challengeParticipations.id,
+          userId: challengeParticipations.userId,
+          status: challengeParticipations.status,
+          createdAt: challengeParticipations.createdAt,
+          challengeTitle: communityChallenges.title,
+          shareChallenges: users.shareChallenges,
+        }).from(challengeParticipations)
+          .innerJoin(communityChallenges, eq(challengeParticipations.challengeId, communityChallenges.id))
+          .innerJoin(users, eq(challengeParticipations.userId, users.id))
+          .where(and(
+            inArray(challengeParticipations.userId, friendIds),
+            ne(challengeParticipations.status, 'WITHDRAWN')
+          ))
+          .orderBy(desc(challengeParticipations.createdAt))
+          .limit(20);
+
+        for (const join of friendChallengeJoins) {
+          if (join.shareChallenges === false) continue;
+          const friend = friends.find((f: any) => (f.friendId || f.id) === join.userId);
+          activities.push({
+            id: `challenge-${join.id}`,
+            type: 'challenge',
+            userId: join.userId,
+            userName: friend?.fullName || friend?.username || 'Friend',
+            userAvatar: friend?.profilePicture || null,
+            description: join.status === 'COMPLETED' ? 'completed a challenge' : 'joined a challenge',
+            detail: join.challengeTitle,
+            timestamp: join.createdAt,
+          });
+        }
       }
 
       activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());

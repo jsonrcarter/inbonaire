@@ -22,7 +22,8 @@ import {
   Lock,
   Users,
   UserPlus,
-  ShoppingBag
+  ShoppingBag,
+  Clock
 } from "lucide-react";
 
 interface PublicProfileData {
@@ -43,6 +44,7 @@ interface PublicProfileData {
   showEvents: boolean;
   hostedEvents: any[];
   hostedChallenges: any[];
+  joinedChallenges: any[];
   dateOfBirth: string | null;
   shareBirthday: boolean;
 }
@@ -424,6 +426,75 @@ export default function PublicProfilePage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Joined Challenges — shown when shareChallenges is enabled */}
+          {!isInBonairePage && profile.showChallenges && profile.joinedChallenges && profile.joinedChallenges.length > 0 && (
+            <>
+              <Separator />
+              <div className="p-4" data-testid="section-joined-challenges">
+                <div className="flex items-center gap-2 mb-3">
+                  <Trophy className="h-5 w-5 text-yellow-500" />
+                  <h3 className="font-semibold">Challenges</h3>
+                  <Badge variant="secondary">{profile.joinedChallenges.length}</Badge>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {profile.joinedChallenges.map((c: any, idx: number) => {
+                    const isCompleted = c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED';
+                    const isUpcoming = c.challengeStatus === 'UPCOMING';
+                    const daysLeft = c.endDate
+                      ? Math.max(0, Math.ceil((new Date(c.endDate).getTime() - Date.now()) / 86400000))
+                      : null;
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-xl overflow-hidden border bg-card flex flex-col"
+                        data-testid={`joined-challenge-${idx}`}
+                      >
+                        {c.imageUrl ? (
+                          <img
+                            src={c.imageUrl}
+                            alt={c.title}
+                            className="w-full aspect-square object-cover"
+                            onError={(e) => {
+                              const el = e.currentTarget as HTMLImageElement;
+                              el.style.display = 'none';
+                              (el.nextElementSibling as HTMLElement | null)?.classList.remove('hidden');
+                            }}
+                          />
+                        ) : null}
+                        <div className={`w-full aspect-square bg-yellow-50 dark:bg-yellow-950/30 flex items-center justify-center${c.imageUrl ? ' hidden' : ''}`}>
+                          <Trophy className="h-8 w-8 text-yellow-300" />
+                        </div>
+                        <div className="p-2 flex flex-col gap-1 flex-1">
+                          <p className="font-semibold text-xs leading-tight line-clamp-2">{c.title}</p>
+                          {c.prizeDescription && (
+                            <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                              <Trophy className="h-2.5 w-2.5 text-yellow-500" />
+                              {c.prizeDescription}
+                            </p>
+                          )}
+                          {daysLeft !== null && !isCompleted && (
+                            <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-2.5 w-2.5" />
+                              {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
+                            </p>
+                          )}
+                          <div className="mt-auto pt-1">
+                            <Badge
+                              variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
+                              className={`text-[10px] px-1.5 py-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
+                            >
+                              {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </>

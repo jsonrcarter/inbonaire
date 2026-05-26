@@ -103,7 +103,7 @@ import {
 
 interface ActivityItem {
   id: string;
-  type: 'order' | 'review';
+  type: 'order' | 'review' | 'challenge';
   userId: number;
   userName: string;
   userAvatar: string | null;
@@ -210,7 +210,7 @@ function FriendActivityFeed() {
                 </p>
               </div>
               <Badge variant="outline" className="shrink-0 text-[10px]">
-                {activity.type === 'order' ? '🛒' : '⭐'}
+                {activity.type === 'order' ? '🛒' : activity.type === 'challenge' ? '🏆' : '⭐'}
               </Badge>
             </div>
           ))}
@@ -899,6 +899,7 @@ export default function ProfilePage() {
   const [friendsExpanded, setFriendsExpanded] = React.useState(false);
   const [wishlistExpanded, setWishlistExpanded] = React.useState(false);
   const [challengesExpanded, setChallengesExpanded] = React.useState(false);
+  const [challengeFilter, setChallengeFilter] = React.useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'UPCOMING'>('ALL');
   const [eventsExpanded, setEventsExpanded] = React.useState(false);
 
   // State for profile enhancements
@@ -2806,21 +2807,45 @@ export default function ProfilePage() {
               </Card>
             )}
 
-            {/* Active Challenges */}
+            {/* My Challenges */}
             <Card data-testid="challenges-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Trophy className="h-6 w-6 text-yellow-500" />
                     <div>
-                      <CardTitle className="text-lg">{t('events.challenges', 'Active Challenges')}</CardTitle>
-                      <CardDescription>{challenges.length} challenges</CardDescription>
+                      <CardTitle className="text-lg">{t('events.challenges', 'My Challenges')}</CardTitle>
+                      <CardDescription>{challenges.length} {challenges.length === 1 ? 'challenge' : 'challenges'}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => navigate('/events?tab=challenges')}>
                     {t('common.browse', 'Browse')}
                   </Button>
                 </div>
+                {challenges.length > 0 && (
+                  <div className="flex gap-1.5 mt-3 flex-wrap">
+                    {(['ALL', 'ACTIVE', 'UPCOMING', 'COMPLETED'] as const).map((filter) => {
+                      const count = filter === 'ALL' ? challenges.length
+                        : filter === 'COMPLETED'
+                          ? challenges.filter((c: any) => c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED').length
+                          : challenges.filter((c: any) => c.challengeStatus === filter).length;
+                      return (
+                        <button
+                          key={filter}
+                          onClick={() => setChallengeFilter(filter)}
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                            challengeFilter === filter
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                          }`}
+                        >
+                          {filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}
+                          {count > 0 ? ` (${count})` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </CardHeader>
               <CardContent>
                 {loadingChallenges ? (
@@ -2829,34 +2854,106 @@ export default function ProfilePage() {
                       <Skeleton key={i} className="h-16 w-full" />
                     ))}
                   </div>
-                ) : challenges.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noActiveChallenges', 'No active challenges')}</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {challenges.slice(0, 4).map((challenge: any, idx: number) => {
-                      const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
-                      return (
-                        <div
-                          key={challenge.id || idx}
-                          className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted/70 transition-colors"
-                          data-testid={`challenge-item-${idx}`}
-                          onClick={() => openChallengeDetails(challenge)}
-                        >
-                          <p className="font-medium text-sm">{challenge.title}</p>
-                          <div className="mt-2 space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-muted-foreground">{t('profile.progress', 'Progress')}</span>
-                              <span>{progress}%</span>
+                ) : (() => {
+                  const filtered = challengeFilter === 'ALL' ? challenges
+                    : challengeFilter === 'COMPLETED'
+                      ? challenges.filter((c: any) => c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED')
+                      : challenges.filter((c: any) => c.challengeStatus === challengeFilter);
+                  const visible = challengesExpanded ? filtered : filtered.slice(0, 4);
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="text-center py-4 text-muted-foreground">
+                        <Trophy className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                        <p className="text-sm">
+                          {challengeFilter === 'ALL'
+                            ? t('profile.noActiveChallenges', 'No challenges yet — join one to get started!')
+                            : `No ${challengeFilter.toLowerCase()} challenges`}
+                        </p>
+                        {challengeFilter === 'ALL' && (
+                          <Button size="sm" variant="link" className="mt-2" onClick={() => navigate('/events?tab=challenges')}>
+                            Browse challenges
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {visible.map((challenge: any, idx: number) => {
+                          const progress = challenge.progress ?? 0;
+                          const isCompleted = challenge.participationStatus === 'COMPLETED' || challenge.challengeStatus === 'COMPLETED';
+                          const isUpcoming = challenge.challengeStatus === 'UPCOMING';
+                          const daysLeft = challenge.endDate
+                            ? Math.max(0, Math.ceil((new Date(challenge.endDate).getTime() - Date.now()) / 86400000))
+                            : null;
+                          return (
+                            <div
+                              key={challenge.id || idx}
+                              className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted/70 transition-colors"
+                              data-testid={`challenge-item-${idx}`}
+                              onClick={() => openChallengeDetails(challenge)}
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-2">
+                                <p className="font-medium text-sm leading-tight">{challenge.title}</p>
+                                <Badge
+                                  variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
+                                  className={`shrink-0 text-[10px] ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
+                                >
+                                  {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
+                                </Badge>
+                              </div>
+                              {!isUpcoming && (
+                                <div className="mt-2 space-y-1">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="text-muted-foreground">{t('profile.progress', 'Progress')}</span>
+                                    <span>{progress}%</span>
+                                  </div>
+                                  <Progress value={progress} className="h-1.5" />
+                                </div>
+                              )}
+                              <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
+                                {challenge.prizeDescription && (
+                                  <span className="flex items-center gap-1">
+                                    <Trophy className="h-3 w-3 text-yellow-500" />
+                                    {challenge.prizeDescription}
+                                  </span>
+                                )}
+                                {daysLeft !== null && !isCompleted && (
+                                  <span className="flex items-center gap-1">
+                                    <Clock className="h-3 w-3" />
+                                    {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
+                                  </span>
+                                )}
+                                {(challenge.currentParticipants ?? 0) > 0 && (
+                                  <span className="flex items-center gap-1">
+                                    <Users className="h-3 w-3" />
+                                    {challenge.currentParticipants}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <Progress value={progress} className="h-2" />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                          );
+                        })}
+                      </div>
+                      {filtered.length > 4 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full mt-3"
+                          onClick={() => setChallengesExpanded(!challengesExpanded)}
+                        >
+                          {challengesExpanded
+                            ? <><ChevronUp className="h-4 w-4 mr-1" /> Show less</>
+                            : <><ChevronDown className="h-4 w-4 mr-1" /> Show all {filtered.length} challenges</>
+                          }
+                        </Button>
+                      )}
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
 
@@ -4678,72 +4775,119 @@ export default function ProfilePage() {
               {t('profile.challengeDetails', 'Challenge Details')}
             </DialogTitle>
           </DialogHeader>
-          {selectedChallenge && (
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-semibold text-lg">{selectedChallenge.title}</h3>
-                <Badge 
-                  variant={(selectedChallenge.progress ?? 0) === 100 ? 'default' : 'secondary'}
-                  className="mt-2"
-                >
-                  {(selectedChallenge.progress ?? 0) === 100 ? t('orders.completed', 'Completed') : t('orders.inProgress', 'In Progress')}
-                </Badge>
-              </div>
-              
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>{t('profile.progress', 'Progress')}</span>
-                  <span className="font-medium">{selectedChallenge.progress ?? 0}%</span>
+          {selectedChallenge && (() => {
+            const isCompleted = selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED';
+            const isUpcoming = selectedChallenge.challengeStatus === 'UPCOMING';
+            const progress = selectedChallenge.progress ?? 0;
+            const daysLeft = selectedChallenge.endDate
+              ? Math.max(0, Math.ceil((new Date(selectedChallenge.endDate).getTime() - Date.now()) / 86400000))
+              : null;
+            const prize = selectedChallenge.prizeDescription || selectedChallenge.reward;
+            return (
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-semibold text-lg leading-tight">{selectedChallenge.title}</h3>
+                  <Badge
+                    variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
+                    className={`shrink-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
+                  >
+                    {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
+                  </Badge>
                 </div>
-                <Progress value={selectedChallenge.progress ?? 0} className="h-3" />
-              </div>
-              
-              {selectedChallenge.description && (
-                <p className="text-sm text-muted-foreground">
-                  {selectedChallenge.description}
-                </p>
-              )}
-              
-              {selectedChallenge.reward && (
-                <div className="p-3 bg-yellow-500/10 rounded-lg">
-                  <p className="text-sm font-medium flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-yellow-500" />
-                    Reward: {selectedChallenge.reward}
+
+                {selectedChallenge.businessName && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Store className="h-3 w-3" />
+                    {selectedChallenge.businessName}
                   </p>
-                </div>
-              )}
-              
-              {selectedChallenge.endDate && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Calendar className="h-4 w-4" />
-                  <span>Ends: {format(new Date(selectedChallenge.endDate), 'MMM d, yyyy')}</span>
-                </div>
-              )}
-              
-              <div className="flex gap-2 pt-2">
-                <Button 
-                  className="flex-1"
-                  onClick={() => { navigate('/events?tab=challenges'); setShowChallengeDialog(false); }}
-                >
-                  View All Challenges
-                </Button>
-                <Button 
-                  variant="destructive"
-                  onClick={() => leaveChallengeMutation.mutate(selectedChallenge.id)}
-                  disabled={leaveChallengeMutation.isPending || (selectedChallenge.progress ?? 0) === 100}
-                >
-                  {leaveChallengeMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <XCircle className="h-4 w-4 mr-1" />
-                      Leave
-                    </>
+                )}
+
+                {!isUpcoming && (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>{t('profile.progress', 'Progress')}</span>
+                      <span className="font-medium">
+                        {selectedChallenge.completedSteps ?? 0}
+                        {selectedChallenge.totalSteps ? ` / ${selectedChallenge.totalSteps} steps` : `%`}
+                        {selectedChallenge.totalSteps ? ` (${progress}%)` : ''}
+                      </span>
+                    </div>
+                    <Progress value={progress} className="h-3" />
+                  </div>
+                )}
+
+                {selectedChallenge.description && (
+                  <p className="text-sm text-muted-foreground">
+                    {selectedChallenge.description}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  {prize && (
+                    <div className="p-2.5 bg-yellow-500/10 rounded-lg flex items-start gap-2">
+                      <Trophy className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Prize</p>
+                        <p className="font-medium text-xs">{prize}</p>
+                      </div>
+                    </div>
                   )}
-                </Button>
+                  {(selectedChallenge.currentParticipants ?? 0) > 0 && (
+                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Participants</p>
+                        <p className="font-medium text-xs">{selectedChallenge.currentParticipants}</p>
+                      </div>
+                    </div>
+                  )}
+                  {selectedChallenge.endDate && (
+                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Ends</p>
+                        <p className="font-medium text-xs">{format(new Date(selectedChallenge.endDate), 'MMM d, yyyy')}</p>
+                      </div>
+                    </div>
+                  )}
+                  {daysLeft !== null && !isCompleted && (
+                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                      <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">Time left</p>
+                        <p className="font-medium text-xs">{daysLeft === 0 ? 'Ends today' : `${daysLeft} days`}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    className="flex-1"
+                    onClick={() => { navigate('/events?tab=challenges'); setShowChallengeDialog(false); }}
+                  >
+                    View All Challenges
+                  </Button>
+                  {!isCompleted && (
+                    <Button
+                      variant="destructive"
+                      onClick={() => leaveChallengeMutation.mutate(selectedChallenge.id)}
+                      disabled={leaveChallengeMutation.isPending}
+                    >
+                      {leaveChallengeMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Leave
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
 
