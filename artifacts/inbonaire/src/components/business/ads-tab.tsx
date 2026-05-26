@@ -136,7 +136,8 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
       });
       if (!response.ok) return { balance: 0 };
       return response.json();
-    }
+    },
+    enabled: !!businessId && businessId > 0,
   });
 
   const { data: deals = [] } = useQuery<any[]>({

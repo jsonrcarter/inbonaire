@@ -835,7 +835,11 @@ export default function BusinessDashboardPage() {
     
     setIsResetingPin(true);
     try {
-      await apiRequest("PATCH", `/api/business-accounts/${businessAccount?.id}`, { settingsPin: newPin });
+      if (!businessAccount?.id) {
+        toast({ title: t('business.dashboard.pinUnavailable', 'PIN reset not available in admin view'), variant: "destructive" });
+        return;
+      }
+      await apiRequest("PATCH", `/api/business-accounts/${businessAccount.id}`, { settingsPin: newPin });
       toast({ title: t('business.dashboard.pinResetSuccess', 'Business PIN reset successfully!') });
       setIsResetPinDialogOpen(false);
       setResetPinStep('send');
@@ -1379,7 +1383,7 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="upload">
-                    <BusinessUpload business={business as any} businessAccount={businessAccount as any} />
+                    <BusinessUpload business={business as any} businessAccount={(businessAccount ?? null) as any} />
                   </TabsContent>
 
                   <TabsContent value="profile-media">
@@ -1441,8 +1445,8 @@ export default function BusinessDashboardPage() {
               <TabsContent value="ads" className="mt-0">
                 <SectionErrorBoundary sectionName="Ads Management">
                 <AdsTab 
-                  businessId={business?.id || 0} 
-                  businessAccount={businessAccount} 
+                  businessId={business?.id ?? 0} 
+                  businessAccount={businessAccount ?? null} 
                   businessType={(business?.businessType || "SERVICE") as any} 
                 />
                 </SectionErrorBoundary>
@@ -1461,7 +1465,17 @@ export default function BusinessDashboardPage() {
                   </TabsList>
 
                   <TabsContent value="crp">
-                    <CRPTabContent businessAccount={businessAccount} />
+                    {businessAccount ? (
+                      <CRPTabContent businessAccount={businessAccount} />
+                    ) : (
+                      <Card>
+                        <CardContent className="p-8 text-center text-muted-foreground">
+                          <Eye className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                          <p className="font-medium">Not available in admin view</p>
+                          <p className="text-sm mt-1">Loyalty program settings can only be managed by the business owner.</p>
+                        </CardContent>
+                      </Card>
+                    )}
                   </TabsContent>
 
                   <TabsContent value="reviews">

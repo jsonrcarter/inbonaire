@@ -296,7 +296,7 @@ export function PosterMaker({ businessId, businessType: rawBusinessType, busines
       const useCase = allOpts.find(uc => uc.value === values.adType);
       const res = await apiRequest("POST", "/api/ads/generate-poster", {
         ...values,
-        businessName: isSuperAdmin ? "inBonaire" : businessAccount.name,
+        businessName: isSuperAdmin ? "inBonaire" : (businessAccount?.name || ""),
         brandColors: [values.primaryColor, values.secondaryColor, values.accentColor],
         size: useCase?.size || "1024x1024",
         useCase: useCase?.value || values.adType,
