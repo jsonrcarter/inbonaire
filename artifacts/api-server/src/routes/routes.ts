@@ -17348,6 +17348,54 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       const monthlyRevenue = Object.values(revenueByMonth).sort((a, b) => a.month.localeCompare(b.month));
 
+      let allFeeTransactions = await db
+        .select({
+          eventId: platformFeeTransactions.eventId,
+          quantity: platformFeeTransactions.quantity,
+          feeTotal: platformFeeTransactions.feeTotal,
+          createdAt: platformFeeTransactions.createdAt,
+        })
+        .from(platformFeeTransactions)
+        .where(eq(platformFeeTransactions.businessId, businessId));
+
+      if (startDate) {
+        allFeeTransactions = allFeeTransactions.filter(ft => new Date(ft.createdAt) >= startDate!);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        allFeeTransactions = allFeeTransactions.filter(ft => new Date(ft.createdAt) <= end);
+      }
+
+      const businessEvents = await storage.getEventsByBusiness(businessId);
+      const eventMap = new Map(businessEvents.map((e: any) => [e.id, e]));
+
+      const perEventMap: Record<number, { eventId: number; eventTitle: string; eventDate: string; ticketsSold: number; totalFees: number }> = {};
+      allFeeTransactions.forEach(ft => {
+        if (!perEventMap[ft.eventId]) {
+          const ev = eventMap.get(ft.eventId) as any;
+          perEventMap[ft.eventId] = {
+            eventId: ft.eventId,
+            eventTitle: ev?.title || `Event #${ft.eventId}`,
+            eventDate: ev?.startDate ? new Date(ev.startDate).toISOString().split('T')[0] : '',
+            ticketsSold: 0,
+            totalFees: 0,
+          };
+        }
+        perEventMap[ft.eventId].ticketsSold += ft.quantity;
+        perEventMap[ft.eventId].totalFees += parseFloat(String(ft.feeTotal));
+      });
+
+      const eventFeeBreakdown = Object.values(perEventMap).sort((a, b) => b.totalFees - a.totalFees);
+      const totalEventFees = eventFeeBreakdown.reduce((s, e) => s + e.totalFees, 0);
+      const totalEventTicketsSold = eventFeeBreakdown.reduce((s, e) => s + e.ticketsSold, 0);
+
+      const eventFeeMetrics = {
+        perEvent: eventFeeBreakdown.map(e => ({ ...e, totalFees: Math.round(e.totalFees * 100) / 100 })),
+        totalFees: Math.round(totalEventFees * 100) / 100,
+        totalTicketsSold: totalEventTicketsSold,
+      };
+
       res.json({
         topItemsByRevenue,
         topItemsByQuantity,
@@ -17358,6 +17406,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         revenueTrend: { daily: dailyRevenue, weekly: weeklyRevenue, monthly: monthlyRevenue },
         totalOrders: allOrders.length,
         totalRevenue: Math.round(totalRevenue * 100) / 100,
+        eventFeeMetrics,
       });
     } catch (error) {
       logRouteError('Error fetching business analytics', error, req);

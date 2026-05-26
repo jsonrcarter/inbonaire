@@ -16,7 +16,7 @@ import {
   BarChart3, TrendingUp, Users, DollarSign, Calendar, Star,
   ArrowUp, ArrowDown, Minus, Download, FileText, FileSpreadsheet,
   Clock, Receipt, AlertCircle, Percent, RotateCcw, ShoppingCart,
-  Package
+  Package, Ticket
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1019,6 +1019,82 @@ export default function BusinessAnalyticsPage() {
                 )}
               </CardContent>
             </Card>
+
+            {(() => {
+              const eventFeeMetrics = analytics?.eventFeeMetrics;
+              if (!eventFeeMetrics) return null;
+              return (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2">
+                          <Ticket className="h-5 w-5" />
+                          Event Ticket Fees
+                        </CardTitle>
+                        <CardDescription>
+                          Platform fees charged on ticket sales
+                          {(dateRangeStart || dateRangeEnd) ? " for selected date range" : ""}
+                        </CardDescription>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-muted-foreground">Total Fees</p>
+                        <p className="text-2xl font-bold text-red-600 dark:text-red-400">
+                          ${eventFeeMetrics.totalFees.toFixed(2)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {eventFeeMetrics.totalTicketsSold} ticket{eventFeeMetrics.totalTicketsSold !== 1 ? "s" : ""} sold
+                        </p>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {eventFeeMetrics.perEvent.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Ticket className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                        <p>No ticket fee transactions in this period</p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Event</TableHead>
+                              <TableHead>Date</TableHead>
+                              <TableHead className="text-right">Tickets Sold</TableHead>
+                              <TableHead className="text-right">Total Fees</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {eventFeeMetrics.perEvent.map((row: any) => (
+                              <TableRow key={row.eventId}>
+                                <TableCell className="font-medium">{row.eventTitle}</TableCell>
+                                <TableCell className="text-muted-foreground text-sm">
+                                  {row.eventDate ? new Date(row.eventDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : "—"}
+                                </TableCell>
+                                <TableCell className="text-right">{row.ticketsSold}</TableCell>
+                                <TableCell className="text-right font-semibold text-red-600 dark:text-red-400">
+                                  ${row.totalFees.toFixed(2)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                        <div className="mt-3 pt-3 border-t flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground font-medium">Total across all events</span>
+                          <div className="flex items-center gap-6">
+                            <span className="text-muted-foreground">{eventFeeMetrics.totalTicketsSold} tickets</span>
+                            <span className="font-bold text-red-600 dark:text-red-400">
+                              ${eventFeeMetrics.totalFees.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             <Card>
               <CardHeader>
