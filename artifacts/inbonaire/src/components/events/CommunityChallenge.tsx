@@ -48,6 +48,7 @@ interface Challenge {
   id: number;
   businessId: number;
   businessName?: string;
+  businessLogoUrl?: string | null;
   title: string;
   description: string;
   imageUrl?: string;
@@ -245,6 +246,27 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
               {challenge.description}
             </DialogDescription>
           </DialogHeader>
+
+          {challenge.businessName && (
+            <div className="flex items-center gap-2 px-1">
+              {challenge.businessLogoUrl ? (
+                <img
+                  src={challenge.businessLogoUrl}
+                  alt={challenge.businessName}
+                  className="h-8 w-8 rounded-full object-cover border border-border flex-shrink-0"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-orange-100 dark:bg-orange-900 border border-border flex items-center justify-center flex-shrink-0">
+                  <span className="text-xs font-semibold text-orange-600 dark:text-orange-300 uppercase">
+                    {challenge.businessName.charAt(0)}
+                  </span>
+                </div>
+              )}
+              <span className="text-sm text-muted-foreground">
+                Hosted by <span className="font-medium text-foreground">{challenge.businessName}</span>
+              </span>
+            </div>
+          )}
 
           <ScrollArea className="flex-1 pr-4">
             <div className="space-y-4">

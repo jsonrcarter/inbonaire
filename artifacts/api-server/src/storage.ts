@@ -10659,31 +10659,122 @@ export class DatabaseStorage {
   }
 
   // Community Challenges - Full CRUD with database connection
-  async getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]> {
+  async getChallenges(status?: string, type?: string): Promise<(CommunityChallenge & { businessLogoUrl?: string | null; businessName?: string | null })[]> {
     let conditions: any[] = [];
-    
+
     if (status) {
       conditions.push(eq(communityChallenges.status, status as any));
     }
-    
+
+    const baseQuery = db
+      .select({
+        id: communityChallenges.id,
+        businessId: communityChallenges.businessId,
+        title: communityChallenges.title,
+        description: communityChallenges.description,
+        type: communityChallenges.type,
+        status: communityChallenges.status,
+        imageUrl: communityChallenges.imageUrl,
+        startDate: communityChallenges.startDate,
+        endDate: communityChallenges.endDate,
+        maxParticipants: communityChallenges.maxParticipants,
+        currentParticipants: communityChallenges.currentParticipants,
+        prizeDescription: communityChallenges.prizeDescription,
+        prizeValue: communityChallenges.prizeValue,
+        rules: communityChallenges.rules,
+        requirements: communityChallenges.requirements,
+        steps: communityChallenges.steps,
+        viewCount: communityChallenges.viewCount,
+        shareCount: communityChallenges.shareCount,
+        isSponsored: communityChallenges.isSponsored,
+        sponsorshipAmount: communityChallenges.sponsorshipAmount,
+        prizeType: communityChallenges.prizeType,
+        prizeAmount: communityChallenges.prizeAmount,
+        createdAt: communityChallenges.createdAt,
+        updatedAt: communityChallenges.updatedAt,
+        businessLogoUrl: businesses.logoUrl,
+        businessName: businesses.name,
+      })
+      .from(communityChallenges)
+      .leftJoin(businesses, eq(communityChallenges.businessId, businesses.id));
+
     if (conditions.length > 0) {
-      return await db.select().from(communityChallenges)
+      return await baseQuery
         .where(and(...conditions))
         .orderBy(desc(communityChallenges.createdAt));
     }
-    return await db.select().from(communityChallenges)
-      .orderBy(desc(communityChallenges.createdAt));
+    return await baseQuery.orderBy(desc(communityChallenges.createdAt));
   }
 
-  async getChallenge(id: number): Promise<CommunityChallenge | undefined> {
-    const [challenge] = await db.select().from(communityChallenges)
+  async getChallenge(id: number): Promise<(CommunityChallenge & { businessLogoUrl?: string | null; businessName?: string | null }) | undefined> {
+    const [challenge] = await db
+      .select({
+        id: communityChallenges.id,
+        businessId: communityChallenges.businessId,
+        title: communityChallenges.title,
+        description: communityChallenges.description,
+        type: communityChallenges.type,
+        status: communityChallenges.status,
+        imageUrl: communityChallenges.imageUrl,
+        startDate: communityChallenges.startDate,
+        endDate: communityChallenges.endDate,
+        maxParticipants: communityChallenges.maxParticipants,
+        currentParticipants: communityChallenges.currentParticipants,
+        prizeDescription: communityChallenges.prizeDescription,
+        prizeValue: communityChallenges.prizeValue,
+        rules: communityChallenges.rules,
+        requirements: communityChallenges.requirements,
+        steps: communityChallenges.steps,
+        viewCount: communityChallenges.viewCount,
+        shareCount: communityChallenges.shareCount,
+        isSponsored: communityChallenges.isSponsored,
+        sponsorshipAmount: communityChallenges.sponsorshipAmount,
+        prizeType: communityChallenges.prizeType,
+        prizeAmount: communityChallenges.prizeAmount,
+        createdAt: communityChallenges.createdAt,
+        updatedAt: communityChallenges.updatedAt,
+        businessLogoUrl: businesses.logoUrl,
+        businessName: businesses.name,
+      })
+      .from(communityChallenges)
+      .leftJoin(businesses, eq(communityChallenges.businessId, businesses.id))
       .where(eq(communityChallenges.id, id))
       .limit(1);
     return challenge;
   }
 
-  async getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]> {
-    return await db.select().from(communityChallenges)
+  async getChallengesByBusiness(businessId: number): Promise<(CommunityChallenge & { businessLogoUrl?: string | null; businessName?: string | null })[]> {
+    return await db
+      .select({
+        id: communityChallenges.id,
+        businessId: communityChallenges.businessId,
+        title: communityChallenges.title,
+        description: communityChallenges.description,
+        type: communityChallenges.type,
+        status: communityChallenges.status,
+        imageUrl: communityChallenges.imageUrl,
+        startDate: communityChallenges.startDate,
+        endDate: communityChallenges.endDate,
+        maxParticipants: communityChallenges.maxParticipants,
+        currentParticipants: communityChallenges.currentParticipants,
+        prizeDescription: communityChallenges.prizeDescription,
+        prizeValue: communityChallenges.prizeValue,
+        rules: communityChallenges.rules,
+        requirements: communityChallenges.requirements,
+        steps: communityChallenges.steps,
+        viewCount: communityChallenges.viewCount,
+        shareCount: communityChallenges.shareCount,
+        isSponsored: communityChallenges.isSponsored,
+        sponsorshipAmount: communityChallenges.sponsorshipAmount,
+        prizeType: communityChallenges.prizeType,
+        prizeAmount: communityChallenges.prizeAmount,
+        createdAt: communityChallenges.createdAt,
+        updatedAt: communityChallenges.updatedAt,
+        businessLogoUrl: businesses.logoUrl,
+        businessName: businesses.name,
+      })
+      .from(communityChallenges)
+      .leftJoin(businesses, eq(communityChallenges.businessId, businesses.id))
       .where(eq(communityChallenges.businessId, businessId))
       .orderBy(desc(communityChallenges.createdAt));
   }
