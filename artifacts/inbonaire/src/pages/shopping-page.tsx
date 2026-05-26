@@ -186,20 +186,29 @@ export default function ShoppingPage() {
           </section>
 
           <Card
-            className="mb-6 p-4 cursor-pointer hover:shadow-md transition-all border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10"
+            className="mb-6 p-5 cursor-pointer hover:shadow-xl transition-all duration-300 border-[#6300CC]/25 hover:border-[#FFBC15]/50 overflow-hidden relative"
             onClick={() => navigate('/trading')}
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Tag className="w-5 h-5 text-primary" />
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-md border-2 border-white/60"
+                  style={{ background: 'linear-gradient(135deg, #6300CC22, #FFBC1522)' }}
+                >
+                  <ShoppingBag className="w-7 h-7 text-[#6300CC] drop-shadow-sm" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm">{t('shopping.marketplace', 'Marketplace')}</h3>
+                  <h3 className="font-bold text-base">{t('shopping.marketplace', 'Marketplace')}</h3>
                   <p className="text-xs text-muted-foreground">{t('shopping.marketplaceDesc', 'Buy, sell & trade locally')}</p>
                 </div>
               </div>
-              <Badge variant="outline" className="text-primary border-primary/30">Browse</Badge>
+              <div
+                className="shrink-0 px-5 py-2 rounded-full text-white font-bold text-sm border-[3px] border-white/50 shadow-lg flex items-center gap-1.5 hover:scale-105 transition-transform"
+                style={{ background: 'linear-gradient(90deg, #6300CC, #FFBC15)' }}
+              >
+                <ShoppingBag className="w-4 h-4" />
+                Browse
+              </div>
             </div>
           </Card>
 
