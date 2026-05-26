@@ -21725,11 +21725,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      // Challenge join/complete events for friends who share challenges
+      // Challenge join/complete events + milestone events for friends who share challenges
       if (friendIds.length > 0) {
         const friendChallengeJoins = await db.select({
           id: challengeParticipations.id,
           userId: challengeParticipations.userId,
+          challengeId: challengeParticipations.challengeId,
           status: challengeParticipations.status,
           createdAt: challengeParticipations.createdAt,
           challengeTitle: communityChallenges.title,
@@ -21747,35 +21748,66 @@ The image must be print-ready and commercially polished. Do not include any spel
         for (const join of friendChallengeJoins) {
           if (join.shareChallenges === false) continue;
           const friend = friends.find((f: any) => (f.friendId || f.id) === join.userId);
+          const friendName = friend?.fullName || friend?.username || 'Friend';
+          const friendAvatar = friend?.profilePicture || null;
 
-          // Compute progress % for this friend's participation
-          const [completedCnt, totalCnt] = await Promise.all([
-            db.select({ cnt: sql<number>`count(*)` })
+          // Get total steps and per-step progress records for this challenge+user
+          const [totalStepsResult, completedStepsRecords] = await Promise.all([
+            db.select({ id: challengeSteps.id })
+              .from(challengeSteps)
+              .where(eq(challengeSteps.challengeId, join.challengeId)),
+            db.select({
+              stepId: userChallengeProgress.stepId,
+              createdAt: userChallengeProgress.createdAt,
+            })
               .from(userChallengeProgress)
               .where(and(
                 eq(userChallengeProgress.challengeId, join.challengeId),
                 eq(userChallengeProgress.userId, join.userId)
-              )).then(r => Number(r[0]?.cnt ?? 0)),
-            db.select({ cnt: sql<number>`count(*)` })
-              .from(challengeSteps)
-              .where(eq(challengeSteps.challengeId, join.challengeId))
-              .then(r => Number(r[0]?.cnt ?? 0)),
+              ))
+              .orderBy(userChallengeProgress.createdAt),
           ]);
+
+          const totalCnt = totalStepsResult.length;
+          const completedCnt = completedStepsRecords.length;
           const progressPct = totalCnt > 0 ? Math.round((completedCnt / totalCnt) * 100) : 0;
 
+          // Emit the join/complete event
           const description = join.status === 'COMPLETED' ? 'completed a challenge' : 'joined a challenge';
           const progressSuffix = join.status !== 'COMPLETED' && progressPct > 0 ? ` — ${progressPct}% complete` : '';
-
           activities.push({
-            id: `challenge-${join.id}`,
+            id: `challenge-join-${join.id}`,
             type: 'challenge',
             userId: join.userId,
-            userName: friend?.fullName || friend?.username || 'Friend',
-            userAvatar: friend?.profilePicture || null,
+            userName: friendName,
+            userAvatar: friendAvatar,
             description,
             detail: `${join.challengeTitle}${progressSuffix}`,
             timestamp: join.createdAt,
           });
+
+          // Emit milestone events (25 / 50 / 75 / 100%) based on step-completion timestamps
+          if (totalCnt > 0 && completedStepsRecords.length > 0) {
+            const milestones = [25, 50, 75, 100];
+            for (const milestone of milestones) {
+              const stepsNeeded = Math.ceil((milestone / 100) * totalCnt);
+              if (completedCnt >= stepsNeeded) {
+                const milestoneRecord = completedStepsRecords[stepsNeeded - 1];
+                if (milestoneRecord) {
+                  activities.push({
+                    id: `challenge-milestone-${join.id}-${milestone}`,
+                    type: 'challenge',
+                    userId: join.userId,
+                    userName: friendName,
+                    userAvatar: friendAvatar,
+                    description: `reached ${milestone}% in a challenge`,
+                    detail: join.challengeTitle,
+                    timestamp: milestoneRecord.createdAt,
+                  });
+                }
+              }
+            }
+          }
         }
       }
 
