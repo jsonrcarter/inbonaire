@@ -29,7 +29,6 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useFriends } from "@/hooks/use-friends";
 import { useCartStore } from "@/lib/cart-store";
-import { FriendList } from "@/components/friend-list";
 import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
@@ -877,13 +876,6 @@ export default function ProfilePage() {
   const { 
     friends, 
     isLoadingFriends, 
-    searchUsers, 
-    isSearching, 
-    searchResults, 
-    isPendingRequest, 
-    isFriend,
-    sendFriendRequest,
-    isSendingRequest,
     pendingRequests,
     sentRequests,
     cancelFriendRequest,
@@ -1112,37 +1104,6 @@ export default function ProfilePage() {
   // Bio editor state
   const [bio, setBio] = React.useState(user?.bio || '');
   const BIO_MAX_LENGTH = 200;
-
-  // User search state
-  const [userSearchQuery, setUserSearchQuery] = React.useState('');
-  const [hasSearched, setHasSearched] = React.useState(false);
-
-  // Handle user search
-  const handleUserSearch = () => {
-    if (!userSearchQuery.trim()) return;
-    setHasSearched(true);
-    searchUsers(userSearchQuery.trim());
-  };
-
-  const clearUserSearch = () => {
-    setUserSearchQuery('');
-    setHasSearched(false);
-  };
-
-  const getSearchUserInitials = (name: string) => {
-    if (!name) return 'U';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase();
-  };
-
-  const getUserStatus = (userId: number) => {
-    if (isFriend(userId)) return 'friend';
-    if (isPendingRequest(userId)) return 'pending';
-    return 'none';
-  };
-
-  const handleSendFriendRequest = (userId: number) => {
-    sendFriendRequest({ userId });
-  };
 
   // Privacy settings state (synced with database)
   const [showFavorites, setShowFavorites] = React.useState(user?.shareFavorites ?? true);
@@ -2351,29 +2312,10 @@ export default function ProfilePage() {
                 <span className="text-xs sm:text-sm">{t('profile.inWallet', 'inWallet')}</span>
               </TabsTrigger>
             )}
-            {isInBonaireUser ? (
-              <>
-                <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-                  <MessageSquare className="h-4 w-4" />
-                  <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
-                </TabsTrigger>
-                <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-                  <Settings className="h-4 w-4" />
-                  <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
-                </TabsTrigger>
-              </>
-            ) : (
-              <>
-                <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-                  <Settings className="h-4 w-4" />
-                  <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
-                </TabsTrigger>
-                <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
-                  <MessageSquare className="h-4 w-4" />
-                  <span className="text-xs sm:text-sm">{t('navigation.messages', 'Messages')}</span>
-                </TabsTrigger>
-              </>
-            )}
+            <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <Settings className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="dashboard" className="space-y-6">
@@ -3406,137 +3348,33 @@ export default function ProfilePage() {
             {/* Friend Activity Feed */}
             {user && <FriendActivityFeed />}
 
-            {/* Friends List */}
-            <Card data-testid="friends-card">
+            {/* Friend Circle */}
+            <Card data-testid="friend-circle-card">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Users className="h-6 w-6 text-indigo-500" />
                     <div>
-                      <CardTitle className="text-lg">{t('profile.friends', 'Friends')}</CardTitle>
-                      <CardDescription>{friends.length} {t('profile.friends', 'friends')}</CardDescription>
+                      <CardTitle className="text-lg">Friend Circle</CardTitle>
+                      <CardDescription>{friends.length} {friends.length === 1 ? 'friend' : 'friends'}</CardDescription>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setShowAddFriendDialog(true)}>
                     <UserPlus className="h-4 w-4 mr-1" />
-                    Add
+                    Add Friend
                   </Button>
-                </div>
-                
-                {/* User Search Bar */}
-                <div className="mt-4 space-y-3">
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="text"
-                        placeholder="Find people by name or ID#..."
-                        className="pl-8 pr-8"
-                        value={userSearchQuery}
-                        onChange={(e) => setUserSearchQuery(e.target.value)}
-                        onKeyPress={(e) => e.key === 'Enter' && handleUserSearch()}
-                        data-testid="input-user-search"
-                      />
-                      {userSearchQuery && (
-                        <button
-                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                          onClick={clearUserSearch}
-                          data-testid="button-clear-search"
-                        >
-                          <XCircle className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                    <Button 
-                      onClick={handleUserSearch} 
-                      disabled={!userSearchQuery.trim() || isSearching}
-                      size="default"
-                      data-testid="button-search-users"
-                    >
-                      {isSearching ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Search className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-
-                  {/* Search Results */}
-                  {hasSearched && (
-                    <div className="border rounded-lg p-2 max-h-48 overflow-y-auto bg-muted/20" data-testid="search-results">
-                      {isSearching ? (
-                        <div className="flex items-center justify-center p-4">
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          <span className="text-sm">{t('common.searching', 'Searching...')}</span>
-                        </div>
-                      ) : (searchResults as any[]).length === 0 ? (
-                        <div className="text-center p-4">
-                          <XCircle className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                          <p className="text-sm text-muted-foreground">
-                            No users found matching "{userSearchQuery}"
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {(searchResults as any[]).map((searchUser: any) => {
-                            const status = getUserStatus(searchUser.id);
-                            return (
-                              <div
-                                key={searchUser.id}
-                                className="flex items-center gap-3 p-2 rounded-md bg-background border"
-                                data-testid={`search-result-${searchUser.id}`}
-                              >
-                                <Avatar 
-                                  className="h-10 w-10 cursor-pointer"
-                                  onClick={() => navigate(`/user/${searchUser.id}`)}
-                                >
-                                  <AvatarImage src={searchUser.profilePicture} alt={searchUser.fullName} />
-                                  <AvatarFallback className="text-xs">
-                                    {getSearchUserInitials(searchUser.fullName || searchUser.username)}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate">{searchUser.displayName || searchUser.fullName || searchUser.username}</p>
-                                  <p className="text-xs text-muted-foreground truncate">
-                                    ID# {searchUser.id}
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  {status === 'friend' ? (
-                                    <Badge variant="secondary" className="text-green-600 text-xs">Friends</Badge>
-                                  ) : status === 'pending' ? (
-                                    <Badge variant="outline" className="text-orange-600 text-xs">Pending</Badge>
-                                  ) : (
-                                    <Button 
-                                      size="sm" 
-                                      variant="outline"
-                                      onClick={() => handleSendFriendRequest(searchUser.id)}
-                                      disabled={isSendingRequest}
-                                      data-testid={`button-add-friend-${searchUser.id}`}
-                                    >
-                                      <UserPlus className="h-3 w-3 mr-1" />
-                                      Add
-                                    </Button>
-                                  )}
-                                  <Button 
-                                    size="sm" 
-                                    variant="ghost"
-                                    onClick={() => navigate(`/user/${searchUser.id}`)}
-                                    data-testid={`button-view-profile-${searchUser.id}`}
-                                  >
-                                    <Eye className="h-3 w-3" />
-                                  </Button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
               </CardHeader>
               <CardContent>
+                {pendingRequests.length > 0 && (
+                  <div className="mb-4">
+                    <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                      <UserPlus className="h-4 w-4 text-orange-500" />
+                      Friend Requests ({pendingRequests.length})
+                    </h3>
+                    <FriendRequests />
+                  </div>
+                )}
                 {isLoadingFriends ? (
                   <div className="space-y-2">
                     {[1, 2, 3].map((i) => (
@@ -3544,32 +3382,41 @@ export default function ProfilePage() {
                     ))}
                   </div>
                 ) : friends.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
+                  <div className="text-center py-6 text-muted-foreground">
+                    <Users className="h-10 w-10 mx-auto mb-2 opacity-20" />
                     <p className="text-sm">{t('profile.noFriendsYet', 'No friends yet')}</p>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowAddFriendDialog(true)}>
+                      <UserPlus className="h-4 w-4 mr-1" />
+                      Add Your First Friend
+                    </Button>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    {friends.slice(0, 5).map((friend: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg" data-testid={`friend-item-${idx}`}>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-8 w-8 cursor-pointer" onClick={() => navigate(`/profile/${friend.id}`)}>
-                            <AvatarImage src={friend.profilePicture} />
-                            <AvatarFallback className="text-xs">
-                              {friend.fullName?.[0]?.toUpperCase() || friend.username?.[0]?.toUpperCase() || 'U'}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm font-medium">{friend.fullName || friend.username}</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => navigate(`/messages?user=${friend.id}`)}>
-                            <MessageSquare className="h-4 w-4" />
-                          </Button>
-                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleUnfriend(friend)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                  <div>
+                    <ScrollArea className="max-h-[340px]">
+                      <div className="space-y-2 pr-2">
+                        {friends.map((friend: any, idx: number) => (
+                          <div key={idx} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg" data-testid={`friend-item-${idx}`}>
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-8 w-8 cursor-pointer" onClick={() => navigate(`/profile/${friend.id}`)}>
+                                <AvatarImage src={friend.profilePicture} />
+                                <AvatarFallback className="text-xs">
+                                  {friend.fullName?.[0]?.toUpperCase() || friend.username?.[0]?.toUpperCase() || 'U'}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span className="text-sm font-medium">{friend.fullName || friend.username}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button size="sm" variant="ghost" onClick={() => navigate(`/messages?user=${friend.id}`)}>
+                                <MessageSquare className="h-4 w-4" />
+                              </Button>
+                              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleUnfriend(friend)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    </ScrollArea>
                   </div>
                 )}
               </CardContent>
@@ -4896,122 +4743,6 @@ export default function ProfilePage() {
           </TabsContent>
           )}
 
-          {/* MESSAGES TAB */}
-          <TabsContent value="messages" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <MessageSquare className="h-5 w-5 text-primary" />
-                  <div>
-                    <CardTitle>{t('navigation.messages', 'Messages')}</CardTitle>
-                    <CardDescription>{t('profile.conversationsDesc', 'Your conversations with businesses and friends')}</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {/* Friend Requests Section */}
-                  {pendingRequests.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold flex items-center gap-2">
-                        <UserPlus className="h-4 w-4" />
-                        {t('profile.friendRequests', 'Friend Requests')} ({pendingRequests.length})
-                      </h3>
-                      <FriendRequests />
-                    </div>
-                  )}
-
-                  {/* Friends List */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold flex items-center gap-2">
-                        <Users className="h-4 w-4" />
-                        {t('profile.friends', 'Friends')} ({friends.length})
-                      </h3>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setShowAddFriendDialog(true)}
-                      >
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        {t('profile.addFriend', 'Add Friend')}
-                      </Button>
-                    </div>
-                    {isLoadingFriends ? (
-                      <div className="space-y-2">
-                        {[1, 2, 3].map((i) => (
-                          <Skeleton key={i} className="h-12 w-full" />
-                        ))}
-                      </div>
-                    ) : friends.length === 0 ? (
-                      <div className="text-center py-8 text-muted-foreground">
-                        <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                        <p>{t('profile.noFriendsYet', 'No friends yet')}</p>
-                        <p className="text-sm">{t('profile.addFriendsToChat', 'Add friends to start chatting!')}</p>
-                      </div>
-                    ) : (
-                      <FriendList />
-                    )}
-                  </div>
-
-                  {/* Quick User Search */}
-                  <div className="pt-4 border-t">
-                    <h3 className="font-semibold mb-3 flex items-center gap-2">
-                      <Search className="h-4 w-4" />
-                      {t('profile.findUsers', 'Find Users')}
-                    </h3>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Search by username or profile #..."
-                        value={userSearchQuery}
-                        onChange={(e) => setUserSearchQuery(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleUserSearch()}
-                      />
-                      <Button onClick={handleUserSearch} disabled={isSearching}>
-                        {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    {hasSearched && searchResults.length === 0 && (
-                      <p className="text-sm text-muted-foreground mt-2">{t('common.noResults', 'No users found')}</p>
-                    )}
-                    {searchResults.length > 0 && (
-                      <div className="mt-3 space-y-2">
-                        {searchResults.map((result: any) => (
-                          <div key={result.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-10 w-10">
-                                <AvatarImage src={result.profilePicture} />
-                                <AvatarFallback>{getSearchUserInitials(result.displayName || result.username)}</AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <p className="font-medium text-sm">{result.displayName || result.username}</p>
-                                <p className="text-xs text-muted-foreground">@{result.username}</p>
-                              </div>
-                            </div>
-                            {getUserStatus(result.id) === 'friend' ? (
-                              <Badge variant="secondary">Friend</Badge>
-                            ) : getUserStatus(result.id) === 'pending' ? (
-                              <Badge variant="outline">Pending</Badge>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleSendFriendRequest(result.id)}
-                                disabled={isSendingRequest}
-                              >
-                                <UserPlus className="h-4 w-4 mr-1" />
-                                Add
-                              </Button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
 
           {/* TAB 6: inBonaire Content Hub (only visible to inBonaire account owner) */}
           {isInBonaireUser && (
