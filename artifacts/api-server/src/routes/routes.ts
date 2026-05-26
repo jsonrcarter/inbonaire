@@ -6470,12 +6470,25 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const tickets = await storage.getUserTickets(req.user!.id);
 
-      // Enhance tickets with event information
+      // Enhance tickets with event information + business info + attendee count
       const enhancedTickets = await Promise.all(tickets.map(async (ticket) => {
         const event = await storage.getEvent(ticket.eventId);
+        let businessName: string | null = null;
+        let businessLogoUrl: string | null = null;
+        let attendeeCount = 0;
+        if (event?.businessId) {
+          const business = await storage.getBusiness(event.businessId);
+          businessName = business?.name ?? null;
+          businessLogoUrl = business?.logoUrl ?? null;
+        }
+        const [{ value: attendeeCountRaw }] = await db
+          .select({ value: count() })
+          .from(eventAttendees)
+          .where(eq(eventAttendees.eventId, ticket.eventId));
+        attendeeCount = Number(attendeeCountRaw ?? 0);
         return {
           ...ticket,
-          event: event || null
+          event: event ? { ...event, businessName, businessLogoUrl, attendeeCount } : null
         };
       }));
 
@@ -7071,6 +7084,21 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error leaving waitlist', error, req);
       res.status(500).json({ message: "Failed to leave waitlist" });
+    }
+  });
+
+  app.get("/api/events/:id/attendee-count", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+      const [{ value }] = await db
+        .select({ value: count() })
+        .from(eventAttendees)
+        .where(eq(eventAttendees.eventId, eventId));
+      res.json({ count: Number(value ?? 0) });
+    } catch (error) {
+      logRouteError('Error fetching attendee count', error, req);
+      res.status(500).json({ message: "Failed to fetch attendee count" });
     }
   });
 

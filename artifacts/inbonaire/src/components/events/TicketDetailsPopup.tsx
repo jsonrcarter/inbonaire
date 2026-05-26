@@ -13,11 +13,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw } from "lucide-react";
+import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import QRCode from "qrcode";
 import { cn } from "@/lib/utils";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,17 +26,23 @@ interface TicketDetailsPopupProps {
   onOpenChange: (open: boolean) => void;
   ticket: {
     id: number;
+    eventId?: number;
     ticketNumber: string;
     qrCode: string;
     ticketType: string;
     price: string;
     status: string;
     event?: {
+      id?: number;
       title: string;
       imageUrl?: string;
       startDate: Date | string;
       location?: string;
       refundsEnabled?: boolean;
+      businessId?: number;
+      businessName?: string;
+      businessLogoUrl?: string;
+      attendeeCount?: number;
     };
   } | null;
 }
@@ -70,6 +76,23 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
   const [loadingQR, setLoadingQR] = useState(true);
   const [showRefundConfirm, setShowRefundConfirm] = useState(false);
   const { toast } = useToast();
+
+  const eventId = ticket?.eventId ?? ticket?.event?.id;
+  const businessId = ticket?.event?.businessId;
+
+  const { data: liveAttendeeData } = useQuery<{ count: number }>({
+    queryKey: ["/api/events", eventId, "attendee-count"],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${eventId}/attendee-count`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: open && !!eventId,
+    refetchInterval: 30000,
+    staleTime: 20000,
+  });
+
+  const attendeeCount = liveAttendeeData?.count ?? ticket?.event?.attendeeCount ?? 0;
 
   const refundMutation = useMutation({
     mutationFn: async (ticketId: number) => {
@@ -111,7 +134,7 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
 
   if (!ticket) return null;
 
-  const eventDate = ticket.event?.startDate 
+  const eventDate = ticket.event?.startDate
     ? new Date(ticket.event.startDate)
     : null;
 
@@ -124,8 +147,8 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md p-0 overflow-hidden" data-testid="ticket-details-popup">
           {ticket.event?.imageUrl && (
-            <div className="w-full h-48 overflow-hidden">
-              <img 
+            <div className="w-full h-52 overflow-hidden">
+              <img
                 src={ticket.event.imageUrl}
                 alt={ticket.event.title || "Event"}
                 className="w-full h-full object-cover"
@@ -133,45 +156,82 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
               />
             </div>
           )}
-          
+
           <div className="p-6 space-y-4">
             {ticket.event && (
-              <div className="space-y-2">
-                <h2 className="text-2xl font-bold" data-testid="event-title">
+              <div className="space-y-3">
+                <h2 className="text-2xl font-bold leading-tight" data-testid="event-title">
                   {ticket.event.title}
                 </h2>
-                
+
+                {businessId && (
+                  <a
+                    href={`/business/${businessId}`}
+                    className="flex items-center gap-3 group"
+                    onClick={() => onOpenChange(false)}
+                  >
+                    {ticket.event.businessLogoUrl ? (
+                      <img
+                        src={ticket.event.businessLogoUrl}
+                        alt={ticket.event.businessName || "Host"}
+                        className="w-9 h-9 rounded-full object-cover border border-border flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0 border border-border">
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          {(ticket.event.businessName || "H")[0].toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium group-hover:underline truncate">
+                        {ticket.event.businessName || "View Host"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Host Business</p>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </a>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Users className="h-4 w-4 flex-shrink-0" />
+                    <span className="font-medium tabular-nums">{attendeeCount.toLocaleString()}</span>
+                    <span>{attendeeCount === 1 ? "attendee" : "attendees"}</span>
+                  </div>
+                </div>
+
                 <div className="space-y-1 text-sm text-muted-foreground">
                   {eventDate && (
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4" />
+                      <Calendar className="h-4 w-4 flex-shrink-0" />
                       <span data-testid="event-date">
                         {format(eventDate, "MMMM d, yyyy")}
                       </span>
                     </div>
                   )}
-                  
+
                   {eventDate && (
                     <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4" />
+                      <Clock className="h-4 w-4 flex-shrink-0" />
                       <span data-testid="event-time">
                         {format(eventDate, "h:mm a")}
                       </span>
                     </div>
                   )}
-                  
+
                   {ticket.event.location && (
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
+                      <MapPin className="h-4 w-4 flex-shrink-0" />
                       <span data-testid="event-location">{ticket.event.location}</span>
                     </div>
                   )}
                 </div>
               </div>
             )}
-            
+
             <Separator />
-            
+
             <div className="text-center space-y-2">
               <p className="text-sm text-muted-foreground">Ticket Number</p>
               <p className="text-3xl font-bold tracking-wider" data-testid="ticket-number-display">
@@ -181,7 +241,7 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                 <Badge variant="secondary" data-testid="ticket-type-badge">
                   {TICKET_TYPE_LABELS[ticket.ticketType as keyof typeof TICKET_TYPE_LABELS] || ticket.ticketType}
                 </Badge>
-                <Badge 
+                <Badge
                   variant={STATUS_VARIANTS[ticket.status] || "secondary"}
                   data-testid="ticket-status-badge"
                 >
@@ -189,9 +249,9 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                 </Badge>
               </div>
             </div>
-            
+
             <Separator />
-            
+
             {!isRefunded && !isRefundPending && (
               <div className="space-y-3">
                 <p className="text-center text-sm font-medium">Scan at Event</p>
@@ -202,8 +262,8 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                     </div>
                   ) : qrCodeUrl ? (
                     <div className="p-4 bg-white rounded-lg border-2 border-border">
-                      <img 
-                        src={qrCodeUrl} 
+                      <img
+                        src={qrCodeUrl}
                         alt={`QR Code for ticket ${ticket.ticketNumber}`}
                         className="w-56 h-56"
                         data-testid="ticket-qr-code"
@@ -220,7 +280,7 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                 </p>
               </div>
             )}
-            
+
             <div className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
               <span className="font-medium">Ticket Price</span>
               <span className="text-lg font-bold" data-testid="ticket-price">
@@ -264,7 +324,7 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
           <AlertDialogHeader>
             <AlertDialogTitle>Request Refund</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to request a refund of ${ticket.price} for this ticket? 
+              Are you sure you want to request a refund of ${ticket.price} for this ticket?
               The refund will be reviewed by the event organizer.
             </AlertDialogDescription>
           </AlertDialogHeader>

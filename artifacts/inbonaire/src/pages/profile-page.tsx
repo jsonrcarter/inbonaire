@@ -996,6 +996,17 @@ export default function ProfilePage() {
   };
 
   const [ticketQrExpanded, setTicketQrExpanded] = React.useState(false);
+  const { data: ticketAttendeeData } = useQuery<{ count: number }>({
+    queryKey: ["/api/events", selectedTicket?.eventId, "attendee-count"],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${selectedTicket!.eventId}/attendee-count`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: showTicketDetailPopup && !!selectedTicket?.eventId,
+    refetchInterval: 30000,
+    staleTime: 20000,
+  });
   const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
   const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
   const [editedFullName, setEditedFullName] = React.useState(user?.fullName || '');
@@ -6580,6 +6591,45 @@ export default function ProfilePage() {
                       />
                     )}
 
+                    {/* Host Business */}
+                    {(selectedTicket.event?.businessId || selectedTicket.event?.businessName) && (
+                      <a
+                        href={`/business/${selectedTicket.event.businessId}`}
+                        className="flex items-center gap-3 group"
+                        onClick={() => setShowTicketDetailPopup(false)}
+                      >
+                        {selectedTicket.event.businessLogoUrl ? (
+                          <img
+                            src={selectedTicket.event.businessLogoUrl}
+                            alt={selectedTicket.event.businessName || "Host"}
+                            className="w-9 h-9 rounded-full object-cover border border-border flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0 border border-border">
+                            <span className="text-xs font-semibold text-muted-foreground">
+                              {(selectedTicket.event.businessName || "H")[0].toUpperCase()}
+                            </span>
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium group-hover:underline truncate">
+                            {selectedTicket.event.businessName || "View Host"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Host Business</p>
+                        </div>
+                        <ExternalLink className="h-3.5 w-3.5 text-muted-foreground ml-auto flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </a>
+                    )}
+
+                    {/* Attendee Count */}
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Users className="h-4 w-4 flex-shrink-0" />
+                      <span className="font-medium tabular-nums">
+                        {(ticketAttendeeData?.count ?? selectedTicket.event?.attendeeCount ?? 0).toLocaleString()}
+                      </span>
+                      <span>{(ticketAttendeeData?.count ?? selectedTicket.event?.attendeeCount ?? 0) === 1 ? "attendee" : "attendees"}</span>
+                    </div>
+
                     {/* Ticket Status */}
                     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                       <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
@@ -6656,20 +6706,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
 
-                  <DialogFooter className="flex-col sm:flex-row gap-2">
-                    {(selectedTicket.event?.organizerId || selectedTicket.event?.businessId) && (
-                      <Button 
-                        variant="outline" 
-                        onClick={() => { 
-                          setShowTicketDetailPopup(false);
-                          const hostId = selectedTicket.event.businessId || selectedTicket.event.organizerId;
-                          navigate(`/business/${hostId}`);
-                        }}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-1" />
-                        {t('profile.visitHost', 'Visit Host')}
-                      </Button>
-                    )}
+                  <DialogFooter>
                     <Button onClick={() => setShowTicketDetailPopup(false)}>
                       {t('common.close', 'Close')}
                     </Button>
