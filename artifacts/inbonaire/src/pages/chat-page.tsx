@@ -468,9 +468,10 @@ interface ChatSidebarProps {
   selectedChat: number | null;
   onChatSelect: (id: number) => void;
   onNavigate: (path: string) => void;
+  onNewChat: () => void;
 }
 
-function ChatSidebar({ totalUnread, messagesLoading, chats, selectedChat, onChatSelect, onNavigate }: ChatSidebarProps) {
+function ChatSidebar({ totalUnread, messagesLoading, chats, selectedChat, onChatSelect, onNavigate, onNewChat }: ChatSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const filteredChats = chats.filter(chat =>
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -492,7 +493,7 @@ function ChatSidebar({ totalUnread, messagesLoading, chats, selectedChat, onChat
             variant="ghost"
             size="icon"
             className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary"
-            onClick={() => onNavigate('/my-people')}
+            onClick={onNewChat}
             title="New conversation"
           >
             <Plus className="h-4 w-4" />
@@ -546,9 +547,9 @@ function ChatSidebar({ totalUnread, messagesLoading, chats, selectedChat, onChat
               <Button
                 size="sm"
                 className="mt-4 rounded-full"
-                onClick={() => onNavigate('/my-people')}
+                onClick={onNewChat}
               >
-                <Plus className="h-4 w-4 mr-1.5" /> Find People
+                <Plus className="h-4 w-4 mr-1.5" /> New Chat
               </Button>
             )}
           </div>
@@ -631,9 +632,10 @@ interface ChatViewProps {
   onMute: () => void;
   onReport: () => void;
   onNavigate: (path: string) => void;
+  onNewChat: () => void;
 }
 
-function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate }: ChatViewProps) {
+function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate, onNewChat }: ChatViewProps) {
   if (!currentChat && !selectedChat) {
     return (
       <div className="hidden md:flex flex-col items-center justify-center h-full bg-muted/20 text-center px-8">
@@ -646,7 +648,7 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
         </p>
         <Button
           className="mt-6 rounded-full px-6"
-          onClick={() => onNavigate('/my-people')}
+          onClick={onNewChat}
         >
           <Plus className="h-4 w-4 mr-2" />
           Start New Chat
@@ -872,6 +874,119 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
   );
 }
 
+// ─── NEW CHAT DIALOG ──────────────────────────────────────────────────────────
+
+interface NewChatDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  friends: any[];
+  onSelectFriend: (friendId: number) => void;
+  onNavigate: (path: string) => void;
+}
+
+function NewChatDialog({ open, onOpenChange, friends, onSelectFriend, onNavigate }: NewChatDialogProps) {
+  const [search, setSearch] = useState('');
+  const filtered = (friends || []).filter((f: any) =>
+    (f.fullName || '').toLowerCase().includes(search.toLowerCase()) ||
+    (f.username || '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex items-end sm:items-center justify-center",
+        !open && "pointer-events-none"
+      )}
+    >
+      {open && (
+        <div
+          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+          onClick={() => onOpenChange(false)}
+        />
+      )}
+      <div
+        className={cn(
+          "relative z-10 w-full max-w-sm bg-background rounded-t-2xl sm:rounded-2xl shadow-2xl transition-all duration-200",
+          open ? "translate-y-0 opacity-100" : "translate-y-full sm:translate-y-4 opacity-0"
+        )}
+      >
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b">
+          <h2 className="font-bold text-base">New Conversation</h2>
+          <button
+            onClick={() => onOpenChange(false)}
+            className="h-7 w-7 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="px-4 py-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              autoFocus
+              placeholder="Search friends…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 bg-muted/50 border-0 rounded-xl text-sm focus-visible:ring-1"
+            />
+          </div>
+        </div>
+
+        <ScrollArea className="max-h-72 px-2 pb-4">
+          {filtered.length === 0 ? (
+            <div className="py-8 text-center">
+              <MessageCircle className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+              <p className="text-sm text-muted-foreground">
+                {search ? 'No friends match your search' : 'No friends yet'}
+              </p>
+              {!search && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 rounded-full"
+                  onClick={() => { onOpenChange(false); onNavigate('/my-people'); }}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Friends
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              {filtered.map((friend: any) => (
+                <button
+                  key={friend.id}
+                  onClick={() => { onSelectFriend(friend.id); onOpenChange(false); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/70 text-left transition-colors"
+                >
+                  <div className="relative shrink-0">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={friend.profilePicture} />
+                      <AvatarFallback className="bg-primary/10 text-primary font-semibold text-sm">
+                        {(friend.fullName || friend.username || '?').slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    {friend.isOnline && (
+                      <span className="absolute bottom-0 right-0 h-3 w-3 bg-green-500 border-2 border-background rounded-full" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm truncate">{friend.fullName || friend.username}</p>
+                    <p className="text-xs text-muted-foreground truncate">@{friend.username}</p>
+                  </div>
+                  {friend.isOnline && (
+                    <Badge variant="secondary" className="text-[10px] shrink-0">Online</Badge>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </ScrollArea>
+      </div>
+    </div>
+  );
+}
+
 // ─── CHAT PAGE ────────────────────────────────────────────────────────────────
 
 export default function ChatPage() {
@@ -883,6 +998,7 @@ export default function ChatPage() {
   const { connectionStatus, subscribe, sendMessage, isConnected } = useWebSocket();
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [showList, setShowList] = useState(true);
+  const [showNewChat, setShowNewChat] = useState(false);
   const [markedAsReadIds, setMarkedAsReadIds] = React.useState<Set<number>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1121,6 +1237,14 @@ export default function ChatPage() {
         </div>
       )}
 
+      <NewChatDialog
+        open={showNewChat}
+        onOpenChange={setShowNewChat}
+        friends={friends as any[]}
+        onSelectFriend={(id) => handleChatSelect(id)}
+        onNavigate={navigate}
+      />
+
       <div className="flex flex-1 min-h-0 max-w-6xl w-full mx-auto">
         <div className={cn(
           "flex-none border-r",
@@ -1134,6 +1258,7 @@ export default function ChatPage() {
             selectedChat={selectedChat}
             onChatSelect={handleChatSelect}
             onNavigate={navigate}
+            onNewChat={() => setShowNewChat(true)}
           />
         </div>
 
@@ -1152,6 +1277,7 @@ export default function ChatPage() {
               onMute={() => toast({ title: 'Conversation muted', description: 'You will no longer receive notifications from this chat.' })}
               onReport={() => toast({ title: 'User reported', description: 'Thank you for your report. We will review this conversation.' })}
               onNavigate={navigate}
+              onNewChat={() => setShowNewChat(true)}
             />
           </div>
           {selectedChat !== null && (

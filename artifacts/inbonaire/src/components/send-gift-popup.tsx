@@ -26,6 +26,7 @@ interface SendGiftPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item: GiftItem | null;
+  preselectedFriendId?: number;
 }
 
 interface Friend {
@@ -36,7 +37,7 @@ interface Friend {
   photoUrl?: string;
 }
 
-export function SendGiftPopup({ open, onOpenChange, item }: SendGiftPopupProps) {
+export function SendGiftPopup({ open, onOpenChange, item, preselectedFriendId }: SendGiftPopupProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
@@ -46,6 +47,13 @@ export function SendGiftPopup({ open, onOpenChange, item }: SendGiftPopupProps) 
     queryKey: ["/api/friends"],
     enabled: open && !!user,
   });
+
+  // Auto-select pre-specified friend when the list loads
+  const [autoSelected, setAutoSelected] = useState(false);
+  if (!autoSelected && preselectedFriendId && friends.length > 0) {
+    const found = friends.find(f => f.id === preselectedFriendId);
+    if (found) { setSelectedFriend(found); setAutoSelected(true); }
+  }
 
   const { data: userData } = useQuery({
     queryKey: ["/api/user"],

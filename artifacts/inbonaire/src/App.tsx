@@ -213,6 +213,7 @@ export default function App() {
                               <Route path="/services" component={ServicesPage} />
                               <ProtectedRoute path="/orders" component={() => <SectionErrorBoundary fallbackTitle="Orders error"><OrdersPage /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
+                              <ProtectedRoute path="/messages" component={ChatPage} />
                               <Route path="/events/:id" component={({ params }) => <Redirect to={`/events?highlight=${params.id}`} />} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/search" component={SearchPage} />
@@ -232,7 +233,7 @@ export default function App() {
                               <BusinessRoute path="/business-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Dashboard error"><BusinessDashboardPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/business-analytics" component={() => <SectionErrorBoundary fallbackTitle="Analytics error"><BusinessAnalyticsPage /></SectionErrorBoundary>} />
                               <BusinessRoute path="/my-business" component={MyBusinessPageWrapper} />
-                              <BusinessRoute path="/my-people" component={MyPeoplePage} />
+                              <ProtectedRoute path="/my-people" component={MyPeoplePage} />
                               <BusinessRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={() => <SectionErrorBoundary fallbackTitle="Business page error"><BusinessDetailPage /></SectionErrorBoundary>} />
                               <Route path="/pool/:code" component={PoolJoinPage} />

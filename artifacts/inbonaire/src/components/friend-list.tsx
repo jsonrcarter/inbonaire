@@ -23,6 +23,9 @@ import {
 } from '@/components/ui/dialog';
 import { useFriends, Friend } from '@/hooks/use-friends';
 import { FriendFavoritesDialog } from '@/components/friend-favorites-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { useMutation } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 import { 
   Users, 
   Search, 
@@ -36,6 +39,82 @@ import {
   Heart
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+function FriendGiftDialog({ friend, open, onClose }: { friend: Friend | null; open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const [amount, setAmount] = React.useState('');
+  const [message, setMessage] = React.useState('');
+
+  const sendGiftMutation = useMutation({
+    mutationFn: (data: { friendId: number; giftType: string; giftValue: string; giftDescription: string; message?: string }) =>
+      apiRequest('POST', '/api/friends/gift', data),
+    onSuccess: () => {
+      toast({ title: 'Gift sent!', description: `Your gift has been sent to ${friend?.fullName}.` });
+      setAmount('');
+      setMessage('');
+      onClose();
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err?.message || 'Failed to send gift.', variant: 'destructive' });
+    },
+  });
+
+  const handleSend = () => {
+    if (!friend || !amount || parseFloat(amount) <= 0) return;
+    sendGiftMutation.mutate({
+      friendId: friend.id,
+      giftType: 'wallet_credit',
+      giftValue: parseFloat(amount).toFixed(2),
+      giftDescription: `Wallet gift to ${friend.fullName}`,
+      message: message.trim() || undefined,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Gift className="h-5 w-5 text-primary" />
+            Send Gift to {friend?.fullName}
+          </DialogTitle>
+          <DialogDescription>Send wallet credit as a gift</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">Amount ($)</label>
+            <Input
+              type="number"
+              min="0.01"
+              step="0.01"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">Message (optional)</label>
+            <Input
+              placeholder="Add a personal note…"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              maxLength={140}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            onClick={handleSend}
+            disabled={!amount || parseFloat(amount) <= 0 || sendGiftMutation.isPending}
+          >
+            {sendGiftMutation.isPending ? 'Sending…' : 'Send Gift'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 interface FriendListProps {
   compact?: boolean;
@@ -56,6 +135,8 @@ export function FriendList({ compact = false }: FriendListProps) {
   const [showRemoveDialog, setShowRemoveDialog] = React.useState(false);
   const [showFavoritesDialog, setShowFavoritesDialog] = React.useState(false);
   const [favoritesDialogFriend, setFavoritesDialogFriend] = React.useState<Friend | null>(null);
+  const [giftFriend, setGiftFriend] = React.useState<Friend | null>(null);
+  const [showGiftPopup, setShowGiftPopup] = React.useState(false);
 
   // Filter friends based on search query
   const filteredFriends = React.useMemo(() => {
@@ -69,13 +150,12 @@ export function FriendList({ compact = false }: FriendListProps) {
   }, [friends, searchQuery]);
 
   const handleChatWithFriend = (friend: Friend) => {
-    // Navigate to messages with friend
-    window.location.href = `/messages?user=${friend.id}`;
+    navigate(`/chat?userId=${friend.id}`);
   };
 
   const handleSendGift = (friend: Friend) => {
-    // Navigate to gift sending interface
-    window.location.href = `/gifts/send?friend=${friend.id}`;
+    setGiftFriend(friend);
+    setShowGiftPopup(true);
   };
 
   const handleViewFavorites = (friend: Friend) => {
@@ -84,8 +164,7 @@ export function FriendList({ compact = false }: FriendListProps) {
   };
 
   const handleInviteToEvent = (friend: Friend) => {
-    // Navigate to booking/invite system
-    window.location.href = `/book?invite=${friend.id}`;
+    navigate(`/events?invite=${friend.id}`);
   };
 
   const handleRemoveFriend = (friend: Friend) => {
@@ -111,6 +190,7 @@ export function FriendList({ compact = false }: FriendListProps) {
 
   if (compact) {
     return (
+      <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="relative">
@@ -238,6 +318,12 @@ export function FriendList({ compact = false }: FriendListProps) {
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
+      <FriendGiftDialog
+        friend={giftFriend}
+        open={showGiftPopup}
+        onClose={() => { setShowGiftPopup(false); setGiftFriend(null); }}
+      />
+      </>
     );
   }
 
@@ -408,6 +494,12 @@ export function FriendList({ compact = false }: FriendListProps) {
           }}
         />
       )}
+
+      <FriendGiftDialog
+        friend={giftFriend}
+        open={showGiftPopup}
+        onClose={() => { setShowGiftPopup(false); setGiftFriend(null); }}
+      />
     </div>
   );
 }
