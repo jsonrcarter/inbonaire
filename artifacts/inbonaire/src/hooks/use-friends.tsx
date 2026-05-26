@@ -141,7 +141,7 @@ export function useFriends() {
     },
   });
 
-  // Decline/cancel friend request
+  // Decline incoming friend request
   const declineFriendRequestMutation = useMutation({
     mutationFn: async (requestId: number) => {
       const response = await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
@@ -159,6 +159,39 @@ export function useFriends() {
       toast({
         title: "Failed to Decline Request",
         description: error.message || "Unable to decline friend request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Cancel an outgoing (sent) friend request
+  const cancelFriendRequestMutation = useMutation({
+    mutationFn: async (requestId: number) => {
+      const response = await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
+      return await response.json();
+    },
+    onMutate: async (requestId: number) => {
+      await queryClient.cancelQueries({ queryKey: ['/api/friends/sent'] });
+      const previous = queryClient.getQueryData(['/api/friends/sent']);
+      queryClient.setQueryData(['/api/friends/sent'], (old: any[]) =>
+        Array.isArray(old) ? old.filter((r: any) => r.id !== requestId) : old
+      );
+      return { previous };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/sent'] });
+      toast({
+        title: "Request Cancelled",
+        description: "Your friend request has been cancelled.",
+      });
+    },
+    onError: (error: any, _requestId, context: any) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(['/api/friends/sent'], context.previous);
+      }
+      toast({
+        title: "Failed to Cancel Request",
+        description: error.message || "Unable to cancel friend request. Please try again.",
         variant: "destructive",
       });
     },
@@ -291,7 +324,7 @@ export function useFriends() {
     sendFriendRequest: sendFriendRequestMutation.mutate,
     acceptFriendRequest: acceptFriendRequestMutation.mutate,
     declineFriendRequest: declineFriendRequestMutation.mutate,
-    cancelFriendRequest: declineFriendRequestMutation.mutate,
+    cancelFriendRequest: cancelFriendRequestMutation.mutate,
     removeFriend: removeFriendMutation.mutate,
     blockUser: blockUserMutation.mutate,
     sendGift: sendGiftMutation.mutate,
@@ -301,6 +334,7 @@ export function useFriends() {
     isSendingRequest: sendFriendRequestMutation.isPending,
     isAccepting: acceptFriendRequestMutation.isPending,
     isDeclining: declineFriendRequestMutation.isPending,
+    isCancelling: cancelFriendRequestMutation.isPending,
     isRemoving: removeFriendMutation.isPending,
     isBlocking: blockUserMutation.isPending,
     isSendingGift: sendGiftMutation.isPending,

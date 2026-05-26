@@ -29,6 +29,7 @@ import {
   Clock,
   Check,
   Loader2,
+  X,
 } from "lucide-react";
 
 interface PublicProfileData {
@@ -62,17 +63,21 @@ export default function PublicProfilePage() {
   const { toast } = useToast();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
+  const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
   const {
     sendFriendRequest,
     acceptFriendRequest,
     declineFriendRequest,
+    cancelFriendRequest,
     isSendingRequest,
     isAccepting,
     isDeclining,
+    isCancelling,
     isPendingRequest,
     isIncomingRequest,
     isFriend,
     pendingRequests,
+    sentRequests,
   } = useFriends();
   
   const numericUserId = userId ? parseInt(userId) : null;
@@ -678,9 +683,48 @@ export default function PublicProfilePage() {
           }
 
           if (alreadySent) {
+            const sentRequest = (sentRequests as any[]).find((r: any) => r.addresseeId === numericUserId);
+            if (showCancelConfirm) {
+              return (
+                <div className="mt-4 flex justify-center gap-2">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={isCancelling}
+                    data-testid="button-confirm-cancel-request"
+                    onClick={() => {
+                      if (!sentRequest) return;
+                      cancelFriendRequest(sentRequest.id, {
+                        onSettled: () => setShowCancelConfirm(false),
+                      });
+                    }}
+                  >
+                    {isCancelling ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <X className="h-4 w-4 mr-2" />
+                    )}
+                    {t('profile.cancelRequest', 'Cancel Request')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isCancelling}
+                    data-testid="button-keep-request"
+                    onClick={() => setShowCancelConfirm(false)}
+                  >
+                    {t('profile.keepRequest', 'Keep')}
+                  </Button>
+                </div>
+              );
+            }
             return (
               <div className="mt-4 flex justify-center">
-                <Button variant="secondary" disabled data-testid="button-request-sent">
+                <Button
+                  variant="secondary"
+                  data-testid="button-request-sent"
+                  onClick={() => setShowCancelConfirm(true)}
+                >
                   <Check className="h-4 w-4 mr-2 text-green-500" />
                   {t('profile.requestSent', 'Request Sent')}
                 </Button>
