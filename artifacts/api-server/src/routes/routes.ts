@@ -4008,6 +4008,12 @@ app.post("/api/business/setup", async (req, res) => {
         await storage.createBusinessCategory({ businessId: id, category: cat as InsertBusinessCategory['category'] });
       }
 
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, id, business.name, 'SUPERADMIN_BUSINESS_CATEGORIES_EDIT', {
+          categories,
+        }).catch(() => {});
+      }
+
       res.json({ categories });
     } catch (error) {
       logRouteError('Error updating business categories', error, req);
@@ -4033,6 +4039,16 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const updatedBusiness = await storage.updateBusiness(id, { logoUrl });
+
+      if (req.user!.role === 'SUPERADMIN') {
+        const business = await storage.getBusiness(id);
+        if (business && business.ownerId !== req.user!.id) {
+          logSuperadminBusinessEdit(req, id, business.name, 'SUPERADMIN_BUSINESS_LOGO_UPDATE', {
+            logoUrl,
+          }).catch(() => {});
+        }
+      }
+
       res.json({ id: updatedBusiness.id, logoUrl: updatedBusiness.logoUrl });
     } catch (error) {
       logRouteError('Error updating business logo', error, req);
@@ -5438,6 +5454,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         sendNewDealNotification(result.id).catch(err =>
           logger.error('Failed to send new deal push notifications:', err)
         );
+      }
+
+      if (isSuperAdmin && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_POSTER_AD_CREATE', {
+          adType,
+          title,
+          durationDays,
+          totalCost,
+        }).catch(() => {});
       }
 
       res.json({ type, id: result.id, [type]: result });
@@ -16764,6 +16789,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       const updatedGallery = [...currentGallery, url];
       await storage.updateBusiness(parseInt(businessId), { galleryImages: updatedGallery });
 
+      if (userRole === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, parseInt(businessId), business.name, 'SUPERADMIN_GALLERY_PHOTO_ADD', {
+          fileName: file.name,
+        }).catch(() => {});
+      }
+
       res.json({ success: true, url, gallery: updatedGallery });
     } catch (error) {
       logRouteError('Error uploading gallery photo', error, req);
@@ -16800,6 +16831,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       await storage.updateBusiness(parseInt(businessId), { galleryImages: updatedGallery });
 
       deleteObjectStorageFile(imageUrl).catch(() => {});
+
+      if (userRole === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, parseInt(businessId), business.name, 'SUPERADMIN_GALLERY_PHOTO_DELETE', {
+          imageUrl,
+        }).catch(() => {});
+      }
 
       res.json({ success: true, gallery: updatedGallery });
     } catch (error) {
@@ -30464,6 +30501,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         rentalAccessPaid: true,
         rentalAccessPaidAt: new Date()
       } as any);
+
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_RENTAL_ACCESS_PURCHASE', {
+          paymentMethod,
+          fee: pricing.rentalAccess,
+        }).catch(() => {});
+      }
 
       res.json({ success: true, message: "Rental access unlocked! You can now create unlimited rental listings." });
     } catch (error: any) {
