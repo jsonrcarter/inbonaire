@@ -3703,14 +3703,14 @@ export default function ProfilePage() {
                         key={idx} 
                         className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
                         data-testid={`favorite-${idx}`}
-                        onClick={() => openFavoriteDetails(fav)}
+                        onClick={() => navigate(`/business/${fav.id}`)}
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                            {fav.business?.imageUrl ? (
+                            {fav.imageUrl ? (
                               <img
-                                src={fav.business.imageUrl}
-                                alt={fav.business?.name}
+                                src={fav.imageUrl}
+                                alt={fav.name}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
@@ -3721,24 +3721,27 @@ export default function ProfilePage() {
                             ) : null}
                             <div className={cn(
                               "fallback-icon items-center justify-center w-full h-full bg-muted text-muted-foreground",
-                              fav.business?.imageUrl ? "hidden" : "flex"
+                              fav.imageUrl ? "hidden" : "flex"
                             )}>
                               <Store className="h-6 w-6" />
                             </div>
                           </div>
                           <div>
-                            <p className="font-medium text-sm">{fav.business?.name || 'Business'}</p>
+                            <p className="font-medium text-sm">{fav.name || 'Business'}</p>
                             <div className="flex items-center gap-1 mt-1">
                               <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                              <span className="text-xs text-muted-foreground">{fav.business?.avgRating || 'N/A'}</span>
+                              <span className="text-xs text-muted-foreground">{fav.avgRating ? Number(fav.avgRating).toFixed(1) : 'N/A'}</span>
                             </div>
+                            {fav.categories?.[0] && (
+                              <p className="text-xs text-muted-foreground">{fav.categories[0]}</p>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <Button 
                             size="sm" 
                             variant="ghost" 
-                            onClick={(e) => { e.stopPropagation(); navigate(`/business/${fav.businessId}`); }}
+                            onClick={(e) => { e.stopPropagation(); navigate(`/business/${fav.id}`); }}
                             data-testid={`button-view-business-${idx}`}
                           >
                             <ExternalLink className="h-4 w-4" />
@@ -3747,7 +3750,7 @@ export default function ProfilePage() {
                             size="sm" 
                             variant="ghost" 
                             className="text-destructive hover:text-destructive"
-                            onClick={(e) => { e.stopPropagation(); removeFavoriteMutation.mutate(fav.businessId); }}
+                            onClick={(e) => { e.stopPropagation(); removeFavoriteMutation.mutate(fav.id); }}
                             data-testid={`button-remove-favorite-${idx}`}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -3774,7 +3777,13 @@ export default function ProfilePage() {
                 </div>
               </CardHeader>
               <CardContent>
-                {wishlistItems.length === 0 ? (
+                {loadingWishlist ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
+                  </div>
+                ) : wishlistItems.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <Star className="h-10 w-10 mx-auto mb-2 opacity-20" />
                     <p className="text-sm">{t('profile.noWishlistItems', 'No wishlist items yet')}</p>
@@ -3784,16 +3793,30 @@ export default function ProfilePage() {
                     {wishlistItems.map((item: any) => (
                       <div 
                         key={item.id} 
-                        className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                        className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
                         data-testid={`wishlist-${item.id}`}
                         onClick={() => openWishlistDetails(item)}
                       >
-                        <div>
-                          <p className="font-medium text-sm">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">{item.category}</p>
+                        <div className="w-12 h-12 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                          {item.itemImageUrl ? (
+                            <img
+                              src={item.itemImageUrl}
+                              alt={item.itemName}
+                              className="w-full h-full object-cover"
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                            />
+                          ) : (
+                            <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+                          )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-primary">{item.price}</p>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">{item.itemName}</p>
+                          <p className="text-xs text-muted-foreground">{item.itemType || item.business?.name || ''}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {item.itemPrice != null && (
+                            <p className="text-sm font-medium text-primary">${Number(item.itemPrice).toFixed(2)}</p>
+                          )}
                           <Button 
                             size="sm" 
                             variant="ghost" 
@@ -3903,41 +3926,95 @@ export default function ProfilePage() {
                     <div className="text-center py-4 text-muted-foreground">
                       <p className="text-sm">{t('profile.noChallengesJoined', 'No challenges joined')}</p>
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {challenges.map((challenge: any, idx: number) => {
-                        const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
-                        return (
-                          <div 
-                            key={challenge.id || idx} 
-                            className="p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
-                            data-testid={`my-challenge-${idx}`}
-                            onClick={() => openChallengeDetails(challenge)}
-                          >
-                            <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-sm">{challenge.title}</p>
-                              <div className="flex items-center gap-2">
-                                <Badge variant={progress === 100 ? 'default' : 'secondary'}>
-                                  {progress === 100 ? 'Completed' : 'In Progress'}
-                                </Badge>
-                                <Button 
-                                  size="sm" 
-                                  variant="ghost" 
-                                  className="text-destructive hover:text-destructive h-7 w-7 p-0"
-                                  onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
-                                  data-testid={`button-leave-challenge-${idx}`}
+                  ) : (() => {
+                    const activeChallenges = challenges.filter((c: any) => {
+                      const progress = c.progress ?? c.progressPercentage ?? 0;
+                      return progress < 100 && c.participationStatus !== 'COMPLETED';
+                    });
+                    const completedChallenges = challenges.filter((c: any) => {
+                      const progress = c.progress ?? c.progressPercentage ?? 0;
+                      return progress >= 100 || c.participationStatus === 'COMPLETED';
+                    });
+                    return (
+                      <div className="space-y-4">
+                        {activeChallenges.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Active</p>
+                            {activeChallenges.map((challenge: any, idx: number) => {
+                              const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
+                              const totalSteps = challenge.steps?.length || challenge.totalSteps || 0;
+                              const completedSteps = challenge.userProgress?.completedSteps?.length ?? challenge.completedSteps ?? 0;
+                              return (
+                                <div 
+                                  key={challenge.id || idx} 
+                                  className="p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                                  data-testid={`my-challenge-${idx}`}
+                                  onClick={() => openChallengeDetails(challenge)}
                                 >
-                                  <XCircle className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                            <Progress value={progress} className="h-2" />
-                            <p className="text-xs text-muted-foreground mt-1 text-right">{progress}%</p>
+                                  <div className="flex items-center justify-between mb-2">
+                                    <p className="font-medium text-sm">{challenge.title}</p>
+                                    <div className="flex items-center gap-2">
+                                      <Badge variant="secondary">In Progress</Badge>
+                                      <Button 
+                                        size="sm" 
+                                        variant="ghost" 
+                                        className="text-destructive hover:text-destructive h-7 w-7 p-0"
+                                        onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
+                                        data-testid={`button-leave-challenge-${idx}`}
+                                      >
+                                        <XCircle className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                  <Progress value={progress} className="h-2" />
+                                  <p className="text-xs text-muted-foreground mt-1 flex items-center justify-between">
+                                    <span>{challenge.businessName || ''}</span>
+                                    <span>{totalSteps > 0 ? `${completedSteps}/${totalSteps} steps` : `${progress}%`}</span>
+                                  </p>
+                                </div>
+                              );
+                            })}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+                        {completedChallenges.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Completed</p>
+                            {completedChallenges.map((challenge: any, idx: number) => (
+                              <div 
+                                key={challenge.id || idx} 
+                                className="p-3 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg hover:bg-green-100 dark:hover:bg-green-950/50 cursor-pointer transition-colors" 
+                                data-testid={`my-challenge-completed-${idx}`}
+                                onClick={() => openChallengeDetails(challenge)}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <Trophy className="h-4 w-4 text-yellow-500" />
+                                    <p className="font-medium text-sm">{challenge.title}</p>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Badge className="bg-green-500 text-white text-xs">Completed</Badge>
+                                    <Button 
+                                      size="sm" 
+                                      variant="ghost" 
+                                      className="text-muted-foreground hover:text-destructive h-7 w-7 p-0"
+                                      onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
+                                      data-testid={`button-dismiss-challenge-${idx}`}
+                                      title="Dismiss"
+                                    >
+                                      <XCircle className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                                {challenge.businessName && (
+                                  <p className="text-xs text-muted-foreground mt-1">{challenge.businessName}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </CardContent>
               </Card>
             )}
@@ -4896,10 +4973,22 @@ export default function ProfilePage() {
           </DialogHeader>
           {selectedWishlistItem && (
             <div className="space-y-4">
-              <div>
-                <h3 className="font-semibold text-lg">{selectedWishlistItem.name}</h3>
-                <p className="text-sm text-muted-foreground">{selectedWishlistItem.category}</p>
-                <p className="text-lg font-bold text-primary mt-2">{selectedWishlistItem.price}</p>
+              <div className="flex items-start gap-3">
+                {selectedWishlistItem.itemImageUrl && (
+                  <img
+                    src={selectedWishlistItem.itemImageUrl}
+                    alt={selectedWishlistItem.itemName}
+                    className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                )}
+                <div>
+                  <h3 className="font-semibold text-lg">{selectedWishlistItem.itemName}</h3>
+                  <p className="text-sm text-muted-foreground">{selectedWishlistItem.itemType || ''}</p>
+                  {selectedWishlistItem.itemPrice != null && (
+                    <p className="text-lg font-bold text-primary mt-1">${Number(selectedWishlistItem.itemPrice).toFixed(2)}</p>
+                  )}
+                </div>
               </div>
               
               <div className="space-y-2">

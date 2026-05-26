@@ -101,6 +101,7 @@ export function ProfileView({
   const handleProfilePhotoSave = async (file: File) => {
     const url = await uploadToServer(file, 'profile-pictures');
     await apiRequest("PATCH", "/api/user/profile", { profilePicture: url });
+    queryClient.setQueryData(["/api/user"], (old: any) => old ? { ...old, profilePicture: url } : old);
     queryClient.invalidateQueries({ queryKey: ["/api/user"] });
     toast({ title: "Profile photo updated" });
     onProfileUpdate?.();
@@ -109,6 +110,7 @@ export function ProfileView({
   const handleBannerPhotoSave = async (file: File) => {
     const url = await uploadToServer(file, 'banner-images');
     await apiRequest("PATCH", "/api/user/profile", { bannerImage: url });
+    queryClient.setQueryData(["/api/user"], (old: any) => old ? { ...old, bannerImage: url } : old);
     queryClient.invalidateQueries({ queryKey: ["/api/user"] });
     toast({ title: "Banner updated" });
     onProfileUpdate?.();

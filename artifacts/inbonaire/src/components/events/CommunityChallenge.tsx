@@ -30,7 +30,9 @@ import {
   Package,
   Gift,
   Copy,
+  ExternalLink,
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import QRCode from "qrcode";
 
@@ -88,6 +90,7 @@ interface CommunityChallengeProps {
 export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityChallengeProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [showScanner, setShowScanner] = useState(false);
   const [scanningStepId, setScanningStepId] = useState<number | null>(null);
   const [showQrCode, setShowQrCode] = useState(false);
@@ -248,7 +251,14 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
           </DialogHeader>
 
           {challenge.businessName && (
-            <div className="flex items-center gap-2 px-1">
+            <button
+              className="flex items-center gap-2 px-1 w-full text-left hover:bg-muted/50 rounded-md py-1 transition-colors group"
+              onClick={() => {
+                onOpenChange(false);
+                navigate(`/business/${challenge.businessId}`);
+              }}
+              data-testid="button-view-host"
+            >
               {challenge.businessLogoUrl ? (
                 <img
                   src={challenge.businessLogoUrl}
@@ -262,10 +272,11 @@ export function CommunityChallenge({ challenge, open, onOpenChange }: CommunityC
                   </span>
                 </div>
               )}
-              <span className="text-sm text-muted-foreground">
-                Hosted by <span className="font-medium text-foreground">{challenge.businessName}</span>
+              <span className="text-sm text-muted-foreground flex-1">
+                Hosted by <span className="font-medium text-foreground group-hover:text-primary transition-colors">{challenge.businessName}</span>
               </span>
-            </div>
+              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
+            </button>
           )}
 
           <ScrollArea className="flex-1 pr-4">
