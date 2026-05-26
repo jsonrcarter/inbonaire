@@ -103,6 +103,7 @@ export function generatePricingPDF() {
 
   addSection('Other Fees');
   addLine('Delivery Fee: $3.50 per delivery order (added to customer total)', 5);
+  addLine('Event Ticket Platform Fee: $0.65/ticket (paid tickets only)', 5);
   addLine('New Business Signup Bonus: $30 Advertisement Credit on signup + $40 bonus when you complete payout setup (expires in 1 month)', 5);
   yPosition += 10;
 
