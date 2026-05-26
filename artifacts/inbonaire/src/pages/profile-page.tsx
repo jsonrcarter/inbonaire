@@ -101,6 +101,7 @@ import {
   CalendarCheck,
   Target,
   Navigation,
+  Flag,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -893,6 +894,13 @@ export default function ProfilePage() {
   
   const [activeTab, setActiveTab] = React.useState(getTabFromUrl);
   const [actioningFriendRequestId, setActioningFriendRequestId] = React.useState<{ id: number; action: 'accept' | 'decline' } | null>(null);
+
+  // Report user state
+  const [reportingRequesterId, setReportingRequesterId] = React.useState<number | null>(null);
+  const [reportDialogOpen, setReportDialogOpen] = React.useState(false);
+  const [reportReason, setReportReason] = React.useState('spam');
+  const [reportDetails, setReportDetails] = React.useState('');
+  const [reportedUserIds, setReportedUserIds] = React.useState<Set<number>>(new Set());
   
   // Sync activeTab from URL when location changes (handles redirects and navigation)
   React.useEffect(() => {
@@ -1003,6 +1011,10 @@ export default function ProfilePage() {
   const [showAddressDialog, setShowAddressDialog] = React.useState(false);
   const [selectedAddress, setSelectedAddress] = React.useState<any>(null);
   const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
+  // Derived: true when the logged-in user owns the currently selected ticket.
+  // Tickets on this page are always the authenticated user's own (filtered by userId in the API),
+  // so this is structurally always true — but we derive it from real data to avoid hardcoding.
+  const isTicketOwner = !selectedTicket || selectedTicket.userId === user?.id;
   const [showTicketConversationDialog, setShowTicketConversationDialog] = React.useState(false);
   const [ticketReply, setTicketReply] = React.useState('');
   const [ticketAttachmentUrl, setTicketAttachmentUrl] = React.useState('');
@@ -1259,7 +1271,7 @@ export default function ProfilePage() {
       setTicketNewAttachmentUrl('');
       handleTabChange('myprofile');
       setTimeout(() => {
-        const el = document.querySelector('[data-testid="tickets-card"]');
+        const el = document.querySelector('[data-testid="events-card"]');
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           el.classList.add('ring-2', 'ring-primary', 'ring-offset-2');
@@ -2496,146 +2508,214 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
 
-              {/* Friend Requests */}
+              {/* Friend Requests — consolidated */}
               <Card data-testid="friend-requests-card">
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <UserPlus className="h-6 w-6 text-orange-500" />
-                      {pendingRequests.length > 0 && (
+                      {(pendingRequests.length + sentRequests.length) > 0 && (
                         <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
-                          {pendingRequests.length}
+                          {pendingRequests.length + sentRequests.length}
                         </Badge>
                       )}
                     </div>
                     <div>
                       <CardTitle className="text-lg">{t('profile.friendRequests', 'Friend Requests')}</CardTitle>
-                      <CardDescription>{pendingRequests.length} {t('orders.pending', 'pending')}</CardDescription>
+                      <CardDescription>
+                        {pendingRequests.length} {t('orders.pending', 'pending')} · {sentRequests.length} {t('profile.sent', 'sent')}
+                      </CardDescription>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    {pendingRequests.length > 0 ? (
-                      pendingRequests.slice(0, 3).map((req: any) => (
-                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg gap-2">
-                          <div
-                            className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
-                            onClick={() => navigate(`/profile/${req.requesterId}`)}
-                          >
-                            <Avatar className="h-8 w-8 shrink-0">
-                              {req.requesterProfilePicture ? (
-                                <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                              ) : (
-                                <AvatarFallback className="text-xs">
-                                  {(req.requesterFullName || req.requesterUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
-                                </AvatarFallback>
-                              )}
-                            </Avatar>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">{req.requesterFullName || req.requesterUsername}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : t('common.recently', 'Recently')}
-                              </p>
+                  <div className="max-h-72 overflow-y-auto space-y-3 pr-1">
+                    {/* Received sub-section */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('profile.received', 'Received')}</p>
+                      {pendingRequests.length > 0 ? (
+                        pendingRequests.map((req: any) => (
+                          <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg gap-2">
+                            <div
+                              className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
+                              onClick={() => navigate(`/profile/${req.requesterId}`)}
+                            >
+                              <Avatar className="h-8 w-8 shrink-0">
+                                {req.requesterProfilePicture ? (
+                                  <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                ) : (
+                                  <AvatarFallback className="text-xs">
+                                    {(req.requesterFullName || req.requesterUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
+                                  </AvatarFallback>
+                                )}
+                              </Avatar>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate hover:underline">{req.requesterFullName || req.requesterUsername}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : t('common.recently', 'Recently')}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              <Button
+                                size="sm"
+                                className="h-7 w-7 p-0 bg-green-600 hover:bg-green-700"
+                                onClick={() => {
+                                  setActioningFriendRequestId({ id: req.id, action: 'accept' });
+                                  acceptFriendRequest(req.id, {
+                                    onSettled: () => setActioningFriendRequestId(null),
+                                  });
+                                }}
+                                disabled={actioningFriendRequestId !== null}
+                                title={t('common.accept', 'Accept')}
+                              >
+                                {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'accept'
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <UserCheck className="h-3 w-3" />}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 w-7 p-0 border-red-200 text-red-600 hover:bg-red-50"
+                                onClick={() => {
+                                  setActioningFriendRequestId({ id: req.id, action: 'decline' });
+                                  declineFriendRequest(req.id, {
+                                    onSettled: () => setActioningFriendRequestId(null),
+                                  });
+                                }}
+                                disabled={actioningFriendRequestId !== null}
+                                title={t('common.decline', 'Decline')}
+                              >
+                                {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'decline'
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <UserX className="h-3 w-3" />}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                                disabled={reportedUserIds.has(req.requesterId)}
+                                title={reportedUserIds.has(req.requesterId) ? t('profile.userReported', 'User reported') : t('common.report', 'Report')}
+                                onClick={() => {
+                                  setReportingRequesterId(req.requesterId);
+                                  setReportReason('spam');
+                                  setReportDetails('');
+                                  setReportDialogOpen(true);
+                                }}
+                              >
+                                <Flag className="h-3 w-3" />
+                              </Button>
                             </div>
                           </div>
-                          <div className="flex gap-1 shrink-0">
-                            <Button
-                              size="sm"
-                              className="h-7 w-7 p-0 bg-green-600 hover:bg-green-700"
-                              onClick={() => {
-                                setActioningFriendRequestId({ id: req.id, action: 'accept' });
-                                acceptFriendRequest(req.id, {
-                                  onSettled: () => setActioningFriendRequestId(null),
-                                });
-                              }}
-                              disabled={actioningFriendRequestId !== null}
-                              title={t('common.accept', 'Accept')}
-                            >
-                              {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'accept'
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : <UserCheck className="h-3 w-3" />}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 w-7 p-0 border-red-200 text-red-600 hover:bg-red-50"
-                              onClick={() => {
-                                setActioningFriendRequestId({ id: req.id, action: 'decline' });
-                                declineFriendRequest(req.id, {
-                                  onSettled: () => setActioningFriendRequestId(null),
-                                });
-                              }}
-                              disabled={actioningFriendRequestId !== null}
-                              title={t('common.decline', 'Decline')}
-                            >
-                              {actioningFriendRequestId !== null && actioningFriendRequestId.id === req.id && actioningFriendRequestId.action === 'decline'
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : <UserX className="h-3 w-3" />}
-                            </Button>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingFriendRequests', 'No pending friend requests')}</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Sent Friend Requests */}
-              <Card data-testid="sent-friend-requests-card">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <Send className="h-6 w-6 text-blue-500" />
-                      {sentRequests.length > 0 && (
-                        <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
-                          {sentRequests.length}
-                        </Badge>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noPendingFriendRequests', 'No pending friend requests')}</p>
                       )}
                     </div>
-                    <div>
-                      <CardTitle className="text-lg">{t('profile.sentFriendRequests', 'Sent Friend Requests')}</CardTitle>
-                      <CardDescription>{sentRequests.length} {t('orders.pending', 'pending')}</CardDescription>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {sentRequests.length > 0 ? (
-                      sentRequests.slice(0, 2).map((req: any) => (
-                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8">
-                              {req.addresseeProfilePicture ? (
-                                <img src={req.addresseeProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                              ) : (
-                                <AvatarFallback className="text-xs">
-                                  {(req.addresseeFullName || req.addresseeUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
-                                </AvatarFallback>
-                              )}
-                            </Avatar>
-                            <span className="text-sm font-medium">{req.addresseeFullName || req.addresseeUsername}</span>
+
+                    {/* Sent sub-section */}
+                    <div className="space-y-2 border-t pt-3">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('profile.sent', 'Sent')}</p>
+                      {sentRequests.length > 0 ? (
+                        sentRequests.map((req: any) => (
+                          <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg gap-2">
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <Avatar className="h-8 w-8 shrink-0">
+                                {req.addresseeProfilePicture ? (
+                                  <img src={req.addresseeProfilePicture} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                ) : (
+                                  <AvatarFallback className="text-xs">
+                                    {(req.addresseeFullName || req.addresseeUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
+                                  </AvatarFallback>
+                                )}
+                              </Avatar>
+                              <span className="text-sm font-medium truncate">{req.addresseeFullName || req.addresseeUsername}</span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
+                              onClick={() => cancelFriendRequest(req.id)}
+                              disabled={isCancelling}
+                            >
+                              {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : t('common.cancel', 'Cancel')}
+                            </Button>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => cancelFriendRequest(req.id)}
-                            disabled={isCancelling}
-                          >
-                            {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : t('common.cancel', 'Cancel')}
-                          </Button>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noSentFriendRequests', 'No sent friend requests')}</p>
-                    )}
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground text-center py-2">{t('profile.noSentFriendRequests', 'No sent friend requests')}</p>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Report User Dialog */}
+            <Dialog open={reportDialogOpen} onOpenChange={(open) => { if (!open) { setReportDialogOpen(false); setReportingRequesterId(null); } }}>
+              <DialogContent className="max-w-sm">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Flag className="h-4 w-4 text-destructive" />
+                    {t('profile.reportUser', 'Report User')}
+                  </DialogTitle>
+                  <DialogDescription>{t('profile.reportUserDesc', 'Help us understand what is wrong with this user.')}</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">{t('common.reason', 'Reason')}</Label>
+                    <Select value={reportReason} onValueChange={setReportReason}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="spam">{t('report.spam', 'Spam')}</SelectItem>
+                        <SelectItem value="inappropriate">{t('report.inappropriate', 'Inappropriate')}</SelectItem>
+                        <SelectItem value="fake_account">{t('report.fakeAccount', 'Fake account')}</SelectItem>
+                        <SelectItem value="other">{t('common.other', 'Other')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">{t('common.details', 'Details')} ({t('common.optional', 'optional')})</Label>
+                    <Textarea
+                      placeholder={t('profile.reportDetailsPlaceholder', 'Add any additional details...')}
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                      rows={3}
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setReportDialogOpen(false); setReportingRequesterId(null); }}>
+                    {t('common.cancel', 'Cancel')}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={async () => {
+                      if (!reportingRequesterId) return;
+                      try {
+                        const res = await apiRequest('POST', `/api/users/${reportingRequesterId}/report`, { reason: reportReason, details: reportDetails || undefined });
+                        if (res.ok) {
+                          setReportedUserIds(prev => new Set(prev).add(reportingRequesterId));
+                          toast({ title: t('profile.userReported', 'User reported'), description: t('profile.userReportedDesc', 'Thank you for your report.') });
+                        } else {
+                          const data = await res.json().catch(() => ({}));
+                          toast({ title: t('common.error', 'Error'), description: data.error || t('profile.reportFailed', 'Could not submit report.'), variant: 'destructive' });
+                        }
+                      } catch {
+                        toast({ title: t('common.error', 'Error'), description: t('profile.reportFailed', 'Could not submit report.'), variant: 'destructive' });
+                      } finally {
+                        setReportDialogOpen(false);
+                        setReportingRequesterId(null);
+                      }
+                    }}
+                  >
+                    {t('common.submit', 'Submit')}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
             {/* Event Invites */}
             {eventInvites.length > 0 && (
@@ -2836,74 +2916,6 @@ export default function ProfilePage() {
             </Card>
 
             {/* My Tickets */}
-            <Card data-testid="tickets-card">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <Ticket className="h-6 w-6 text-purple-500" />
-                      {tickets.filter((t: any) => t.isGift || t.giftMessage).length > 0 && (
-                        <Gift className="h-3 w-3 text-pink-500 absolute -top-1 -right-1" />
-                      )}
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">{t('profile.tickets', 'My Tickets')}</CardTitle>
-                      <CardDescription>{tickets.length} {t('profile.tickets', 'tickets')}</CardDescription>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => setShowTicketsPopup(true)}>
-                    {t('common.viewAll', 'View All')}
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {loadingTickets ? (
-                  <div className="space-y-2">
-                    {[1, 2].map((i) => (
-                      <Skeleton key={i} className="h-16 w-full" />
-                    ))}
-                  </div>
-                ) : tickets.length === 0 ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noTickets', 'No tickets purchased yet')}</p>
-                    <Button className="mt-2" variant="outline" size="sm" onClick={() => navigate('/events')}>
-                      {t('events.upcomingEvents', 'Browse Events')}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {tickets.slice(0, 4).map((ticket: any, idx: number) => (
-                      <div 
-                        key={idx} 
-                        className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted/70 transition-colors" 
-                        data-testid={`ticket-item-${idx}`}
-                        onClick={() => {
-                          setSelectedTicket(ticket);
-                          setShowTicketDetailPopup(true);
-                        }}
-                      >
-                        <div className="flex items-start justify-between">
-                          <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
-                          {(ticket.isGift || ticket.giftMessage) && (
-                            <Gift className="h-4 w-4 text-pink-500 flex-shrink-0" />
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-xs text-muted-foreground">#{ticket.ticketNumber}</span>
-                          <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : 'outline'}>
-                            {ticket.status}
-                          </Badge>
-                        </div>
-                        {ticket.giftMessage && (
-                          <p className="text-xs text-pink-600 italic mt-1 line-clamp-1">{ticket.giftMessage}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
             {myWaitlistEntries.length > 0 && (
               <Card data-testid="waitlist-card">
                 <CardHeader className="pb-3">
@@ -3226,22 +3238,24 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
-            {/* My Events (confirmed ticket-based) */}
+            {/* My Tickets (confirmed ticket-based events) */}
             {confirmedEvents.length > 0 && (
               <Card data-testid="events-card">
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-3">
                     <Ticket className="h-6 w-6 text-green-500" />
                     <div>
-                      <CardTitle className="text-lg">{t('profile.myEvents', 'My Events')}</CardTitle>
+                      <CardTitle className="text-lg">{t('profile.myTickets', 'My Tickets')}</CardTitle>
                       <CardDescription>{confirmedEvents.length} {t('profile.confirmedTickets', 'confirmed tickets')}</CardDescription>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    {confirmedEvents.slice(0, 3).map((event: any, idx: number) => {
-                      const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
+                  <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                    {confirmedEvents.map((event: any, idx: number) => {
+                      const matchingTicket = tickets.find((tk: any) => tk.event?.id === event.id);
+                      const isPast = event.startDate && new Date(event.startDate) <= new Date();
+                      const attendeeCount = matchingTicket?.event?.attendeeCount ?? event.attendeeCount;
                       return (
                         <div
                           key={`event-${idx}`}
@@ -3258,12 +3272,30 @@ export default function ProfilePage() {
                             <img src={event.imageUrl} alt={event.title} className="h-10 w-10 rounded object-cover flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           )}
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm truncate">{event.title}</p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-medium text-sm truncate">{event.title}</p>
+                              {matchingTicket?.status && (
+                                <Badge variant={matchingTicket.status === 'ACTIVE' ? 'default' : matchingTicket.status === 'USED' ? 'secondary' : 'outline'} className="text-[10px] shrink-0">
+                                  {matchingTicket.status}
+                                </Badge>
+                              )}
+                            </div>
                             {event.startDate && (
                               <p className="text-xs text-muted-foreground mt-0.5">
                                 {format(new Date(event.startDate), 'MMM d, yyyy h:mm a')}
                               </p>
                             )}
+                            <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                              {!isPast && event.startDate && (
+                                <CountdownTimer targetDate={event.startDate} className="text-red-500" />
+                              )}
+                              {attendeeCount != null && attendeeCount > 0 && (
+                                <span className="text-xs text-red-500 flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  {attendeeCount}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <Ticket className="h-4 w-4 text-green-600 opacity-60 flex-shrink-0" />
                         </div>
@@ -6375,14 +6407,28 @@ export default function ProfilePage() {
             <>
               {ticketQrExpanded ? (
                 <div className="flex flex-col items-center py-8">
-                  <div className="p-6 bg-white rounded-xl shadow-lg">
-                    <QRCodeSVG 
-                      value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
-                      size={256}
-                    />
-                  </div>
-                  <p className="text-sm font-medium mt-4">{selectedTicket.event?.title}</p>
-                  <p className="text-xs text-muted-foreground">Ticket #{selectedTicket.ticketNumber}</p>
+                  {isTicketOwner ? (
+                    <>
+                      <div className="p-6 bg-white rounded-xl shadow-lg">
+                        <QRCodeSVG 
+                          value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
+                          size={256}
+                        />
+                      </div>
+                      <p className="text-sm font-medium mt-4">{selectedTicket.event?.title}</p>
+                      <p className="text-xs text-muted-foreground">Ticket #{selectedTicket.ticketNumber}</p>
+                    </>
+                  ) : (
+                    <div className="relative w-64 h-64 rounded-xl overflow-hidden">
+                      <div className="w-full h-full blur-xl select-none pointer-events-none opacity-40 bg-gradient-to-br from-gray-300 to-gray-500" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                        <Lock className="h-8 w-8 text-muted-foreground" />
+                        <p className="text-sm font-medium">
+                          This is not your ticket. Only {selectedTicket.user?.displayName || selectedTicket.user?.fullName || selectedTicket.user?.username || 'the ticket holder'} can use this.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   <Button 
                     variant="outline" 
                     className="mt-6"
@@ -6398,9 +6444,11 @@ export default function ProfilePage() {
                       <Ticket className="h-5 w-5 text-purple-500" />
                       {selectedTicket.event?.title || 'Event Ticket'}
                     </DialogTitle>
-                    <DialogDescription>
-                      Ticket #{selectedTicket.ticketNumber}
-                    </DialogDescription>
+                    {isTicketOwner && (
+                      <DialogDescription>
+                        Ticket #{selectedTicket.ticketNumber}
+                      </DialogDescription>
+                    )}
                   </DialogHeader>
                   
                   <div className="space-y-4 py-4">
@@ -6512,19 +6560,31 @@ export default function ProfilePage() {
                     </div>
 
                     {/* QR Code - Expandable */}
-                    <div 
-                      className="text-center p-4 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
-                      onClick={() => setTicketQrExpanded(true)}
-                    >
-                      <p className="text-sm font-medium mb-2">{t('profile.tapToExpandQR', 'Tap to expand QR code')}</p>
-                      <div className="inline-block p-3 bg-white rounded-lg shadow">
-                        <QRCodeSVG 
-                          value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
-                          size={96}
-                        />
+                    {isTicketOwner ? (
+                      <div 
+                        className="text-center p-4 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => setTicketQrExpanded(true)}
+                      >
+                        <p className="text-sm font-medium mb-2">{t('profile.tapToExpandQR', 'Tap to expand QR code')}</p>
+                        <div className="inline-block p-3 bg-white rounded-lg shadow">
+                          <QRCodeSVG 
+                            value={selectedTicket.qrCode || `ticket:${selectedTicket.id}`} 
+                            size={96}
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">{t('profile.showAtEntrance', 'Show this at the entrance')}</p>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-2">{t('profile.showAtEntrance', 'Show this at the entrance')}</p>
-                    </div>
+                    ) : (
+                      <div className="relative rounded-lg overflow-hidden p-4 border">
+                        <div className="absolute inset-0 backdrop-blur-xl bg-muted/30 blur-xl" />
+                        <div className="relative flex flex-col items-center gap-2 py-4 text-center">
+                          <Lock className="h-8 w-8 text-muted-foreground" />
+                          <p className="text-sm font-medium">
+                            This is not your ticket. Only {selectedTicket.user?.displayName || selectedTicket.user?.fullName || selectedTicket.user?.username || 'the ticket holder'} can use this.
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Ticket Info */}
                     <div className="text-sm text-muted-foreground space-y-1">

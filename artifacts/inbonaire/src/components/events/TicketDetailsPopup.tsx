@@ -13,7 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink } from "lucide-react";
+import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink, Lock } from "lucide-react";
 import { CountdownTimer } from "@/components/countdown-timer";
 import { format } from "date-fns";
 import QRCode from "qrcode";
@@ -25,6 +25,8 @@ import { useToast } from "@/hooks/use-toast";
 interface TicketDetailsPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  canViewQr?: boolean;
+  ownerName?: string;
   ticket: {
     id: number;
     eventId?: number;
@@ -72,7 +74,7 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | 
   REFUNDED: "destructive",
 };
 
-export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetailsPopupProps) {
+export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = true, ownerName }: TicketDetailsPopupProps) {
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
   const [loadingQR, setLoadingQR] = useState(true);
   const [showRefundConfirm, setShowRefundConfirm] = useState(false);
@@ -242,9 +244,11 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
 
             <div className="text-center space-y-2">
               <p className="text-sm text-muted-foreground">Ticket Number</p>
-              <p className="text-3xl font-bold tracking-wider" data-testid="ticket-number-display">
-                {ticket.ticketNumber}
-              </p>
+              {canViewQr && (
+                <p className="text-3xl font-bold tracking-wider" data-testid="ticket-number-display">
+                  {ticket.ticketNumber}
+                </p>
+              )}
               <div className="flex justify-center gap-2">
                 <Badge variant="secondary" data-testid="ticket-type-badge">
                   {TICKET_TYPE_LABELS[ticket.ticketType as keyof typeof TICKET_TYPE_LABELS] || ticket.ticketType}
@@ -264,7 +268,19 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
               <div className="space-y-3">
                 <p className="text-center text-sm font-medium">Scan at Event</p>
                 <div className="flex justify-center">
-                  {loadingQR ? (
+                  {!canViewQr ? (
+                    <div className="relative w-64 h-64">
+                      <div className="w-64 h-64 bg-muted rounded-lg overflow-hidden">
+                        <div className="w-full h-full blur-xl select-none pointer-events-none opacity-40 bg-gradient-to-br from-gray-300 to-gray-500" />
+                      </div>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                        <Lock className="h-8 w-8 text-muted-foreground" />
+                        <p className="text-sm font-medium text-foreground">
+                          This is not your ticket. Only {ownerName || 'the owner'} can use this.
+                        </p>
+                      </div>
+                    </div>
+                  ) : loadingQR ? (
                     <div className="w-64 h-64 flex items-center justify-center bg-muted rounded-lg">
                       <Loader2 className="h-8 w-8 animate-spin" />
                     </div>
@@ -283,9 +299,11 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket }: TicketDetails
                     </div>
                   )}
                 </div>
-                <p className="text-center text-xs text-muted-foreground">
-                  Present this QR code at the event entrance for scanning
-                </p>
+                {canViewQr && (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Present this QR code at the event entrance for scanning
+                  </p>
+                )}
               </div>
             )}
 

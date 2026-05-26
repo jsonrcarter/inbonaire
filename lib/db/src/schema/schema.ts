@@ -4276,6 +4276,29 @@ export const sessions = pgTable("session", {
   expire: timestamp("expire", { precision: 6, withTimezone: false }).notNull(),
 });
 
+// ==================== USER REPORTS ====================
+
+export const userReportReasonEnum = pgEnum('user_report_reason', ['spam', 'inappropriate', 'fake_account', 'other']);
+
+export const userReports = pgTable("user_reports", {
+  id: serial("id").primaryKey(),
+  reporterId: integer("reporter_id").notNull(),
+  reportedUserId: integer("reported_user_id").notNull(),
+  reason: userReportReasonEnum("reason").notNull(),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("user_reports_reporter_reported_unique").on(table.reporterId, table.reportedUserId),
+]);
+
+export const insertUserReportSchema = createInsertSchema(userReports).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type UserReport = typeof userReports.$inferSelect;
+export type InsertUserReport = z.infer<typeof insertUserReportSchema>;
+
 // POS Shifts — tracks open/closed cashier shifts for Z-report scoping
 export const posShiftStatusEnum = pgEnum('pos_shift_status', ['OPEN', 'CLOSED']);
 

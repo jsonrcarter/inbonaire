@@ -106,6 +106,7 @@ import {
   reviewMedia, ReviewMedia, InsertReviewMedia,
   // Review Reports
   reviewReports, ReviewReport, InsertReviewReport,
+  userReports, UserReport, InsertUserReport,
   // Review Responses
   reviewResponses, ReviewResponse, InsertReviewResponse,
   // Admin Dashboard Tables
@@ -959,6 +960,10 @@ export interface IStorage {
   dismissReviewReportsByReview(reviewId: number): Promise<void>;
   getReviewReport(id: number): Promise<ReviewReport | undefined>;
   getUserReportedReviewIds(userId: number, reviewIds: number[]): Promise<number[]>;
+
+  // User Report methods
+  createUserReport(report: InsertUserReport): Promise<UserReport>;
+  getUserReportByReporterAndTarget(reporterId: number, reportedUserId: number): Promise<UserReport | undefined>;
 
   // Order enhancements
   getOrdersByBusinessAndDateRange(businessId: number, startDate: Date, endDate: Date): Promise<any[]>;
@@ -10210,6 +10215,18 @@ export class DatabaseStorage {
       .from(reviewReports)
       .where(and(eq(reviewReports.reporterId, userId), inArray(reviewReports.reviewId, reviewIds)));
     return reports.map(r => r.reviewId);
+  }
+
+  // User Report methods
+  async createUserReport(report: InsertUserReport): Promise<UserReport> {
+    const [created] = await db.insert(userReports).values(report).returning();
+    return created;
+  }
+
+  async getUserReportByReporterAndTarget(reporterId: number, reportedUserId: number): Promise<UserReport | undefined> {
+    const [report] = await db.select().from(userReports)
+      .where(and(eq(userReports.reporterId, reporterId), eq(userReports.reportedUserId, reportedUserId)));
+    return report || undefined;
   }
 
   // Order enhancements

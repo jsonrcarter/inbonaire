@@ -2433,6 +2433,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Public profile endpoint - fetch any user's public profile
+  // POST /api/users/:userId/report — report a user
+  app.post("/api/users/:userId/report", authMiddleware, async (req, res) => {
+    try {
+      const reportedUserId = parseInt(req.params.userId);
+      if (isNaN(reportedUserId)) return res.status(400).json({ error: "Invalid user ID" });
+
+      const reporterId = req.user!.id;
+      if (reporterId === reportedUserId) {
+        return res.status(400).json({ error: "Cannot report yourself" });
+      }
+
+      const validReasons = ['spam', 'inappropriate', 'fake_account', 'other'];
+      const { reason, details } = req.body;
+      if (!reason || !validReasons.includes(reason)) {
+        return res.status(400).json({ error: "Invalid reason" });
+      }
+
+      const existing = await storage.getUserReportByReporterAndTarget(reporterId, reportedUserId);
+      if (existing) {
+        return res.status(409).json({ error: "Already reported this user" });
+      }
+
+      const target = await storage.getUser(reportedUserId);
+      if (!target) return res.status(404).json({ error: "User not found" });
+
+      await storage.createUserReport({
+        reporterId,
+        reportedUserId,
+        reason,
+        details: details || null,
+      });
+
+      res.status(201).json({ ok: true });
+    } catch (error) {
+      logRouteError("POST /api/users/:userId/report", error, req);
+      res.status(500).json({ error: "Failed to submit report" });
+    }
+  });
+
   app.get("/api/users/:userId/public-profile", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
