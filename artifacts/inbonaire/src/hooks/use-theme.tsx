@@ -42,6 +42,14 @@ async function fetchSunTimes(lat: number, lng: number): Promise<{ sunrise: Date;
   };
 }
 
+// Time-based fallback schedule used when geolocation / sun-times API is unavailable.
+// Mirrors the default schedule in use-theme-minimal (light 08-17, dark 21-08).
+function getTimeBasedFallback(): 'light' | 'dark' {
+  const hours = new Date().getHours();
+  if (hours >= 8 && hours < 21) return 'light';
+  return 'dark';
+}
+
 // Check if current time is between sunset and sunrise (dark hours)
 function isDarkTime(sunTimes: SunTimes): boolean {
   const now = new Date();
@@ -166,11 +174,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       let resolvedTheme: 'light' | 'dark';
       
       if (theme === 'sunset' && sunTimes) {
-        // Use sunset-based logic
+        // Use actual geolocation-based sunrise/sunset logic
         resolvedTheme = isDarkTime(sunTimes) ? 'dark' : 'light';
       } else if (theme === 'sunset' && !sunTimes) {
-        // Fall back to system if no sun times available
-        resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        // Geolocation unavailable — deterministic time-based fallback (08:00 light, 21:00 dark)
+        resolvedTheme = getTimeBasedFallback();
       } else if (theme === 'system') {
         resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       } else {
@@ -191,25 +199,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     updateTheme();
 
-    // Set up interval to check sunset/sunrise times every minute when in sunset mode
+    // For sunset mode (with or without sun times) check every minute so
+    // transitions are automatic.  For system mode, listen to the OS preference.
     let interval: NodeJS.Timeout | undefined;
-    if (theme === 'sunset' && sunTimes) {
-      interval = setInterval(updateTheme, 60000); // Check every minute
+
+    if (theme === 'sunset') {
+      // Both real sun-times and time-based fallback need a periodic check
+      interval = setInterval(updateTheme, 60000);
+      return () => clearInterval(interval!);
     }
 
-    // Listen for system theme changes
-    if (theme === 'system' || (theme === 'sunset' && !sunTimes)) {
+    if (theme === 'system') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       mediaQuery.addEventListener('change', updateTheme);
-      return () => {
-        mediaQuery.removeEventListener('change', updateTheme);
-        if (interval) clearInterval(interval);
-      };
+      return () => mediaQuery.removeEventListener('change', updateTheme);
     }
 
-    return () => {
-      if (interval) clearInterval(interval);
-    };
+    return undefined;
   }, [theme, sunTimes]);
 
   const value = React.useMemo(() => ({
