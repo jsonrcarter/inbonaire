@@ -18369,10 +18369,9 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
 
           // Require parseable price data — exclude services with no pricing info.
-          // When both min and max are known, the max must fit within the budget ceiling
-          // and the service must not be priced entirely below the floor (max >= priceFloor).
+          // Exclude services whose effective minimum price falls below the floor (sub-$10 services).
           if (min !== null && !isNaN(min) && max !== null && !isNaN(max)) {
-            if (priceFloor > 0 && max < priceFloor) return false;
+            if (priceFloor > 0 && min < priceFloor) return false;
             return max <= priceLimit;
           }
           if (min !== null && !isNaN(min)) {

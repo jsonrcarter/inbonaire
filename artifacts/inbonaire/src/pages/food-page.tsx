@@ -379,6 +379,14 @@ export default function FoodPage() {
       }
     }
 
+    // Budget filter: only show restaurants that have at least one menu item within the budget
+    if (budgetFilterActive && !budgetItemsLoading && budgetMenuItems.length > 0) {
+      const budgetRestaurantIds = new Set(
+        budgetMenuItems.map((item: any) => item.businessId).filter(Boolean)
+      );
+      if (!budgetRestaurantIds.has(restaurant.id)) return false;
+    }
+
     return true;
   });
 
@@ -1018,7 +1026,7 @@ export default function FoodPage() {
                       <Button size="sm" onClick={() => {
                         setShowSponsoredPopup(false);
                         if (deal.businessId) navigate(`/business/${deal.businessId}`);
-                      }}>{t('common.viewDetails')}</Button>
+                      }}>{t('food.viewAtRestaurant', 'View at Restaurant')}</Button>
                     </div>
                   </div>
                 </div>

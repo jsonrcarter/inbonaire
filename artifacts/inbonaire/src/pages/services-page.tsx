@@ -165,7 +165,7 @@ export default function ServicesPage() {
   const [budgetLimit, setBudgetLimit] = useState<number>(() => {
     const saved = localStorage.getItem("inbonaire_services_budget_limit");
     const parsed = saved ? Number(saved) : 25;
-    return Number.isFinite(parsed) && parsed >= 10 && parsed <= 150 ? parsed : 25;
+    return Number.isFinite(parsed) && parsed <= 150 ? Math.max(10, parsed) : 25;
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [, navigate] = useLocation();
@@ -491,11 +491,21 @@ export default function ServicesPage() {
         }
         return { min, max };
       };
+      const BUDGET_FLOOR = 10;
       const exceedsBudget = (svc: any): boolean => {
         const { min, max } = getServicePriceBounds(svc);
-        if (min !== null && max !== null) return max > budgetLimit;
-        if (min !== null) return min > budgetLimit;
-        if (max !== null) return max > budgetLimit;
+        if (min !== null && max !== null) {
+          if (min < BUDGET_FLOOR) return true; // effective min below floor
+          return max > budgetLimit;
+        }
+        if (min !== null) {
+          if (min < BUDGET_FLOOR) return true;
+          return min > budgetLimit;
+        }
+        if (max !== null) {
+          if (max < BUDGET_FLOOR) return true; // no explicit min — use max as floor proxy
+          return max > budgetLimit;
+        }
         return true; // No price data — exclude when budget filter active
       };
 
