@@ -100,6 +100,7 @@ import {
   UserX,
   CalendarCheck,
   Target,
+  Navigation,
 } from "lucide-react";
 
 interface ActivityItem {
@@ -1124,6 +1125,12 @@ export default function ProfilePage() {
     enabled: !!selectedPopupChallenge?.id
   });
 
+  // Fetch challenge steps for the Challenge Details dialog (keyed to selectedChallenge)
+  const { data: challengeDialogSteps = [] } = useQuery<any[]>({
+    queryKey: ["/api/challenges", selectedChallenge?.id, "steps"],
+    enabled: !!selectedChallenge?.id
+  });
+
   // Fetch pending gifts received
   const { data: pendingGifts = [] } = useQuery<any[]>({
     queryKey: ["/api/gifts/pending"],
@@ -1145,12 +1152,14 @@ export default function ProfilePage() {
         description: gift.giftDescription || gift.description || 'Gift item',
         status: gift.status || 'PENDING'
       })),
-      sent: sentGifts.filter((g: any) => g.status === 'PENDING').map((gift: any) => ({
+      sent: sentGifts.map((gift: any) => ({
         id: gift.id,
         to: gift.receiverName || gift.receiver?.username || 'Someone',
         type: gift.giftType || 'Gift',
         description: gift.giftDescription || gift.description || 'Gift item',
-        status: gift.status || 'PENDING'
+        status: gift.status || 'PENDING',
+        businessName: gift.businessName,
+        total: gift.total,
       }))
     };
   }, [pendingGifts, sentGifts]);
@@ -1879,6 +1888,20 @@ export default function ProfilePage() {
     }
   });
 
+  const cancelSentGiftMutation = useMutation({
+    mutationFn: async (giftId: number) => {
+      const res = await apiRequest('POST', `/api/gifts/${giftId}/cancel`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/sent'] });
+      toast({ title: t('profile.giftCancelled', 'Gift cancelled'), description: t('profile.giftCancelledDesc', 'Your gift request has been cancelled.') });
+    },
+    onError: () => {
+      toast({ title: t('common.error', 'Error'), description: t('profile.giftCancelError', 'Could not cancel this gift at this time.'), variant: 'destructive' });
+    }
+  });
+
   // Unfriend mutation
   const { removeFriend } = useFriends();
   const [unfriendTarget, setUnfriendTarget] = React.useState<any>(null);
@@ -2333,41 +2356,45 @@ export default function ProfilePage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
+                  <div className="space-y-3">
+                    {/* Incoming Gift Requests */}
                     {giftRequests.received.length > 0 ? (
-                      giftRequests.received.slice(0, 2).map((gift: any) => (
-                        <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm gap-2">
-                          <div className="flex flex-col min-w-0 flex-1">
-                            <span className="font-medium truncate">
-                              {gift.from ? `${t('profile.giftFrom', 'Gift from')} ${gift.from}` : `Gift #${gift.id}`}
-                            </span>
-                            <span className="text-xs text-muted-foreground">{gift.type || 'Gift'} • {gift.status || 'Pending'}</span>
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('profile.incomingGifts', 'Incoming')}</p>
+                        {giftRequests.received.slice(0, 2).map((gift: any) => (
+                          <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm gap-2">
+                            <div className="flex flex-col min-w-0 flex-1">
+                              <span className="font-medium truncate">
+                                {gift.from ? `${t('profile.giftFrom', 'Gift from')} ${gift.from}` : `Gift #${gift.id}`}
+                              </span>
+                              <span className="text-xs text-muted-foreground">{gift.type || 'Gift'} • {gift.status || 'Pending'}</span>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              <Button
+                                size="sm"
+                                className="h-7 px-2 text-xs bg-green-600 hover:bg-green-700"
+                                onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'ACCEPT' })}
+                                disabled={respondGiftMutation.isPending}
+                              >
+                                {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'ACCEPT'
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : t('common.accept', 'Accept')}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                                onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'REJECT' })}
+                                disabled={respondGiftMutation.isPending}
+                              >
+                                {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'REJECT'
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : t('common.decline', 'Decline')}
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex gap-1 shrink-0">
-                            <Button
-                              size="sm"
-                              className="h-7 px-2 text-xs bg-green-600 hover:bg-green-700"
-                              onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'ACCEPT' })}
-                              disabled={respondGiftMutation.isPending}
-                            >
-                              {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'ACCEPT'
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : t('common.accept', 'Accept')}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
-                              onClick={() => respondGiftMutation.mutate({ giftId: gift.id, response: 'REJECT' })}
-                              disabled={respondGiftMutation.isPending}
-                            >
-                              {respondGiftMutation.isPending && respondGiftMutation.variables?.giftId === gift.id && respondGiftMutation.variables?.response === 'REJECT'
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : t('common.decline', 'Decline')}
-                            </Button>
-                          </div>
-                        </div>
-                      ))
+                        ))}
+                      </div>
                     ) : (
                       <div className="text-center py-2">
                         <p className="text-sm text-muted-foreground mb-2">{t('profile.noPendingGifts', 'No pending gift requests')}</p>
@@ -2381,6 +2408,46 @@ export default function ProfilePage() {
                             {t('profile.browseShopping', 'Browse Shopping')}
                           </Button>
                         </div>
+                      </div>
+                    )}
+
+                    {/* Sent Gift Requests */}
+                    {giftRequests.sent.length > 0 && (
+                      <div className="space-y-2 pt-1 border-t">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">{t('profile.sentGiftRequests', 'Sent Gifts')}</p>
+                        {giftRequests.sent.slice(0, 3).map((gift: any) => {
+                          const isAccepted = gift.status === 'ACCEPTED';
+                          const isPending = gift.status === 'PENDING' || gift.status === 'PENDING_RECIPIENT';
+                          return (
+                            <div
+                              key={gift.id}
+                              className={`flex items-center justify-between p-2 rounded-lg text-sm gap-2 ${isAccepted ? 'bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800' : 'bg-muted/50'}`}
+                            >
+                              <div className="flex flex-col min-w-0 flex-1">
+                                <span className={`font-medium truncate ${isAccepted ? 'text-green-700 dark:text-green-300' : ''}`}>
+                                  {gift.to ? `${t('profile.giftTo', 'To')} ${gift.to}` : `Gift #${gift.id}`}
+                                  {isAccepted && <span className="ml-1 text-xs">{t('profile.giftAcceptedLabel', '✓ Accepted')}</span>}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {gift.businessName || gift.type || 'Gift'} • {isAccepted ? t('profile.accepted', 'Accepted') : t('orders.pending', 'Pending')}
+                                </span>
+                              </div>
+                              {isPending && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50 shrink-0"
+                                  onClick={() => cancelSentGiftMutation.mutate(gift.id)}
+                                  disabled={cancelSentGiftMutation.isPending && cancelSentGiftMutation.variables === gift.id}
+                                >
+                                  {cancelSentGiftMutation.isPending && cancelSentGiftMutation.variables === gift.id
+                                    ? <Loader2 className="h-3 w-3 animate-spin" />
+                                    : t('common.cancel', 'Cancel')}
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -3064,6 +3131,16 @@ export default function ProfilePage() {
                             <p className="text-xs text-muted-foreground">
                               {address.city}{address.state ? `, ${address.state}` : ''} {address.postalCode}
                             </p>
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([address.addressLine1, address.addressLine2, address.city, address.postalCode].filter(Boolean).join(', '))}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <MapPin className="h-3 w-3" />
+                              {t('profile.viewOnMap', 'View on Map')}
+                            </a>
                           </div>
                           <div className="flex items-center gap-1">
                             {!address.isDefault && (
@@ -3107,33 +3184,26 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
-            {/* Upcoming Events + Bookings */}
-            <Card data-testid="events-card">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
+            {/* My Events (confirmed ticket-based) */}
+            {confirmedEvents.length > 0 && (
+              <Card data-testid="events-card">
+                <CardHeader className="pb-3">
                   <div className="flex items-center gap-3">
-                    <Calendar className="h-6 w-6 text-green-500" />
+                    <Ticket className="h-6 w-6 text-green-500" />
                     <div>
-                      <CardTitle className="text-lg">{t('events.upcomingEvents', 'Upcoming')}</CardTitle>
-                      <CardDescription>{confirmedEvents.length + (isInBonaireUser ? 0 : upcomingBookings.length)} items</CardDescription>
+                      <CardTitle className="text-lg">{t('profile.myEvents', 'My Events')}</CardTitle>
+                      <CardDescription>{confirmedEvents.length} {t('profile.confirmedTickets', 'confirmed tickets')}</CardDescription>
                     </div>
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {confirmedEvents.length === 0 && (isInBonaireUser || upcomingBookings.length === 0) ? (
-                  <div className="text-center py-4 text-muted-foreground">
-                    <p className="text-sm">{t('profile.noConfirmedEvents', 'No confirmed events or bookings')}</p>
-                    <p className="text-xs mt-1">{t('profile.purchaseTicketsHint', 'Purchase tickets to see your events here')}</p>
-                  </div>
-                ) : (
+                </CardHeader>
+                <CardContent>
                   <div className="space-y-2">
                     {confirmedEvents.slice(0, 3).map((event: any, idx: number) => {
                       const matchingTicket = tickets.find((t: any) => t.event?.id === event.id);
                       return (
                         <div
                           key={`event-${idx}`}
-                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
+                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors flex items-center gap-3"
                           data-testid={`confirmed-event-${idx}`}
                           onClick={() => {
                             if (matchingTicket) {
@@ -3142,54 +3212,83 @@ export default function ProfilePage() {
                             }
                           }}
                         >
-                          <div className="flex items-center justify-between">
-                            <p className="font-medium text-sm">{event.title}</p>
-                            <Ticket className="h-4 w-4 text-green-600 opacity-60" />
-                          </div>
-                          {event.startDate && (
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {format(new Date(event.startDate), 'MMM d, yyyy h:mm a')}
-                            </p>
+                          {event.imageUrl && (
+                            <img src={event.imageUrl} alt={event.title} className="h-10 w-10 rounded object-cover flex-shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           )}
-                        </div>
-                      );
-                    })}
-                    {!isInBonaireUser && upcomingBookings.slice(0, 2).map((booking: any, idx: number) => {
-                      const bookingDate = new Date(booking.startTime || booking.bookingDate);
-                      const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
-                      return (
-                        <div
-                          key={`booking-${idx}`}
-                          className={`p-3 rounded-lg border cursor-pointer transition-colors ${isWithin12Hours ? 'bg-teal-50 dark:bg-teal-900/20 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/30' : 'bg-muted/50 border-transparent hover:bg-muted/70'}`}
-                          data-testid={`upcoming-booking-${idx}`}
-                          onClick={() => {
-                            setSelectedBookingDetail(booking);
-                            setShowBookingDetailDialog(true);
-                          }}
-                        >
-                          <div className="flex items-center justify-between">
-                            <p className="font-medium text-sm">{booking.businessName || booking.serviceName || 'Booking'}</p>
-                            <Badge variant={booking.status === 'CONFIRMED' ? 'default' : 'secondary'} className={booking.status === 'CONFIRMED' ? 'bg-teal-500 text-xs' : 'text-xs'}>
-                              {booking.status}
-                            </Badge>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">{event.title}</p>
+                            {event.startDate && (
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                {format(new Date(event.startDate), 'MMM d, yyyy h:mm a')}
+                              </p>
+                            )}
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {booking.serviceName && `${booking.serviceName} • `}
-                            {format(bookingDate, 'MMM d, yyyy h:mm a')}
-                          </p>
-                          {isWithin12Hours && (
-                            <div className="mt-1 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
-                              <Clock className="h-3 w-3" />
-                              <span>{t('profile.comingUpSoon', 'Coming up soon!')}</span>
-                            </div>
-                          )}
+                          <Ticket className="h-4 w-4 text-green-600 opacity-60 flex-shrink-0" />
                         </div>
                       );
                     })}
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* My Bookings */}
+            {!isInBonaireUser && (
+              <Card data-testid="bookings-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <CalendarCheck className="h-6 w-6 text-teal-500" />
+                    <div>
+                      <CardTitle className="text-lg">{t('profile.myBookings', 'My Bookings')}</CardTitle>
+                      <CardDescription>{upcomingBookings.length} {t('profile.upcomingBookings', 'upcoming')}</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {upcomingBookings.length === 0 ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      <CalendarCheck className="h-10 w-10 mx-auto mb-2 opacity-30" />
+                      <p className="text-sm">{t('profile.noBookings', 'No upcoming bookings')}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {upcomingBookings.slice(0, 3).map((booking: any, idx: number) => {
+                        const bookingDate = new Date(booking.startTime || booking.bookingDate);
+                        const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
+                        return (
+                          <div
+                            key={`booking-${idx}`}
+                            className={`p-3 rounded-lg border cursor-pointer transition-colors ${isWithin12Hours ? 'bg-teal-50 dark:bg-teal-900/20 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/30' : 'bg-muted/50 border-transparent hover:bg-muted/70'}`}
+                            data-testid={`upcoming-booking-${idx}`}
+                            onClick={() => {
+                              setSelectedBookingDetail(booking);
+                              setShowBookingDetailDialog(true);
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <p className="font-medium text-sm">{booking.businessName || booking.serviceName || 'Booking'}</p>
+                              <Badge variant={booking.status === 'CONFIRMED' ? 'default' : 'secondary'} className={booking.status === 'CONFIRMED' ? 'bg-teal-500 text-xs' : 'text-xs'}>
+                                {booking.status}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {booking.serviceName && `${booking.serviceName} • `}
+                              {format(bookingDate, 'MMM d, yyyy h:mm a')}
+                            </p>
+                            {isWithin12Hours && (
+                              <div className="mt-1 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
+                                <Clock className="h-3 w-3" />
+                                <span>{t('profile.comingUpSoon', 'Coming up soon!')}</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* My Reviews Section */}
             {user && (
@@ -4866,13 +4965,7 @@ export default function ProfilePage() {
 
       {/* Challenge Details Dialog */}
       <Dialog open={showChallengeDialog} onOpenChange={setShowChallengeDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-yellow-500" />
-              {t('profile.challengeDetails', 'Challenge Details')}
-            </DialogTitle>
-          </DialogHeader>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-0">
           {selectedChallenge && (() => {
             const isCompleted = selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED';
             const isUpcoming = selectedChallenge.challengeStatus === 'UPCOMING';
@@ -4882,126 +4975,178 @@ export default function ProfilePage() {
               : null;
             const prize = selectedChallenge.prizeDescription || selectedChallenge.reward;
             return (
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-muted-foreground shrink-0">
-                      {selectedChallenge.type === 'PHOTO_CONTEST' ? <Camera className="h-5 w-5" /> :
-                       selectedChallenge.type === 'CHECK_IN' ? <MapPin className="h-5 w-5" /> :
-                       selectedChallenge.type === 'PURCHASE_GOAL' ? <Target className="h-5 w-5" /> :
-                       selectedChallenge.type === 'TRIVIA' ? <Star className="h-5 w-5" /> :
-                       selectedChallenge.type === 'SOCIAL_SHARE' ? <Share2 className="h-5 w-5" /> :
-                       selectedChallenge.type === 'SCAVENGER_HUNT' ? <Gift className="h-5 w-5" /> :
-                       <Trophy className="h-5 w-5 text-yellow-500" />}
-                    </span>
-                    <h3 className="font-semibold text-lg leading-tight">{selectedChallenge.title}</h3>
+              <>
+                {/* Challenge Cover Photo */}
+                {selectedChallenge.imageUrl ? (
+                  <div className="w-full h-44 overflow-hidden rounded-t-lg">
+                    <img
+                      src={selectedChallenge.imageUrl}
+                      alt={selectedChallenge.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
                   </div>
-                  <Badge
-                    variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
-                    className={`shrink-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
-                  >
-                    {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
-                  </Badge>
-                </div>
-
-                {selectedChallenge.businessName && (
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Store className="h-3 w-3" />
-                    {selectedChallenge.businessName}
-                  </p>
+                ) : (
+                  <div className="w-full h-24 bg-gradient-to-br from-amber-400 to-orange-500 rounded-t-lg flex items-center justify-center">
+                    <Trophy className="h-12 w-12 text-white/40" />
+                  </div>
                 )}
 
-                {!isUpcoming && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span>{t('profile.progress', 'Progress')}</span>
-                      <span className="font-medium">
-                        {selectedChallenge.completedSteps ?? 0}
-                        {selectedChallenge.totalSteps ? ` / ${selectedChallenge.totalSteps} steps` : `%`}
-                        {selectedChallenge.totalSteps ? ` (${progress}%)` : ''}
+                <div className="p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-muted-foreground shrink-0">
+                        {selectedChallenge.type === 'PHOTO_CONTEST' ? <Camera className="h-5 w-5" /> :
+                         selectedChallenge.type === 'CHECK_IN' ? <MapPin className="h-5 w-5" /> :
+                         selectedChallenge.type === 'PURCHASE_GOAL' ? <Target className="h-5 w-5" /> :
+                         selectedChallenge.type === 'TRIVIA' ? <Star className="h-5 w-5" /> :
+                         selectedChallenge.type === 'SOCIAL_SHARE' ? <Share2 className="h-5 w-5" /> :
+                         selectedChallenge.type === 'SCAVENGER_HUNT' ? <Gift className="h-5 w-5" /> :
+                         <Trophy className="h-5 w-5 text-yellow-500" />}
                       </span>
+                      <h3 className="font-semibold text-lg leading-tight">{selectedChallenge.title}</h3>
                     </div>
-                    <Progress value={progress} className="h-3" />
-                  </div>
-                )}
-
-                {selectedChallenge.description && (
-                  <p className="text-sm text-muted-foreground">
-                    {selectedChallenge.description}
-                  </p>
-                )}
-
-                {selectedChallenge.rules && (
-                  <div className="p-3 bg-muted/40 rounded-lg border text-xs space-y-1">
-                    <p className="font-semibold text-foreground text-sm">Rules</p>
-                    <p className="text-muted-foreground whitespace-pre-line">{selectedChallenge.rules}</p>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  {prize && (
-                    <div className="p-2.5 bg-yellow-500/10 rounded-lg flex items-start gap-2">
-                      <Trophy className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs text-muted-foreground">Prize</p>
-                        <p className="font-medium text-xs">{prize}</p>
-                      </div>
-                    </div>
-                  )}
-                  {(selectedChallenge.currentParticipants ?? 0) > 0 && (
-                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
-                      <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs text-muted-foreground">Participants</p>
-                        <p className="font-medium text-xs">{selectedChallenge.currentParticipants}</p>
-                      </div>
-                    </div>
-                  )}
-                  {selectedChallenge.endDate && (
-                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs text-muted-foreground">Ends</p>
-                        <p className="font-medium text-xs">{format(new Date(selectedChallenge.endDate), 'MMM d, yyyy')}</p>
-                      </div>
-                    </div>
-                  )}
-                  {daysLeft !== null && !isCompleted && (
-                    <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
-                      <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs text-muted-foreground">Time left</p>
-                        <p className="font-medium text-xs">{daysLeft === 0 ? 'Ends today' : `${daysLeft} days`}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <Button
-                    className="flex-1"
-                    onClick={() => { navigate('/events?tab=challenges'); setShowChallengeDialog(false); }}
-                  >
-                    View All Challenges
-                  </Button>
-                  {!isCompleted && (
-                    <Button
-                      variant="destructive"
-                      onClick={() => leaveChallengeMutation.mutate(selectedChallenge.id)}
-                      disabled={leaveChallengeMutation.isPending}
+                    <Badge
+                      variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
+                      className={`shrink-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
                     >
-                      {leaveChallengeMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <>
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Leave
-                        </>
-                      )}
-                    </Button>
+                      {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
+                    </Badge>
+                  </div>
+
+                  {selectedChallenge.businessName && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Store className="h-3 w-3" />
+                      {selectedChallenge.businessName}
+                    </p>
                   )}
+
+                  {selectedChallenge.description && (
+                    <p className="text-sm text-muted-foreground">
+                      {selectedChallenge.description}
+                    </p>
+                  )}
+
+                  {!isUpcoming && (
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span>{t('profile.progress', 'Progress')}</span>
+                        <span className="font-medium">
+                          {selectedChallenge.completedSteps ?? 0}
+                          {selectedChallenge.totalSteps ? ` / ${selectedChallenge.totalSteps} steps` : `%`}
+                          {selectedChallenge.totalSteps ? ` (${progress}%)` : ''}
+                        </span>
+                      </div>
+                      <Progress value={progress} className="h-3" />
+                    </div>
+                  )}
+
+                  {/* Challenge Steps */}
+                  {challengeDialogSteps.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">{t('profile.challengeSteps', 'Steps to Complete')}</p>
+                      <div className="space-y-2">
+                        {(challengeDialogSteps as any[]).map((step: any, i: number) => (
+                          <div key={step.id || i} className="flex items-start gap-3 p-2.5 bg-muted/40 rounded-lg">
+                            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">
+                              {step.stepNumber || i + 1}
+                            </span>
+                            <div className="min-w-0">
+                              {step.title && <p className="text-sm font-medium">{step.title}</p>}
+                              {step.description && <p className="text-xs text-muted-foreground mt-0.5">{step.description}</p>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedChallenge.rules && (
+                    <div className="p-3 bg-muted/40 rounded-lg border text-xs space-y-1">
+                      <p className="font-semibold text-foreground text-sm">Rules</p>
+                      <p className="text-muted-foreground whitespace-pre-line">{selectedChallenge.rules}</p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {prize && (
+                      <div className="p-2.5 bg-yellow-500/10 rounded-lg flex items-start gap-2">
+                        <Trophy className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Prize</p>
+                          <p className="font-medium text-xs">{prize}</p>
+                        </div>
+                      </div>
+                    )}
+                    {(selectedChallenge.currentParticipants ?? 0) > 0 && (
+                      <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                        <Users className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Participants</p>
+                          <p className="font-medium text-xs">{selectedChallenge.currentParticipants}</p>
+                        </div>
+                      </div>
+                    )}
+                    {selectedChallenge.endDate && (
+                      <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Ends</p>
+                          <p className="font-medium text-xs">{format(new Date(selectedChallenge.endDate), 'MMM d, yyyy')}</p>
+                        </div>
+                      </div>
+                    )}
+                    {daysLeft !== null && !isCompleted && (
+                      <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Time left</p>
+                          <p className="font-medium text-xs">{daysLeft === 0 ? 'Ends today' : `${daysLeft} days`}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    {selectedChallenge.businessId ? (
+                      <Button
+                        className="flex-1"
+                        onClick={() => {
+                          setShowChallengeDialog(false);
+                          navigate(`/business/${selectedChallenge.businessId}`);
+                        }}
+                      >
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        {t('profile.visitHostPage', 'Visit Host Page')}
+                      </Button>
+                    ) : (
+                      <Button
+                        className="flex-1"
+                        variant="outline"
+                        onClick={() => { navigate('/events?tab=challenges'); setShowChallengeDialog(false); }}
+                      >
+                        {t('profile.viewAllChallenges', 'View All Challenges')}
+                      </Button>
+                    )}
+                    {!isCompleted && (
+                      <Button
+                        variant="destructive"
+                        onClick={() => leaveChallengeMutation.mutate(selectedChallenge.id)}
+                        disabled={leaveChallengeMutation.isPending}
+                      >
+                        {leaveChallengeMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <>
+                            <XCircle className="h-4 w-4 mr-1" />
+                            Leave
+                          </>
+                        )}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </>
             );
           })()}
         </DialogContent>
@@ -5026,6 +5171,48 @@ export default function ProfilePage() {
                 }}
               />
             </div>
+            {/* GPS Use Current Location */}
+            {!selectedAddress?.id && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full text-sm gap-2"
+                onClick={() => {
+                  if (!navigator.geolocation) {
+                    toast({ title: t('common.error', 'Error'), description: t('profile.gpsNotSupported', 'Geolocation is not supported by your browser.'), variant: 'destructive' });
+                    return;
+                  }
+                  navigator.geolocation.getCurrentPosition(
+                    async (pos) => {
+                      const { latitude, longitude } = pos.coords;
+                      try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`, {
+                          headers: { 'Accept-Language': 'en' }
+                        });
+                        const data = await res.json();
+                        const addr = data.address || {};
+                        setSelectedAddress((prev: any) => ({
+                          ...(prev || {}),
+                          addressLine1: [addr.road, addr.house_number].filter(Boolean).join(' ') || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+                          city: addr.city || addr.town || addr.village || addr.county || 'Kralendijk',
+                          postalCode: addr.postcode || '',
+                        }));
+                        toast({ title: t('profile.locationDetected', 'Location detected'), description: t('profile.locationDetectedDesc', 'Address filled from your current location.') });
+                      } catch {
+                        toast({ title: t('common.error', 'Error'), description: t('profile.locationLookupFailed', 'Could not look up your address. Please enter it manually.'), variant: 'destructive' });
+                      }
+                    },
+                    () => {
+                      toast({ title: t('common.error', 'Error'), description: t('profile.locationDenied', 'Location access was denied. Please enter your address manually.'), variant: 'destructive' });
+                    }
+                  );
+                }}
+              >
+                <Navigation className="h-4 w-4" />
+                {t('profile.useCurrentLocation', 'Use current location')}
+              </Button>
+            )}
             <div className="space-y-2">
               <Label htmlFor="addressLine1">Address Line 1</Label>
               <Input
@@ -6166,6 +6353,21 @@ export default function ProfilePage() {
                     <p className="text-sm">{selectedBookingDetail.notes}</p>
                   </div>
                 )}
+
+                {/* QR Code for booking check-in */}
+                <div className="text-center p-4 border rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground mb-2 font-medium">{t('profile.bookingQrLabel', 'Show at check-in')}</p>
+                  <div className="inline-block p-3 bg-white rounded-lg shadow">
+                    <QRCodeSVG
+                      value={selectedBookingDetail.confirmationCode || `booking:${selectedBookingDetail.id}`}
+                      size={120}
+                    />
+                  </div>
+                  {selectedBookingDetail.confirmationCode && (
+                    <p className="text-xs text-muted-foreground mt-2 font-mono">{selectedBookingDetail.confirmationCode}</p>
+                  )}
+                </div>
+
                 {selectedBookingDetail.businessId && (
                   <Button
                     variant="outline"
@@ -6176,7 +6378,7 @@ export default function ProfilePage() {
                     }}
                   >
                     <ExternalLink className="h-4 w-4 mr-2" />
-                    View Business
+                    {t('profile.visitBusiness', 'Visit Business')}
                   </Button>
                 )}
               </div>
@@ -6314,15 +6516,17 @@ export default function ProfilePage() {
                   </div>
 
                   <DialogFooter className="flex-col sm:flex-row gap-2">
-                    {selectedTicket.event?.id && (
+                    {(selectedTicket.event?.organizerId || selectedTicket.event?.businessId) && (
                       <Button 
                         variant="outline" 
                         onClick={() => { 
-                          setShowTicketDetailPopup(false); 
-                          navigate(`/events/${selectedTicket.event.id}`); 
+                          setShowTicketDetailPopup(false);
+                          const hostId = selectedTicket.event.businessId || selectedTicket.event.organizerId;
+                          navigate(`/business/${hostId}`);
                         }}
                       >
-                        {t('events.viewDetails', 'View Event')}
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        {t('profile.visitHost', 'Visit Host')}
                       </Button>
                     )}
                     <Button onClick={() => setShowTicketDetailPopup(false)}>
