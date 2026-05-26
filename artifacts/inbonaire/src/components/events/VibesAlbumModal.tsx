@@ -583,8 +583,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
         <DialogContent
           className="max-w-5xl max-h-[90vh] overflow-y-auto p-0"
           data-testid="dialog-vibes-album"
-          onPointerDownOutside={(e) => e.preventDefault()}
-          onInteractOutside={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => { if (isUploading) e.preventDefault(); }}
+          onInteractOutside={(e) => { if (isUploading) e.preventDefault(); }}
         >
           <DialogTitle className="sr-only">{eventTitle}</DialogTitle>
 

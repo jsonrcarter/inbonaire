@@ -40,6 +40,7 @@ interface RestaurantMapProps {
   userLocation?: { lat: number; lng: number };
   className?: string;
   additionalLocations?: BusinessLocationMarker[];
+  onEventSelect?: (id: number) => void;
 }
 
 const BONAIRE_CENTER: [number, number] = [12.1500, -68.2667];
@@ -108,7 +109,7 @@ function BoundsFitter({ restaurants, userLocation, additionalLocations = [] }: {
   return null;
 }
 
-export function RestaurantMap({ restaurants, userLocation, className, additionalLocations = [] }: RestaurantMapProps) {
+export function RestaurantMap({ restaurants, userLocation, className, additionalLocations = [], onEventSelect }: RestaurantMapProps) {
   const [, navigate] = useLocation();
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -126,8 +127,13 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
   });
 
   const handleViewRestaurant = (id: number) => {
-    navigate(`/business/${id}`);
-    setIsFullScreen(false);
+    if (onEventSelect) {
+      onEventSelect(id);
+      setIsFullScreen(false);
+    } else {
+      navigate(`/business/${id}`);
+      setIsFullScreen(false);
+    }
   };
 
   const MapContent = () => (
@@ -149,6 +155,7 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
           key={restaurant.id}
           position={[parseFloat(restaurant.latitude), parseFloat(restaurant.longitude)]}
           icon={restaurantIcon}
+          eventHandlers={onEventSelect ? { click: () => { onEventSelect(restaurant.id); } } : undefined}
         >
           <Popup>
             <div style={{ minWidth: '180px', maxWidth: '220px', padding: '4px' }}>
@@ -187,7 +194,7 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
                   cursor: 'pointer',
                 }}
               >
-                View Restaurant
+                {onEventSelect ? 'View Event' : 'View Restaurant'}
               </button>
             </div>
           </Popup>

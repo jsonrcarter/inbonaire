@@ -12,7 +12,7 @@ import { useLocation } from 'wouter';
 import { 
   MapPin, Star, Navigation, ExternalLink, ChevronDown, 
   Compass, Waves, Trees, Building2, Camera, Mountain,
-  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon, Video
+  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon, Video, Trash2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -226,12 +226,13 @@ function StarRating({ rating, size = 'md', interactive = false, onRate }: {
   );
 }
 
-function ReviewCard({ review }: { review: TourListingReview }) {
+function ReviewCard({ review, currentUserId, onDelete }: { review: TourListingReview; currentUserId?: number; onDelete?: (id: number) => void }) {
   const displayName = review.user 
     ? `${review.user.firstName || ''} ${review.user.lastName || ''}`.trim() || 'User'
     : 'User';
   const initial = displayName.charAt(0).toUpperCase();
   const timeAgo = getTimeAgo(review.createdAt);
+  const canDelete = currentUserId != null && currentUserId === review.userId;
   
   return (
     <div className="flex-shrink-0 w-[260px] p-3 rounded-xl bg-muted/50 border border-border space-y-2">
@@ -251,6 +252,15 @@ function ReviewCard({ review }: { review: TourListingReview }) {
           <p className="text-sm font-medium truncate">{displayName}</p>
           <p className="text-[10px] text-muted-foreground">{timeAgo}</p>
         </div>
+        {canDelete && onDelete && (
+          <button
+            onClick={() => onDelete(review.id)}
+            className="flex-shrink-0 p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+            title="Delete review"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       <StarRating rating={review.rating} size="sm" />
       {review.comment && (
@@ -321,6 +331,23 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings', listing?.id, 'reviews'] });
       setNewRating(0);
       setNewComment('');
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const deleteReviewMutation = useMutation({
+    mutationFn: async (reviewId: number) => {
+      const res = await apiRequest('DELETE', `/api/tour-listings/${listing!.id}/reviews/${reviewId}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to delete review');
+      }
+    },
+    onSuccess: () => {
+      toast({ title: 'Review deleted' });
+      queryClient.invalidateQueries({ queryKey: ['/api/tour-listings', listing?.id, 'reviews'] });
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -559,7 +586,7 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
                 <>
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                     {latestReviews.map((review) => (
-                      <ReviewCard key={review.id} review={review} />
+                      <ReviewCard key={review.id} review={review} currentUserId={user?.id} onDelete={(id) => deleteReviewMutation.mutate(id)} />
                     ))}
                   </div>
 
@@ -578,7 +605,7 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
                       ) : (
                         <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                           {remainingReviews.map((review) => (
-                            <ReviewCard key={review.id} review={review} />
+                            <ReviewCard key={review.id} review={review} currentUserId={user?.id} onDelete={(id) => deleteReviewMutation.mutate(id)} />
                           ))}
                         </div>
                       )}

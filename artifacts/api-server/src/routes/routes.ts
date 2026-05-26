@@ -5614,14 +5614,31 @@ The image must be print-ready and commercially polished. Do not include any spel
         for (const t of ticketRows) {
           attendingIds.add(t.eventId);
         }
+        const eventIds = filteredEvents.map(e => e.id);
+        const attendeeCounts = eventIds.length > 0
+          ? await db.select({ eventId: eventAttendees.eventId, count: count() })
+              .from(eventAttendees)
+              .where(inArray(eventAttendees.eventId, eventIds))
+              .groupBy(eventAttendees.eventId)
+          : [];
+        const attendeeCountMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
         const eventsWithAttendance = filteredEvents.map(e => ({
           ...e,
           isAttending: attendingIds.has(e.id),
+          attendeeCount: attendeeCountMap.get(e.id) ?? 0,
         }));
         return res.json(eventsWithAttendance);
       }
 
-      res.json(filteredEvents);
+      const eventIds = filteredEvents.map(e => e.id);
+      const attendeeCounts = eventIds.length > 0
+        ? await db.select({ eventId: eventAttendees.eventId, count: count() })
+            .from(eventAttendees)
+            .where(inArray(eventAttendees.eventId, eventIds))
+            .groupBy(eventAttendees.eventId)
+        : [];
+      const attendeeCountMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
+      res.json(filteredEvents.map(e => ({ ...e, attendeeCount: attendeeCountMap.get(e.id) ?? 0 })));
     } catch (error) {
       logRouteError('Error fetching events', error, req);
       res.status(500).json({ message: "Failed to fetch events" });
@@ -8043,6 +8060,40 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Events for the user's favorited businesses — applies the same 30-day end-date guard as /api/events
+  app.get("/api/favorites/events", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view favorite events" });
+    }
+    try {
+      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user!.id);
+      if (!favoriteBusinesses.length) return res.json([]);
+      const favBusinessIds = new Set(favoriteBusinesses.map(b => b.id));
+
+      // getEvents already excludes events with end_date > 30 days in the past
+      const allEvents = await storage.getEvents();
+      const now = new Date();
+      const upcomingFavEvents = allEvents.filter(e =>
+        e.businessId != null &&
+        favBusinessIds.has(e.businessId) &&
+        (!e.endDate || new Date(e.endDate) >= now)
+      );
+
+      if (!upcomingFavEvents.length) return res.json([]);
+      const eventIds = upcomingFavEvents.map(e => e.id);
+      const attendeeCounts = await db.select({ eventId: eventAttendees.eventId, count: count() })
+        .from(eventAttendees)
+        .where(inArray(eventAttendees.eventId, eventIds))
+        .groupBy(eventAttendees.eventId);
+      const countMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
+
+      res.json(upcomingFavEvents.map(e => ({ ...e, attendeeCount: countMap.get(e.id) ?? 0 })));
+    } catch (error) {
+      logRouteError('Error fetching favorite events', error, req);
+      res.status(500).json({ message: "Failed to fetch favorite events" });
+    }
+  });
+
   app.post("/api/favorites", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to add favorites" });
@@ -10191,6 +10242,31 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error creating tour listing review', error, req);
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Delete a tour listing review (own review only)
+  app.delete("/api/tour-listings/:listingId/reviews/:reviewId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const user = req.user!;
+      const reviewId = parseInt(req.params.reviewId);
+      const listingId = parseInt(req.params.listingId);
+      if (isNaN(reviewId) || isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
+      const reviews = await storage.getTourListingReviews(listingId);
+      const review = reviews.find(r => r.id === reviewId);
+      if (!review) return res.status(404).json({ message: "Review not found" });
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (review.userId !== user.id && !isAdmin) {
+        return res.status(403).json({ message: "You can only delete your own reviews" });
+      }
+      await storage.deleteTourListingReview(reviewId, isAdmin ? review.userId : user.id);
+      res.json({ message: "Review deleted" });
+    } catch (error) {
+      logRouteError('Error deleting tour listing review', error, req);
+      res.status(500).json({ message: "Failed to delete review" });
     }
   });
 

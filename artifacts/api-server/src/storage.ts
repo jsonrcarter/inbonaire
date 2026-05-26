@@ -1016,6 +1016,7 @@ export interface IStorage {
   deleteTourListing(id: number): Promise<void>;
   getTourListingReviews(tourListingId: number): Promise<TourListingReview[]>;
   createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview>;
+  deleteTourListingReview(reviewId: number, userId: number): Promise<void>;
 
   // ============================================================================
   // DELIVERY TRACKING SYSTEM
@@ -6658,7 +6659,17 @@ export class DatabaseStorage {
   }
 
   async getEvents(limit: number = 10): Promise<Event[]> {
-    return await db.select().from(events).orderBy(desc(events.createdAt)).limit(limit);
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    return await db.select().from(events)
+      .where(
+        or(
+          isNull(events.endDate),
+          gte(events.endDate, thirtyDaysAgo)
+        )
+      )
+      .orderBy(desc(events.createdAt))
+      .limit(limit);
   }
 
   async createEvent(event: InsertEvent): Promise<Event> {
@@ -10921,6 +10932,11 @@ export class DatabaseStorage {
       createdAt: new Date(),
     }).returning();
     return newReview;
+  }
+
+  async deleteTourListingReview(reviewId: number, userId: number): Promise<void> {
+    await db.delete(tourListingReviews)
+      .where(and(eq(tourListingReviews.id, reviewId), eq(tourListingReviews.userId, userId)));
   }
 
   // ==================== STAFF MANAGEMENT ====================

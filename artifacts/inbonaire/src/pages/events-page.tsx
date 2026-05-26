@@ -100,6 +100,30 @@ function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * c;
 }
 
+function BusinessHeroBanner({ businessId }: { businessId: number }) {
+  const { data: biz } = useQuery<any>({
+    queryKey: ['/api/businesses', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const src = biz?.heroImage || biz?.profileImage || biz?.logoUrl || null;
+  if (!src) return null;
+  return (
+    <div className="relative w-full h-40 bg-muted overflow-hidden">
+      <img
+        src={src}
+        alt={biz?.name || 'Business'}
+        className="w-full h-full object-cover"
+        onError={(e) => { (e.currentTarget as HTMLImageElement).parentElement!.style.display = 'none'; }}
+      />
+    </div>
+  );
+}
+
 interface EventCardProps {
   event: any;
   showTickets?: boolean;
@@ -155,6 +179,7 @@ function EventCard({
   ) : null;
 
   const isOrganizer = event.createdBy === user?.id;
+  const isSoldOut = (event.capacity != null && event.capacity > 0 && event.attendeeCount >= event.capacity) || !event.ticketsAvailable;
   const isOwner = event.businessId && businessAccounts.some((acc: any) => acc.id === event.businessId);
 
   return (
@@ -215,11 +240,25 @@ function EventCard({
             </div>
           )}
 
+          {(() => {
+            const soldOut = (event.capacity && event.capacity > 0 && event.attendeeCount >= event.capacity) || !event.ticketsAvailable;
+            return soldOut ? (
+              <div className="absolute inset-0 flex items-center justify-center z-10">
+                <div className="absolute inset-0 bg-black/40" />
+                <span className="relative text-white font-bold text-sm tracking-widest uppercase bg-red-600 px-3 py-1 rounded">
+                  Sold Out
+                </span>
+              </div>
+            ) : null;
+          })()}
           {distance !== null && (
             <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
               {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
             </Badge>
           )}
+          <Badge className="absolute top-2 left-2 text-xs bg-black/60 text-white border-none mt-0" style={distance !== null ? { top: '28px' } : {}}>
+            {event.attendeeCount} going
+          </Badge>
           <Badge
             variant="secondary"
             className="absolute bottom-2 left-2 text-xs px-2 py-1"
@@ -287,7 +326,7 @@ function EventCard({
           {/* Footer Actions */}
           <div className="space-y-2 mt-2">
             <div className="flex items-center gap-1">
-              {showTickets && event.ticketsAvailable ? (
+              {showTickets && !isSoldOut ? (
                 event.isAttending ? (
                   <Button
                     size="sm"
@@ -329,7 +368,7 @@ function EventCard({
                     {t('events.joinEvent', 'Join Event')}
                   </Button>
                 )
-              ) : !event.ticketsAvailable ? (
+              ) : isSoldOut ? (
                 (() => {
                   const waitlistEntry = myWaitlistEntries.find((w: any) => w.eventId === event.id);
                   return waitlistEntry ? (
@@ -626,6 +665,10 @@ export default function EventsPage() {
   const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
   const { data: happyHourListings = [], isLoading: loadingHappyHour, isError: happyHourError, refetch: refetchHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
   const { data: favorites = [], isError: favoritesError } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
+  const { data: favoriteEvents = [] } = useQuery<any[]>({
+    queryKey: ['/api/favorites/events'],
+    enabled: !!user,
+  });
   const { data: businessAccounts = [] } = useQuery<any[]>({ 
     queryKey: ['/api/business-accounts'],
     enabled: !!user,
@@ -709,6 +752,8 @@ export default function EventsPage() {
           startDate: event.startDate || event.date || event.eventDate,
           endDate: event.endDate || null,
           status: event.status || 'active',
+          attendeeCount: event.attendeeCount ?? 0,
+          capacity: event.capacity ?? null,
         };
       });
     }
@@ -1010,6 +1055,17 @@ export default function EventsPage() {
       }
       return { businessId, wasFavorite: isFav };
     },
+    onMutate: async (businessId: number) => {
+      await queryClient.cancelQueries({ queryKey: ['/api/favorites'] });
+      const previousFavorites = queryClient.getQueryData<any[]>(['/api/favorites']);
+      const isFav = (previousFavorites ?? []).some((f: any) => f.businessId === businessId);
+      queryClient.setQueryData(['/api/favorites'], (old: any[]) => {
+        if (!old) return old;
+        if (isFav) return old.filter((f: any) => f.businessId !== businessId);
+        return [...old, { businessId }];
+      });
+      return { previousFavorites };
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
       toast({
@@ -1017,7 +1073,10 @@ export default function EventsPage() {
         description: data.wasFavorite ? "Event removed from your favorites" : "Event added to your favorites",
       });
     },
-    onError: () => {
+    onError: (_err, _businessId, context: any) => {
+      if (context?.previousFavorites !== undefined) {
+        queryClient.setQueryData(['/api/favorites'], context.previousFavorites);
+      }
       toast({
         title: "Error",
         description: "Failed to update favorites",
@@ -1521,7 +1580,14 @@ export default function EventsPage() {
                 imageUrl: e.imageUrl,
                 businessType: 'EVENT',
                 categories: [] as string[]
-              })) as any} 
+              })) as any}
+              onEventSelect={(id) => {
+                const event = filteredEvents.find(ev => ev.id === id);
+                if (event) {
+                  setSelectedEvent(event);
+                  setShowEventDetails(true);
+                }
+              }}
             />
           </div>
         ) : (
@@ -1841,6 +1907,70 @@ export default function EventsPage() {
                   </div>
                 )}
               </div>
+
+              {/* My Favorites Section — events from favoriteEvents endpoint (server-side 30-day guard applied) */}
+              {user && favoriteEvents.length > 0 && (() => {
+                const transformedFavEvents = favoriteEvents.map((e: any) => ({
+                  id: e.id,
+                  title: e.title || e.name || 'Unnamed Event',
+                  description: e.description || '',
+                  location: e.location || '',
+                  category: e.category || 'other',
+                  imageUrl: e.imageUrl || null,
+                  lat: e.lat || (e.latitude ? parseFloat(e.latitude) : 12.15),
+                  lng: e.lng || (e.longitude ? parseFloat(e.longitude) : -68.267),
+                  price: e.price || '0',
+                  businessId: e.businessId || null,
+                  businessName: e.businessName || '',
+                  createdBy: e.createdBy,
+                  isFavorite: true,
+                  isAttending: e.isAttending ?? false,
+                  ticketLink: e.ticketLink || null,
+                  organizer: e.organizer || null,
+                  startDate: e.startDate || e.date || e.eventDate,
+                  endDate: e.endDate || null,
+                  status: e.status || 'active',
+                  attendeeCount: e.attendeeCount ?? 0,
+                  capacity: e.capacity ?? null,
+                  ticketsAvailable: e.ticketsAvailable !== false,
+                }));
+                return (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                      <Heart className="h-5 w-5 fill-red-500 text-red-500" />
+                      My Favorites
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4">
+                      {transformedFavEvents.map((event: any) => (
+                        <EventCard
+                          key={`fav-${event.id}`}
+                          event={event}
+                          userLocation={userLocation}
+                          user={user}
+                          businessAccounts={businessAccounts}
+                          isAdminOrSupport={isAdminOrSupport}
+                          deleteEventMutation={deleteEventMutation}
+                          setSelectedEvent={setSelectedEvent}
+                          setShowEventDetails={setShowEventDetails}
+                          startEditEvent={startEditEvent}
+                          handleToggleFavorite={handleToggleFavorite}
+                          favorites={favorites}
+                          myWaitlistEntries={myWaitlistEntries}
+                          leaveWaitlistMutation={leaveWaitlistMutation}
+                          joinWaitlistMutation={joinWaitlistMutation}
+                          handleBuyTickets={handleBuyTickets}
+                          handleJoinFreeEvent={handleJoinFreeEvent}
+                          unjoinEventMutation={unjoinEventMutation}
+                          setSelectedEventTitle={setSelectedEventTitle}
+                          setShowInviteDialog={setShowInviteDialog}
+                          setSelectedEventId={setSelectedEventId}
+                          t={t}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
                 </TabsContent>
 
                 {/* VIBES SUB-TAB */}
@@ -2653,6 +2783,14 @@ export default function EventsPage() {
                       {getEventCategoryLabel(selectedEvent.category)}
                     </Badge>
                   </div>
+                  <Badge className="absolute bottom-3 left-3 text-xs bg-black/60 text-white border-none">
+                    {selectedEvent.attendeeCount} going
+                  </Badge>
+                  {((selectedEvent.capacity && selectedEvent.capacity > 0 && selectedEvent.attendeeCount >= selectedEvent.capacity) || !selectedEvent.ticketsAvailable) && (
+                    <div className="absolute top-3 right-3">
+                      <Badge className="bg-red-600 text-white border-none">Sold Out</Badge>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex-1 space-y-6">
@@ -2661,22 +2799,27 @@ export default function EventsPage() {
                     <p className="text-muted-foreground">{selectedEvent.description}</p>
                   </div>
 
-                  <div className="p-4 bg-muted/50 rounded-lg border">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="text-foreground font-medium">{selectedEvent.businessName}</div>
+                  <div className="bg-muted/50 rounded-lg border overflow-hidden">
+                    {selectedEvent.businessId && (
+                      <BusinessHeroBanner businessId={selectedEvent.businessId} />
+                    )}
+                    <div className="p-4">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="text-foreground font-medium">{selectedEvent.businessName}</div>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className="border-border text-foreground hover:bg-muted mt-2"
+                        onClick={() => {
+                          if (selectedEvent.businessId) {
+                            window.location.href = `/business/${selectedEvent.businessId}`;
+                          }
+                        }}
+                      >
+                        {t('events.visitBusiness')}
+                      </Button>
                     </div>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      className="border-border text-foreground hover:bg-muted mt-2"
-                      onClick={() => {
-                        if (selectedEvent.businessId) {
-                          window.location.href = `/business/${selectedEvent.businessId}`;
-                        }
-                      }}
-                    >
-                      {t('events.visitBusiness')}
-                    </Button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">

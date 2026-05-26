@@ -9,6 +9,7 @@ import { startBookingReminderJobs } from "./booking-reminder-jobs";
 import { startSupportEscalationJobs } from "./support-escalation-jobs";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { seedFounderAccounts, migrateFounderIds } from "./seed-founders";
+import { pool } from "./db";
 
 const rawPort = process.env["PORT"];
 
@@ -72,6 +73,13 @@ process.on("unhandledRejection", (reason) => {
     await seedFounderAccounts();
   } catch (err: any) {
     logger.error(`[seed-founders] Startup seed failed — continuing without founder accounts: ${err?.message ?? err}`);
+  }
+
+  try {
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_events_end_date ON events (end_date)`);
+    logger.info("[startup] Ensured index idx_events_end_date on events.end_date");
+  } catch (err: any) {
+    logger.error(`[startup] Failed to create events.end_date index — continuing: ${err?.message ?? err}`);
   }
 
   const httpServer = await registerRoutes(app);
