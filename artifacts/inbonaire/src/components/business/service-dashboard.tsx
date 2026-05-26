@@ -78,6 +78,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { BEAUTY_CATEGORIES, CARE_CATEGORIES, FITNESS_CATEGORIES, SPECIALIST_CATEGORIES } from "@/lib/utils/constants";
 import { useToast } from "@/hooks/use-toast";
 import { ImagePlus } from "lucide-react";
 import {
@@ -174,6 +175,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
+  const [isCategoryEditorOpen, setIsCategoryEditorOpen] = useState(false);
 
   const [editingService, setEditingService] = useState<BusinessService | null>(null);
   const [isEditServiceOpen, setIsEditServiceOpen] = useState(false);
@@ -551,6 +553,31 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="overview">
           <div className="space-y-6">
+            {/* Subcategory editor card — service businesses only */}
+            {business?.businessType === 'SERVICE' && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <div>
+                    <CardTitle className="text-base">Business Subcategory</CardTitle>
+                    <CardDescription className="text-sm">
+                      {business?.subCategory
+                        ? `Currently: ${business.subCategory.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase())}`
+                        : 'No subcategory set yet'}
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsCategoryEditorOpen(true)}
+                    className="flex items-center gap-1.5"
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                    Edit Category
+                  </Button>
+                </CardHeader>
+              </Card>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Card>
                 <CardContent className="p-6">
@@ -1084,7 +1111,137 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Restricted subcategory editor — only shows options within the business's existing main category */}
+      <ServiceSubCategoryEditor
+        open={isCategoryEditorOpen}
+        onOpenChange={setIsCategoryEditorOpen}
+        business={business}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/businesses", { type: "SERVICE" }] });
+          queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+        }}
+      />
     </div>
+  );
+}
+
+// Subcategory editor that restricts options to those valid within the business's existing main category
+function ServiceSubCategoryEditor({
+  open,
+  onOpenChange,
+  business,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  business: any;
+  onSaved?: () => void;
+}) {
+  const { toast } = useToast();
+  const [selected, setSelected] = React.useState(business?.subCategory || '');
+  const [isSaving, setIsSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) setSelected(business?.subCategory || '');
+  }, [open, business?.subCategory]);
+
+  const getOptions = () => {
+    const main = (business?.mainCategory || '').toUpperCase();
+    if (main === 'WELLNESS') {
+      return [
+        ...BEAUTY_CATEGORIES,
+        ...CARE_CATEGORIES,
+        ...FITNESS_CATEGORIES,
+      ];
+    }
+    if (main === 'SPECIALISTS') {
+      return SPECIALIST_CATEGORIES;
+    }
+    // Rental subcategories
+    if (main === 'RENTAL') {
+      return [
+        { id: 'CAR_RENTAL', label: 'Car Rental' },
+        { id: 'MOTORBIKE_RENTAL', label: 'Motorbike Rental' },
+        { id: 'OTHER_VEHICLE', label: 'Other Vehicle' },
+        { id: 'LONG_TERM', label: 'Long-term Housing' },
+        { id: 'SHORT_TERM', label: 'Short-term Housing' },
+        { id: 'COMMERCIAL', label: 'Commercial Space' },
+        { id: 'HEAVY_EQUIPMENT', label: 'Heavy Equipment' },
+        { id: 'PARTY_RENTAL', label: 'Party Rental' },
+        { id: 'OTHER_EQUIPMENT', label: 'Other Equipment' },
+      ];
+    }
+    // Fallback: all wellness + specialist categories
+    return [...BEAUTY_CATEGORIES, ...CARE_CATEGORIES, ...FITNESS_CATEGORIES, ...SPECIALIST_CATEGORIES];
+  };
+
+  const options = getOptions();
+
+  const currentLabel = () => {
+    if (!business?.subCategory) return 'None set';
+    const found = options.find(o => o.id === business.subCategory);
+    return found ? found.label : business.subCategory.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase());
+  };
+
+  const handleSave = async () => {
+    if (!selected) {
+      toast({ title: 'Please select a subcategory', variant: 'destructive' });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      // Only patch categoryValue (subCategory) — mainCategory is intentionally NOT changed
+      await apiRequest('PATCH', `/api/businesses/${business.id}`, { categoryValue: selected });
+      toast({ title: 'Subcategory updated' });
+      onOpenChange(false);
+      onSaved?.();
+    } catch {
+      toast({ title: 'Failed to save subcategory', variant: 'destructive' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Business Subcategory</DialogTitle>
+          <DialogDescription>
+            Change your subcategory within your current service type. Your main category ({(business?.mainCategory || '').replace(/_/g, ' ')}) will not change.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div>
+            <Label className="text-sm text-muted-foreground">Current Subcategory</Label>
+            <p className="font-medium mt-1">{currentLabel()}</p>
+          </div>
+          <div>
+            <Label htmlFor="subcategory-select">Select New Subcategory</Label>
+            <Select value={selected} onValueChange={setSelected}>
+              <SelectTrigger id="subcategory-select" className="mt-1.5">
+                <SelectValue placeholder="Select a subcategory" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((opt) => (
+                  <SelectItem key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isSaving || !selected}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

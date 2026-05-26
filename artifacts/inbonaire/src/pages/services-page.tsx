@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
@@ -280,10 +280,17 @@ export default function ServicesPage() {
   });
 
   // Fetch budget services from API (enabled only when budget filter is active)
+  // Include activeTab and activeSubTab in the query key so results are scoped to the current category view
   const { data: budgetServices = [] } = useQuery<any[]>({
-    queryKey: ["/api/budget-services", { minPrice: 10, maxPrice: budgetLimit }],
+    queryKey: ["/api/budget-services", { minPrice: 10, maxPrice: budgetLimit, activeTab, activeSubTab }],
     queryFn: async () => {
-      const res = await fetch(`/api/budget-services?minPrice=10&maxPrice=${budgetLimit}`);
+      const params = new URLSearchParams({
+        minPrice: "10",
+        maxPrice: String(budgetLimit),
+        serviceType: activeTab,
+        subType: activeSubTab,
+      });
+      const res = await fetch(`/api/budget-services?${params}`);
       if (!res.ok) throw new Error("Failed to fetch budget services");
       return res.json();
     },
@@ -580,6 +587,34 @@ export default function ServicesPage() {
 
   const favoriteServices = allFavorites.filter((fav: any) => fav.businessType === 'SERVICE');
 
+  const handleToggleFavorite = async (e: React.MouseEvent, service: any) => {
+    e.stopPropagation();
+    if (!user) {
+      toast({ title: t('services.loginRequired', 'Login required'), description: t('services.loginToFavorite', 'Please log in to save favorites'), variant: "destructive" });
+      navigate("/auth");
+      return;
+    }
+    const isFav = allFavorites.some((fav: any) => fav.id === service.id);
+    try {
+      if (isFav) {
+        const res = await fetch(`/api/favorites/${service.id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('DELETE failed');
+        toast({ title: t('services.removedFromFavorites', 'Removed from favorites') });
+      } else {
+        const res = await fetch('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ businessId: service.id }),
+        });
+        if (!res.ok) throw new Error('POST failed');
+        toast({ title: t('services.addedToFavorites', 'Added to favorites!') });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+    } catch {
+      toast({ title: isFav ? t('services.failedToRemoveFavorite', 'Failed to remove favorite') : t('services.failedToSaveFavorite', 'Failed to save favorite'), variant: "destructive" });
+    }
+  };
+
   // Handle rental listing submission
   const handleSubmitRental = () => {
     if (!user) {
@@ -800,7 +835,7 @@ export default function ServicesPage() {
                           key={category.id}
                           variant={selectedCategory === category.id ? "default" : "outline"}
                           size="sm"
-                          onClick={() => setSelectedCategory(category.id)}
+                          onClick={() => setSelectedCategory(selectedCategory === category.id ? "" : category.id)}
                           className={cn(
                             "rounded-full flex items-center whitespace-nowrap border-[1.4px] text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
                             selectedCategory === category.id 
@@ -866,6 +901,20 @@ export default function ServicesPage() {
                             alt={service.name}
                             className="w-full h-full object-cover"
                           />
+                          {/* Favorite heart button */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => handleToggleFavorite(e, service)}
+                            className="absolute top-2 left-2 h-8 w-8 p-0 bg-black/50 backdrop-blur-sm hover:bg-black/70 rounded-full border border-white/40 shadow z-10"
+                          >
+                            <Heart
+                              className={cn(
+                                "h-4 w-4 transition-colors",
+                                allFavorites.some((f: any) => f.id === service.id) ? "fill-red-500 text-red-500" : "text-white"
+                              )}
+                            />
+                          </Button>
                           {service.isPremium && (
                             <div className="absolute top-2 right-2">
                               <PremiumBadge size="sm" />
@@ -1134,6 +1183,26 @@ export default function ServicesPage() {
                             </div>
                           )}
 
+                          {/* Favorites heart */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute top-2 right-2 h-8 w-8 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-sm z-10"
+                            onClick={(e) => {
+                              const businessId = rental.businessId || rental.id;
+                              handleToggleFavorite(e, { id: businessId });
+                            }}
+                          >
+                            <Heart
+                              className={cn(
+                                "h-4 w-4",
+                                allFavorites?.some((fav: any) => fav.id === (rental.businessId || rental.id))
+                                  ? "fill-red-500 text-red-500"
+                                  : "text-white"
+                              )}
+                            />
+                          </Button>
+
                           {/* Daily rate badge */}
                           {rental.dailyRate && (
                             <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-md text-sm font-bold backdrop-blur-sm">
@@ -1318,6 +1387,20 @@ export default function ServicesPage() {
                             alt={service.name}
                             className="w-full h-full object-cover"
                           />
+                          {/* Favorite heart button */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => handleToggleFavorite(e, service)}
+                            className="absolute bottom-2 left-2 h-8 w-8 p-0 bg-black/50 backdrop-blur-sm hover:bg-black/70 rounded-full border border-white/40 shadow z-10"
+                          >
+                            <Heart
+                              className={cn(
+                                "h-4 w-4 transition-colors",
+                                allFavorites.some((f: any) => f.id === service.id) ? "fill-red-500 text-red-500" : "text-white"
+                              )}
+                            />
+                          </Button>
                           {service.isPremium && (
                             <div className="absolute top-2 right-2">
                               <PremiumBadge size="sm" />

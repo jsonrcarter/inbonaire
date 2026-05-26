@@ -3854,6 +3854,10 @@ app.post("/api/business/setup", async (req, res) => {
       if (businessHours !== undefined && updateData.operatingHours === undefined) {
         updateData.operatingHours = businessHours;
       }
+      // Map categoryValue to subCategory so a subcategory-only PATCH persists correctly
+      if (categoryValue !== undefined) {
+        updateData.subCategory = categoryValue;
+      }
 
       if (Object.keys(updateData).length === 0) {
         return res.json(business);
@@ -18537,6 +18541,9 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 25.00;
       const priceFloor = parseFloat(req.query.minPrice as string) || 0;
+      // Optional tab/sub-tab scope passed by the frontend
+      const serviceType = (req.query.serviceType as string || '').toUpperCase();
+      const subType = (req.query.subType as string || '').toUpperCase();
 
       const allServices = await storage.getBusinessesByType('SERVICE');
 
@@ -18548,10 +18555,42 @@ The image must be print-ready and commercially polished. Do not include any spel
         return null;
       };
 
+      // Accepted mainCategory values per tab — must match client filtering in services-page.tsx
+      const mainCategoriesForType: Record<string, string[]> = {
+        WELLNESS: ['WELLNESS'],
+        // Client treats both SPECIALISTS and TECHNICIANS as the Specialists tab
+        SPECIALISTS: ['SPECIALISTS', 'TECHNICIANS'],
+        RENTAL: ['RENTAL'],
+      };
+
+      // Wellness sub-tab subType maps to specific subcategories
+      const BEAUTY_IDS = ['SPA_WELLNESS', 'BEAUTY', 'MASSAGE', 'TAILORING'];
+      const FITNESS_IDS = ['FITNESS', 'YOGA', 'DIVE_SHOPS'];
+      const CARE_IDS = ['OTHER_SERVICES', 'CHILDCARE', 'PETCARE'];
+      const subTypeToSubCategories: Record<string, string[]> = {
+        BEAUTY: BEAUTY_IDS,
+        FITNESS: FITNESS_IDS,
+        CARE: CARE_IDS,
+      };
+
       const budgetServices = allServices
         .filter((service) => {
           // Skip businesses in vacation/inactive mode
           if (service.isActive === false) return false;
+
+          // Filter by main category (tab scope) if provided
+          if (serviceType && mainCategoriesForType[serviceType]) {
+            const validMains = mainCategoriesForType[serviceType];
+            if (!validMains.includes((service.mainCategory || '').toUpperCase())) return false;
+          }
+
+          // Filter by sub-tab (sub-category group) if provided
+          if (subType && subTypeToSubCategories[subType]) {
+            const validSubs = subTypeToSubCategories[subType];
+            const svc = service as any;
+            const sub = (svc.subCategory || svc.categoryValue || '').toUpperCase();
+            if (!validSubs.includes(sub)) return false;
+          }
 
           // Prefer explicit numeric fields; fall back to the price_range enum
           let min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
