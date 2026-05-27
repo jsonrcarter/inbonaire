@@ -319,7 +319,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       description: `Pool ${lastMessage.poolCode} — guests have locked in their order. Check the pool window to settle.`,
       duration: 10000,
     });
-  }, [lastMessage]);
+  }, [lastMessage, business?.id]);
 
   const { data: menuCategories = [] } = useQuery<any[]>({
     queryKey: ['/api/business/menu-categories', business?.id],

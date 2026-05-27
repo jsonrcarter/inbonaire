@@ -44,6 +44,7 @@ export default function PoolJoinPage() {
       setJoined(true);
       setShowPoolWindow(true);
       queryClient.invalidateQueries({ queryKey: ["/api/pool-shares"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pool-shares/history"] });
       toast({ title: "Joined Pool!", description: "You've joined the payment pool." });
     } catch (err: any) {
       let description = "Could not join pool";
