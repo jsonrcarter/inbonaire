@@ -903,10 +903,30 @@ export function ConsumerPoolWindow({
                 )}
               </div>
 
+              {/* Ordering in-progress overlay */}
+              {pool.status === 'ORDERING' && (
+                <div className="rounded-xl p-[2px] bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500">
+                  <div className="bg-background rounded-[10px] p-6 flex flex-col items-center gap-3 text-center">
+                    <div className="relative flex items-center justify-center">
+                      <div className="absolute h-16 w-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 animate-ping opacity-50" />
+                      <div className="relative h-12 w-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg">
+                        <Loader2 className="h-6 w-6 text-white animate-spin" />
+                      </div>
+                    </div>
+                    <div>
+                      <p className="font-bold text-lg text-emerald-700 dark:text-emerald-300">Placing your order…</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Your order has been sent to the kitchen. No further changes are allowed.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
             {displayItems && displayItems.length > 0 ? (
               <>
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3${pool.status === 'ORDERING' ? ' opacity-50 pointer-events-none' : ''}`}>
                     {displayItems.map((item: any, index: number) => {
                       const colors = [
                         'border-l-violet-500 bg-violet-50 dark:bg-violet-950/30',
