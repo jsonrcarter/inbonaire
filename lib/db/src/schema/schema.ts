@@ -3431,6 +3431,7 @@ export const businessEmployees = pgTable("business_employees", {
   notes: text("notes"),
   staffPin: text("staff_pin"), // Hashed PIN for manager override; only set for SUPERVISOR/MANAGER/OWNER roles
   annualLeaveAllowance: integer("annual_leave_allowance"),
+  annualLeaveAllowanceHours: integer("annual_leave_allowance_hours"),
   leaveYearStart: date("leave_year_start"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

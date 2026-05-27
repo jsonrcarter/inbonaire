@@ -57,6 +57,13 @@
       "when": 1748448000000,
       "tag": "0010_timeoff_leave_type",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1748448000001,
+      "tag": "0011_leave_allowance_hours",
+      "breakpoints": true
     }
   ]
 }

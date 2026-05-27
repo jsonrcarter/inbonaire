@@ -28121,7 +28121,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const { userId: staffUserId, position, hourlyRate, notes, annualLeaveAllowance, leaveYearStart } = req.body;
+      const { userId: staffUserId, position, hourlyRate, notes, annualLeaveAllowance, annualLeaveAllowanceHours, leaveYearStart } = req.body;
 
       const parsedStaffUserId = typeof staffUserId === 'number' ? staffUserId : parseInt(staffUserId, 10);
       if (isNaN(parsedStaffUserId)) {
@@ -28149,6 +28149,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (annualLeaveAllowance !== undefined) {
         const parsedAllowance = parseInt(annualLeaveAllowance, 10);
         if (!isNaN(parsedAllowance)) employeePayload.annualLeaveAllowance = parsedAllowance;
+      }
+      if (annualLeaveAllowanceHours !== undefined) {
+        const parsedAllowanceHours = parseInt(annualLeaveAllowanceHours, 10);
+        if (!isNaN(parsedAllowanceHours)) employeePayload.annualLeaveAllowanceHours = parsedAllowanceHours;
       }
       if (leaveYearStart) {
         employeePayload.leaveYearStart = leaveYearStart;
@@ -30094,6 +30098,31 @@ The image must be print-ready and commercially polished. Do not include any spel
     return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
   }
 
+  // Compute working hours from schedules that overlap with a date range.
+  // Assumes `schedules` has 0 or 1 entry per day of week.
+  function countLeaveHoursInYear(startDate: string, endDate: string, yearStart: string, schedules: Array<{ dayOfWeek: number; startTime: string; endTime: string; isOff: boolean }>): number {
+    const s = new Date(startDate + 'T00:00:00');
+    const e = new Date(endDate + 'T00:00:00');
+    const year = new Date(yearStart + 'T00:00:00');
+    if (isNaN(s.getTime()) || isNaN(e.getTime()) || isNaN(year.getTime())) return 0;
+
+    const yearEnd = new Date(year.getTime());
+    yearEnd.setFullYear(yearEnd.getFullYear() + 1);
+    yearEnd.setDate(yearEnd.getDate() - 1);
+
+    let totalHours = 0;
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+      if (d < year || d > yearEnd) continue;
+      const daySchedule = schedules.find(sch => sch.dayOfWeek === d.getDay() && !sch.isOff);
+      if (!daySchedule) continue;
+      const [sh, sm] = daySchedule.startTime.split(':').map(Number);
+      const [eh, emm] = daySchedule.endTime.split(':').map(Number);
+      const dayHours = (eh * 60 + emm - (sh * 60 + sm)) / 60;
+      totalHours += Math.max(0, dayHours);
+    }
+    return totalHours;
+  }
+
   app.get('/api/teams/my-employments', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
@@ -30101,22 +30130,30 @@ The image must be print-ready and commercially polished. Do not include any spel
       const enriched = await Promise.all(employments.map(async (emp) => {
         const business = await storage.getBusiness(emp.businessId);
         const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const schedules = await storage.getEmployeeSchedulesByEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
+        const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const paidUsedHours = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const unpaidUsedHours = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
         return {
           employeeId: emp.id,
           businessId: emp.businessId,
           businessName: business?.name || `Business #${emp.businessId}`,
           position: emp.position || null,
           annualLeaveAllowance: allowance,
+          annualLeaveAllowanceHours: allowanceHours,
           leaveYearStart: yearStart,
           leaveUsed: paidUsed,
           leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
           paidUsed,
           unpaidUsed,
           paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsedHours,
+          unpaidUsedHours,
+          paidRemainingHours: allowanceHours !== null ? Math.max(0, allowanceHours - paidUsedHours) : null,
         };
       }));
       res.json(enriched);
@@ -30222,19 +30259,27 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Attach leave balance summary per employment
       const balances = await Promise.all(employments.map(async (emp) => {
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const schedules = await storage.getEmployeeSchedulesByEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
+        const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
         return {
           employeeId: emp.id,
           annualLeaveAllowance: allowance,
+          annualLeaveAllowanceHours: allowanceHours,
           leaveYearStart: yearStart,
           leaveUsed: paidUsed,
           leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
           paidUsed,
           unpaidUsed,
           paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsedHours,
+          unpaidUsedHours,
+          paidRemainingHours: allowanceHours !== null ? Math.max(0, allowanceHours - paidUsedHours) : null,
         };
       }));
 
@@ -30268,22 +30313,30 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Build per-employee leave summary for the current leave year
       const employeeSummaries = await Promise.all(employees.map(async (emp) => {
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const schedules = await storage.getEmployeeSchedulesByEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
+        const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
         const user = await storage.getUser(emp.userId);
         return {
           employeeId: emp.id,
           employeeName: user?.fullName || user?.username || `Employee #${emp.id}`,
           position: emp.position,
           annualLeaveAllowance: allowance,
+          annualLeaveAllowanceHours: allowanceHours,
           leaveYearStart: yearStart,
           leaveUsed: paidUsed,
           leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
           paidUsed,
           unpaidUsed,
           paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsedHours,
+          unpaidUsedHours,
+          paidRemainingHours: allowanceHours !== null ? Math.max(0, allowanceHours - paidUsedHours) : null,
         };
       }));
 

@@ -23,12 +23,16 @@ type Employment = {
   businessName: string;
   position: string | null;
   annualLeaveAllowance: number | null;
+  annualLeaveAllowanceHours: number | null;
   leaveYearStart: string;
   leaveUsed: number;
   leaveRemaining: number | null;
   paidUsed: number;
   unpaidUsed: number;
   paidRemaining: number | null;
+  paidUsedHours: number;
+  unpaidUsedHours: number;
+  paidRemainingHours: number | null;
 };
 
 type TimeOffRequest = {
@@ -47,12 +51,16 @@ type TimeOffRequest = {
 type LeaveBalance = {
   employeeId: number;
   annualLeaveAllowance: number | null;
+  annualLeaveAllowanceHours: number | null;
   leaveYearStart: string;
   leaveUsed: number;
   leaveRemaining: number | null;
   paidUsed: number;
   unpaidUsed: number;
   paidRemaining: number | null;
+  paidUsedHours: number;
+  unpaidUsedHours: number;
+  paidRemainingHours: number | null;
 };
 
 type ScheduleEntry = {
@@ -358,11 +366,17 @@ export function EmployeeTimeOffSection() {
                                     <p className="text-lg font-bold">{bal.annualLeaveAllowance}</p>
                                     <p className="text-xs text-muted-foreground">Allowance</p>
                                     <p className="text-xs text-muted-foreground/70">days/yr</p>
+                                    {bal.annualLeaveAllowanceHours !== null && (
+                                      <p className="text-[10px] text-muted-foreground/60 mt-0.5">{bal.annualLeaveAllowanceHours} hrs</p>
+                                    )}
                                   </div>
                                   <div className="bg-white rounded-md p-2 border">
                                     <p className="text-lg font-bold text-blue-600">{bal.paidUsed ?? bal.leaveUsed}</p>
                                     <p className="text-xs text-muted-foreground">Used</p>
                                     <p className="text-xs text-muted-foreground/70">days</p>
+                                    {(bal.paidUsedHours ?? 0) > 0 && (
+                                      <p className="text-[10px] text-blue-500/70 mt-0.5">{Math.round(bal.paidUsedHours)} hrs</p>
+                                    )}
                                   </div>
                                   <div className="bg-white rounded-md p-2 border">
                                     <p className={`text-lg font-bold ${(bal.paidRemaining ?? bal.leaveRemaining ?? 0) <= 0 ? "text-red-600" : "text-green-600"}`}>
@@ -370,6 +384,11 @@ export function EmployeeTimeOffSection() {
                                     </p>
                                     <p className="text-xs text-muted-foreground">Left</p>
                                     <p className="text-xs text-muted-foreground/70">days</p>
+                                    {bal.paidRemainingHours !== null && (
+                                      <p className={`text-[10px] mt-0.5 ${(bal.paidRemainingHours ?? 0) <= 0 ? "text-red-500/70" : "text-green-600/70"}`}>
+                                        {Math.round(bal.paidRemainingHours)} hrs
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
                               ) : (
@@ -387,12 +406,16 @@ export function EmployeeTimeOffSection() {
                                 <div className="flex items-center gap-2 bg-orange-50 border border-orange-100 rounded-md px-3 py-2">
                                   <span className="text-sm font-bold text-orange-700">{bal.unpaidUsed}</span>
                                   <span className="text-xs text-orange-600">days of unpaid leave approved this year</span>
+                                  {(bal.unpaidUsedHours ?? 0) > 0 && (
+                                    <span className="text-[10px] text-orange-500/70 ml-1">({Math.round(bal.unpaidUsedHours)} hrs)</span>
+                                  )}
                                 </div>
                               </div>
                             )}
 
                             <p className="text-xs text-muted-foreground">
                               Leave year from {bal.leaveYearStart}
+                              {(bal.paidUsedHours ?? 0) > 0 && " · Hours based on your work schedule"}
                             </p>
                           </div>
                         );

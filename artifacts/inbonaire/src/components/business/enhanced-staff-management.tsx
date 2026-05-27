@@ -64,6 +64,7 @@ interface Employee {
   notes: string | null;
   hireDate: string;
   annualLeaveAllowance: number | null;
+  annualLeaveAllowanceHours: number | null;
   leaveYearStart: string | null;
   createdAt: string;
   user: {
@@ -316,6 +317,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     hourlyRate: "",
     notes: "",
     annualLeaveAllowance: "",
+    annualLeaveAllowanceHours: "",
     leaveYearStart: "",
   });
 
@@ -415,6 +417,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
         notes: data.notes || undefined,
       };
       if (data.annualLeaveAllowance) payload.annualLeaveAllowance = parseInt(data.annualLeaveAllowance, 10);
+      if (data.annualLeaveAllowanceHours) payload.annualLeaveAllowanceHours = parseInt(data.annualLeaveAllowanceHours, 10);
       if (data.leaveYearStart) payload.leaveYearStart = data.leaveYearStart;
       const res = await apiRequest("POST", "/api/business/staff", payload);
       return res.json();
@@ -422,7 +425,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", leaveYearStart: "" });
+      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", annualLeaveAllowanceHours: "", leaveYearStart: "" });
       toast({ title: t('staff.employeeAddedSuccessfully', 'Employee added successfully') });
     },
     onError: (error: any) => toast({ title: error.message || t('staff.failedToAddEmployee', 'Failed to add employee'), variant: "destructive" })
@@ -1381,22 +1384,36 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                             <div className="flex items-center gap-3">
                               <div className="text-center">
                                 <p className="text-sm font-bold">{summary.annualLeaveAllowance}</p>
-                                <p className="text-xs text-muted-foreground">Allowed</p>
+                                <p className="text-xs text-muted-foreground">Allowed (days)</p>
+                                {summary.annualLeaveAllowanceHours !== null && (
+                                  <p className="text-[10px] text-muted-foreground/70">{summary.annualLeaveAllowanceHours} hrs</p>
+                                )}
                               </div>
                               <div className="text-center">
                                 <p className="text-sm font-bold text-blue-600">{summary.paidUsed ?? summary.leaveUsed}</p>
-                                <p className="text-xs text-muted-foreground">Paid used</p>
+                                <p className="text-xs text-muted-foreground">Paid used (days)</p>
+                                {summary.paidUsedHours !== undefined && summary.paidUsedHours !== 0 && (
+                                  <p className="text-[10px] text-blue-500/70">{Math.round(summary.paidUsedHours)} hrs</p>
+                                )}
                               </div>
                               <div className="text-center">
                                 <p className={`text-sm font-bold ${(summary.paidRemaining ?? summary.leaveRemaining ?? 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>
                                   {summary.paidRemaining ?? summary.leaveRemaining}
                                 </p>
-                                <p className="text-xs text-muted-foreground">Remaining</p>
+                                <p className="text-xs text-muted-foreground">Remaining (days)</p>
+                                {summary.paidRemainingHours !== undefined && summary.paidRemainingHours !== null && (
+                                  <p className={`text-[10px] ${(summary.paidRemainingHours ?? 0) <= 0 ? 'text-red-500/70' : 'text-green-600/70'}`}>
+                                    {Math.round(summary.paidRemainingHours)} hrs
+                                  </p>
+                                )}
                               </div>
                               {(summary.unpaidUsed ?? 0) > 0 && (
                                 <div className="text-center">
                                   <p className="text-sm font-bold text-orange-500">{summary.unpaidUsed}</p>
-                                  <p className="text-xs text-muted-foreground">Unpaid</p>
+                                  <p className="text-xs text-muted-foreground">Unpaid (days)</p>
+                                  {summary.unpaidUsedHours !== undefined && summary.unpaidUsedHours !== 0 && (
+                                    <p className="text-[10px] text-orange-500/70">{Math.round(summary.unpaidUsedHours)} hrs</p>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -1811,6 +1828,12 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                 <Label>{t('staff.annualLeaveAllowance', 'Annual Leave (days)')}</Label>
                 <Input type="number" min={0} placeholder="e.g. 20" value={newEmployeeData.annualLeaveAllowance} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, annualLeaveAllowance: e.target.value })} />
               </div>
+              <div className="space-y-2">
+                <Label>{t('staff.annualLeaveAllowanceHours', 'Annual Leave (hours)')}</Label>
+                <Input type="number" min={0} placeholder="e.g. 160" value={newEmployeeData.annualLeaveAllowanceHours} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, annualLeaveAllowanceHours: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>{t('staff.leaveYearStart', 'Leave Year Start')}</Label>
                 <Input type="date" value={newEmployeeData.leaveYearStart} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, leaveYearStart: e.target.value })} />
