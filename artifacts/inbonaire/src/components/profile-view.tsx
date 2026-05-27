@@ -142,16 +142,6 @@ export function ProfileView({
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
         )}
-        {isOwner && (
-          <button
-            onClick={() => { setActivePhotoTab("banner"); setShowPhotoDialog(true); }}
-            className="absolute bottom-2 right-2 p-2 bg-primary text-primary-foreground rounded-full shadow-md hover:bg-primary/90 transition-colors"
-            data-testid="button-edit-banner"
-            aria-label="Change banner image"
-          >
-            <Camera className="h-4 w-4" />
-          </button>
-        )}
       </div>
 
       {/* Profile Photo & Info Section */}
