@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle, ScanLine } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle, ScanLine, UserPlus, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { devWarn } from "@/lib/debug-log";
 import { QRScanner } from "@/components/qr-scanner";
+import { useClockScan } from "@/hooks/use-clock-scan";
+import { format } from "date-fns";
 
 interface AppHeaderProps {
   title?: string;
@@ -217,8 +219,130 @@ export function AppHeader({
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [qrScanOpen, setQrScanOpen] = useState(false);
-  const [qrUnrecognized, setQrUnrecognized] = useState(false);
+  const [qrScanPhase, setQrScanPhase] = useState<'scanning' | 'user-profile' | 'validating' | 'error'>('scanning');
+  const [qrUserProfile, setQrUserProfile] = useState<{ userId: number; displayName: string; username: string; avatar: string | null; friendStatus: string | null; friendshipId: number | null; isSelf: boolean } | null>(null);
+  const [qrErrorMessage, setQrErrorMessage] = useState('');
   const [selectedLocation] = useState("Bonaire");
+
+  const clockScan = useClockScan(() => { setQrScanOpen(false); });
+
+  const sendFriendRequestMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const res = await apiRequest('POST', '/api/friends/request', { userId });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/sent'] });
+      if (qrUserProfile) setQrUserProfile({ ...qrUserProfile, friendStatus: 'PENDING' });
+    },
+  });
+
+  const handleQrScanSuccess = useCallback(async (rawData: string) => {
+    if (!rawData) return;
+
+    if (rawData.startsWith('inbonaire://pool/')) {
+      const code = rawData.replace('inbonaire://pool/', '');
+      setQrScanOpen(false);
+      navigate(`/pool/${encodeURIComponent(code)}`);
+      return;
+    }
+
+    if (rawData.startsWith('INBONAIRE-CLOCK_IN-') || rawData.startsWith('INBONAIRE-CLOCK_OUT-')) {
+      clockScan.performClockScan(rawData);
+      return;
+    }
+
+    if (rawData.startsWith('INBONAIRE-USER-')) {
+      setQrScanPhase('validating');
+      try {
+        const res = await fetch(`/api/qr/user-profile?token=${encodeURIComponent(rawData)}`, { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok) {
+          setQrErrorMessage(data.error || 'Could not load profile');
+          setQrScanPhase('error');
+        } else if (data.isSelf) {
+          setQrErrorMessage("That's your own QR code!");
+          setQrScanPhase('error');
+        } else {
+          setQrUserProfile(data);
+          setQrScanPhase('user-profile');
+        }
+      } catch {
+        setQrErrorMessage('Failed to look up profile');
+        setQrScanPhase('error');
+      }
+      return;
+    }
+
+    // Event ticket: consumer peek only — never mark as used (that's DoorScanner's job)
+    if (rawData.startsWith('eve_')) {
+      setQrScanPhase('validating');
+      try {
+        const res = await apiRequest('POST', '/api/qr/events/peek', { token: rawData });
+        const data = await res.json();
+        if (!data.valid || !data.eventId) {
+          setQrErrorMessage(data.error || 'Event ticket not found');
+          setQrScanPhase('error');
+        } else {
+          setQrScanOpen(false);
+          setQrScanPhase('scanning');
+          navigate(`/events?highlight=${data.eventId}`);
+        }
+      } catch {
+        setQrErrorMessage('Failed to read event ticket');
+        setQrScanPhase('error');
+      }
+      return;
+    }
+
+    const isKnownApiToken =
+      rawData.startsWith('poo_') || rawData.startsWith('cha_') ||
+      rawData.startsWith('ord_') || rawData.startsWith('pro_') || rawData.startsWith('gif_') ||
+      rawData.startsWith('del_pickup') || rawData.startsWith('del_dropoff') || rawData.startsWith('qr_') ||
+      rawData.startsWith('pqr_');
+
+    if (isKnownApiToken) {
+      setQrScanPhase('validating');
+      try {
+        // Pass peek:true so the server never marks event tickets as used from this consumer path
+        const res = await apiRequest('POST', '/api/qr/tokens/validate', { token: rawData, peek: true });
+        const data = await res.json();
+        if (!data.valid) {
+          setQrErrorMessage(data.error || 'Invalid QR code');
+          setQrScanPhase('error');
+          return;
+        }
+        setQrScanOpen(false);
+        setQrScanPhase('scanning');
+        const qt = data.qrType;
+        if (qt === 'EVENT_TICKET') {
+          // Consumer peek: navigate to event page, no check-in side effect
+          if (data.referenceId) navigate(`/events?highlight=${data.referenceId}`);
+          else navigate('/events');
+        } else if (qt === 'POOL_SHARE') {
+          if (data.poolCode) navigate(`/pool/${encodeURIComponent(data.poolCode)}`);
+          else if (data.poolId) navigate(`/pool?id=${data.poolId}`);
+        } else if (qt === 'CHALLENGE_STEP') {
+          navigate('/events?tab=challenges');
+        } else if (qt === 'ORDER') {
+          if (data.orderId) navigate(`/orders/${data.orderId}`);
+        } else if (qt === 'PRODUCT_SERVICE') {
+          navigate('/');
+        } else if (qt === 'GIFT_ORDER') {
+          navigate('/profile?tab=wallet');
+        } else if (qt === 'DELIVERY_PICKUP' || qt === 'DELIVERY_DROPOFF') {
+          if (data.orderId) navigate(`/orders/${data.orderId}`);
+        }
+      } catch {
+        setQrErrorMessage('Failed to process QR code');
+        setQrScanPhase('error');
+      }
+      return;
+    }
+
+    setQrErrorMessage('');
+    setQrScanPhase('error');
+  }, [navigate, clockScan]);
   const [showVerificationResent, setShowVerificationResent] = useState(false);
 
   const resendVerification = async () => {
@@ -830,38 +954,211 @@ export function AppHeader({
         </DialogContent>
       </Dialog>
 
-      {/* QR Scanner Dialog */}
+      {/* Universal QR Scanner Dialog */}
       {!!user && (
-        <Dialog open={qrScanOpen} onOpenChange={setQrScanOpen}>
+        <Dialog open={qrScanOpen} onOpenChange={(open) => {
+          if (!open) {
+            setQrScanOpen(false);
+            setQrScanPhase('scanning');
+            setQrUserProfile(null);
+            setQrErrorMessage('');
+            clockScan.reset();
+          }
+        }}>
           <DialogContent className="max-w-sm p-4">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ScanLine className="h-5 w-5" />
-                Scan QR Code
+                {clockScan.state === 'success-in' || clockScan.state === 'success-out'
+                  ? (clockScan.state === 'success-in' ? 'Clocked In!' : 'Clocked Out!')
+                  : clockScan.state === 'orphaned-session'
+                  ? 'Previous Shift Not Closed'
+                  : qrScanPhase === 'user-profile'
+                  ? 'Profile Found'
+                  : 'Scan QR Code'}
               </DialogTitle>
             </DialogHeader>
-            {qrUnrecognized && (
-              <p className="text-sm text-center text-amber-600 dark:text-amber-400 -mb-1">
-                Unrecognized QR code — please scan a pool code
-              </p>
+
+            {/* Clock-in/out processing / success / orphaned / error states */}
+            {(clockScan.state !== 'idle') && (
+              <div className="py-2">
+                {clockScan.state === 'processing' && (
+                  <div className="flex flex-col items-center gap-3 py-8">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                    <p className="text-sm text-muted-foreground">Processing clock scan…</p>
+                  </div>
+                )}
+
+                {clockScan.state === 'success-in' && (
+                  <div className="flex flex-col items-center gap-3 py-6 text-center">
+                    <CheckCircle className="h-16 w-16 text-green-500" />
+                    <p className="text-xl font-bold text-green-800 dark:text-green-400">Clocked In!</p>
+                    {clockScan.result?.businessName && (
+                      <p className="text-sm text-muted-foreground">at {clockScan.result.businessName}</p>
+                    )}
+                    {clockScan.result?.session?.clockInTime && (
+                      <p className="text-xs text-green-700 dark:text-green-500">
+                        {new Date(clockScan.result.session.clockInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    )}
+                    <Button className="w-full mt-2" onClick={() => { setQrScanOpen(false); clockScan.reset(); }}>Done</Button>
+                  </div>
+                )}
+
+                {clockScan.state === 'success-out' && (
+                  <div className="flex flex-col items-center gap-3 py-6 text-center">
+                    <CheckCircle className="h-16 w-16 text-green-500" />
+                    <p className="text-xl font-bold text-green-800 dark:text-green-400">Clocked Out!</p>
+                    {clockScan.result?.totalMinutes != null && (
+                      <p className="text-sm text-muted-foreground">
+                        Shift: {Math.floor(clockScan.result.totalMinutes / 60)}h {clockScan.result.totalMinutes % 60}m
+                      </p>
+                    )}
+                    <Button className="w-full mt-2" onClick={() => { setQrScanOpen(false); clockScan.reset(); }}>Done</Button>
+                  </div>
+                )}
+
+                {clockScan.state === 'orphaned-session' && clockScan.orphanedData && (
+                  <div className="space-y-3 py-2">
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800 text-sm space-y-1">
+                      <p className="font-semibold text-amber-800 dark:text-amber-300">{clockScan.orphanedData.businessName}</p>
+                      <p className="text-muted-foreground">
+                        Clocked in {format(new Date(clockScan.orphanedData.clockedInAt), "EEE, MMM d 'at' h:mm a")}
+                      </p>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center">Resolve this open shift before clocking in again.</p>
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+                        onClick={clockScan.handleEndOrphanedShiftAndRetry}
+                        disabled={clockScan.isResolvingOrphan}
+                      >
+                        {clockScan.isResolvingOrphan ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                        End Previous Shift & Clock In Now
+                      </Button>
+                      <Button variant="outline" className="w-full" onClick={clockScan.handleResumeOrphanedShift} disabled={clockScan.isResolvingOrphan}>
+                        Resume Previous Shift Instead
+                      </Button>
+                      <Button variant="ghost" className="w-full" onClick={() => { setQrScanOpen(false); clockScan.reset(); }}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
+
+                {clockScan.state === 'error' && (
+                  <div className="space-y-3 py-2 text-center">
+                    <XCircle className="h-12 w-12 text-red-500 mx-auto" />
+                    <p className="text-sm text-red-700 dark:text-red-400">{clockScan.errorMessage}</p>
+                    <div className="flex gap-2">
+                      <Button variant="outline" className="flex-1" onClick={() => { clockScan.reset(); setQrScanPhase('scanning'); }}>
+                        <RefreshCw className="h-4 w-4 mr-1" /> Scan Again
+                      </Button>
+                      <Button variant="ghost" className="flex-1" onClick={() => { setQrScanOpen(false); clockScan.reset(); }}>Close</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
-            <QRScanner
-              autoValidate={false}
-              showFeedback={false}
-              onScanSuccess={(result) => {
-                const data = result.rawData || '';
-                if (data.startsWith('inbonaire://pool/')) {
-                  const code = data.replace('inbonaire://pool/', '');
+
+            {/* Validating overlay */}
+            {clockScan.state === 'idle' && qrScanPhase === 'validating' && (
+              <div className="flex flex-col items-center gap-3 py-8">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Reading QR code…</p>
+              </div>
+            )}
+
+            {/* User profile preview */}
+            {clockScan.state === 'idle' && qrScanPhase === 'user-profile' && qrUserProfile && (
+              <div className="space-y-4 py-2">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-14 w-14">
+                    <AvatarImage src={qrUserProfile.avatar || undefined} />
+                    <AvatarFallback>{qrUserProfile.displayName?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-semibold">{qrUserProfile.displayName}</p>
+                    <p className="text-sm text-muted-foreground">@{qrUserProfile.username}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  {(!qrUserProfile.friendStatus || qrUserProfile.friendStatus === 'DECLINED') && (
+                    <Button
+                      className="flex-1"
+                      onClick={() => sendFriendRequestMutation.mutate(qrUserProfile.userId)}
+                      disabled={sendFriendRequestMutation.isPending}
+                    >
+                      <UserPlus className="h-4 w-4 mr-2" />
+                      Add Friend
+                    </Button>
+                  )}
+                  {qrUserProfile.friendStatus === 'PENDING' && (
+                    <Button className="flex-1" variant="outline" disabled>
+                      <UserCheck className="h-4 w-4 mr-2" />
+                      Request Sent
+                    </Button>
+                  )}
+                  {qrUserProfile.friendStatus === 'ACCEPTED' && (
+                    <Button className="flex-1" variant="outline" disabled>
+                      <UserCheck className="h-4 w-4 mr-2" />
+                      Friends
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setQrScanOpen(false);
+                      navigate(`/messages?userId=${qrUserProfile.userId}`);
+                    }}
+                  >
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                    Message
+                  </Button>
+                </div>
+                <Button variant="ghost" className="w-full" onClick={() => { setQrScanPhase('scanning'); setQrUserProfile(null); }}>
+                  <RefreshCw className="h-4 w-4 mr-1" /> Scan Another
+                </Button>
+              </div>
+            )}
+
+            {/* Error / unrecognized */}
+            {clockScan.state === 'idle' && qrScanPhase === 'error' && (
+              <div className="space-y-3 py-2 text-center">
+                <XCircle className="h-12 w-12 text-red-500 mx-auto" />
+                {qrErrorMessage ? (
+                  <p className="text-sm text-red-700 dark:text-red-400">{qrErrorMessage}</p>
+                ) : (
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    <p className="font-medium text-foreground">Unrecognised QR code</p>
+                    <p>Supported types: pool codes, event tickets, orders, challenges, products, delivery confirmations, clock-in/out, and personal profile codes.</p>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1" onClick={() => { setQrScanPhase('scanning'); setQrErrorMessage(''); }}>
+                    <RefreshCw className="h-4 w-4 mr-1" /> Scan Again
+                  </Button>
+                  <Button variant="ghost" className="flex-1" onClick={() => setQrScanOpen(false)}>Close</Button>
+                </div>
+              </div>
+            )}
+
+            {/* Camera scanner — shown only when in scanning phase */}
+            {clockScan.state === 'idle' && qrScanPhase === 'scanning' && (
+              <QRScanner
+                autoValidate={false}
+                showFeedback={false}
+                onScanSuccess={(result) => {
+                  handleQrScanSuccess(result.rawData || '');
+                }}
+                onClose={() => {
                   setQrScanOpen(false);
-                  setQrUnrecognized(false);
-                  navigate(`/pool/${encodeURIComponent(code)}`);
-                } else {
-                  setQrUnrecognized(true);
-                  setTimeout(() => setQrUnrecognized(false), 3000);
-                }
-              }}
-              onClose={() => { setQrScanOpen(false); setQrUnrecognized(false); }}
-            />
+                  setQrScanPhase('scanning');
+                  setQrUserProfile(null);
+                  setQrErrorMessage('');
+                  clockScan.reset();
+                }}
+              />
+            )}
           </DialogContent>
         </Dialog>
       )}

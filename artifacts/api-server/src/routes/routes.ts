@@ -1539,6 +1539,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Resolve INBONAIRE-USER-<userId> token to public profile data for universal QR scanner
+  app.get("/api/qr/user-profile", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: "You must be logged in" });
+    }
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ error: "Token is required" });
+      }
+      if (!token.startsWith('INBONAIRE-USER-')) {
+        return res.status(400).json({ error: "Invalid token format" });
+      }
+      const userIdStr = token.replace('INBONAIRE-USER-', '');
+      const targetUserId = parseInt(userIdStr, 10);
+      if (isNaN(targetUserId) || targetUserId <= 0) {
+        return res.status(400).json({ error: "Invalid user ID in token" });
+      }
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      const viewerId = req.user!.id;
+      if (viewerId === targetUserId) {
+        return res.json({
+          isSelf: true,
+          userId: targetUserId,
+          displayName: (targetUser as any).displayName || targetUser.fullName || targetUser.username,
+          username: targetUser.username,
+          avatar: targetUser.profilePicture || null,
+          friendStatus: null,
+          friendshipId: null,
+        });
+      }
+
+      // Enforce existing profile visibility rules before exposing any identity data
+      const visibility = (targetUser as any).profileVisibility as string | undefined;
+      if (visibility === 'PRIVATE') {
+        return res.status(403).json({ error: "This profile is private" });
+      }
+      if (visibility === 'FRIENDS_ONLY') {
+        const areFriends = await storage.checkFriendship(viewerId, targetUserId);
+        if (!areFriends) {
+          return res.status(403).json({ error: "This profile is only visible to friends" });
+        }
+      }
+
+      const friendship = await storage.getFriendshipBetweenUsers(viewerId, targetUserId);
+      return res.json({
+        isSelf: false,
+        userId: targetUserId,
+        displayName: (targetUser as any).displayName || targetUser.fullName || targetUser.username,
+        username: targetUser.username,
+        avatar: targetUser.profilePicture || null,
+        friendStatus: friendship?.status || null,
+        friendshipId: friendship?.id || null,
+      });
+    } catch (error) {
+      logRouteError('Error resolving user profile QR', error, req);
+      res.status(500).json({ error: "Failed to resolve user profile" });
+    }
+  });
+
   // Look up a user by their profile QR token
   app.get("/api/customers/lookup-by-qr", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -10589,10 +10652,36 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const { token } = req.body;
+      const { token, peek } = req.body;
 
       if (!token) {
         return res.status(400).json({ message: "Token is required" });
+      }
+
+      // USER_PROFILE tokens are not stored in the qrTokens table; resolve via user record
+      if (typeof token === 'string' && token.startsWith('INBONAIRE-USER-')) {
+        const userIdStr = token.replace('INBONAIRE-USER-', '');
+        const targetUserId = parseInt(userIdStr, 10);
+        if (isNaN(targetUserId) || targetUserId <= 0) {
+          return res.status(400).json({ valid: false, error: 'Invalid user token' });
+        }
+        const targetUser = await storage.getUser(targetUserId);
+        if (!targetUser) return res.status(404).json({ valid: false, error: 'User not found' });
+        return res.json({
+          valid: true,
+          qrType: 'USER_PROFILE',
+          userId: targetUserId,
+          isSelf: req.user!.id === targetUserId,
+        });
+      }
+
+      // CLOCK_IN_OUT tokens are handled by /api/teams/clock-scan; just acknowledge the type
+      if (typeof token === 'string' && (token.startsWith('INBONAIRE-CLOCK_IN-') || token.startsWith('INBONAIRE-CLOCK_OUT-'))) {
+        return res.json({
+          valid: true,
+          qrType: 'CLOCK_IN_OUT',
+          token,
+        });
       }
 
       const preCheckToken = await storage.getQrToken(token);
@@ -10633,10 +10722,11 @@ The image must be print-ready and commercially polished. Do not include any spel
               eventTitle: event?.title,
               eventName: event?.title,
               eventDate: event?.startDate,
+              referenceId: ticket.eventId,
               attendeeName: ticketOwner?.fullName || ticketOwner?.username || 'Guest'
             };
-            // Mark ticket as used
-            if (ticket.status !== 'USED') {
+            // Only mark ticket as used when this is a door check-in scan (not consumer peek)
+            if (!peek && ticket.status !== 'USED') {
               await storage.markTicketAsUsed(ticket.id);
             }
           }

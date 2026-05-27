@@ -27,7 +27,7 @@ interface TorchConstraintSet extends MediaTrackConstraintSet {
   torch?: boolean;
 }
 
-export type ScanResultType = 'EVENT_TICKET' | 'POOL_SHARE' | 'CHALLENGE_STEP' | 'ORDER' | 'PRODUCT_SERVICE' | 'GIFT_ORDER' | 'DELIVERY_PICKUP' | 'DELIVERY_DROPOFF';
+export type ScanResultType = 'EVENT_TICKET' | 'POOL_SHARE' | 'CHALLENGE_STEP' | 'ORDER' | 'PRODUCT_SERVICE' | 'GIFT_ORDER' | 'DELIVERY_PICKUP' | 'DELIVERY_DROPOFF' | 'USER_PROFILE' | 'CLOCK_IN_OUT';
 
 interface ScanResult {
   valid: boolean;
@@ -251,7 +251,9 @@ export function QRScanner({
         code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
         code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
         code.data.startsWith('gif_') || code.data.startsWith('del_pickup') ||
-        code.data.startsWith('del_dropoff');
+        code.data.startsWith('del_dropoff') || code.data.startsWith('INBONAIRE-USER-') ||
+        code.data.startsWith('INBONAIRE-CLOCK_IN-') || code.data.startsWith('INBONAIRE-CLOCK_OUT-') ||
+        code.data.startsWith('inbonaire://pool/');
 
       if (autoValidate && isKnownToken) {
         // Consumer mode: event ticket QRs → peek (no mark-as-used), then navigate
