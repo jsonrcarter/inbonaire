@@ -30364,6 +30364,44 @@ The image must be print-ready and commercially polished. Do not include any spel
         leaveType: leaveType === 'UNPAID' ? 'UNPAID' : 'PAID',
       });
 
+      // Notify the business owner / manager in real-time
+      try {
+        const business = await storage.getBusiness(businessId);
+        const requester = await storage.getUser(userId);
+        const requesterName = requester?.fullName || requester?.username || 'A staff member';
+        const dateRange = `${new Date(startDate).toLocaleDateString()} – ${new Date(endDate).toLocaleDateString()}`;
+        const notifTitle = 'New Time-Off Request';
+        const notifBody = `${requesterName} requested time off (${dateRange})${reason ? ': ' + reason : ''}`;
+        const notifLink = '/teams?tab=team&section=timeoff';
+
+        // In-app notification
+        if (business?.ownerId) {
+          await db.insert(userNotifications).values({
+            userId: business.ownerId,
+            senderName: 'inBonaire Teams',
+            type: 'info',
+            icon: 'calendar',
+            details: notifBody,
+            deepLink: notifLink,
+            isRead: false,
+          } as any);
+        }
+
+        // Push notification (VAPID) — best-effort
+        if (business?.ownerId) {
+          sendNotificationToUser(
+            business.ownerId,
+            notifTitle,
+            notifBody,
+            notifLink,
+            '/images/icon-192x192.svg',
+            'messages'
+          ).catch(() => {});
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to send time-off notification:', notifyErr);
+      }
+
       res.json(request);
     } catch (error: any) {
       logRouteError('Error creating time-off request', error, req);

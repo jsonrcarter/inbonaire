@@ -276,7 +276,17 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   }, [subscribe, queryClient]);
   
   // Tab state - Clock-In/Out is now the first tab
-  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling" | "tips" | "timeoff" | "payroll">("clock");
+  const urlSection = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('section')
+    : null;
+  const initialTab: "clock" | "staff" | "scheduling" | "tips" | "timeoff" | "payroll" =
+    urlSection === 'timeoff' ? 'timeoff' :
+    urlSection === 'staff' ? 'staff' :
+    urlSection === 'scheduling' ? 'scheduling' :
+    urlSection === 'tips' ? 'tips' :
+    urlSection === 'payroll' ? 'payroll' :
+    'clock';
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   // Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
