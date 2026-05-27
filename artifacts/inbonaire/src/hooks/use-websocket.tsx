@@ -6,6 +6,7 @@ interface WebSocketMessage {
   data?: any;
   timestamp?: string;
   poolId?: number;
+  poolCode?: string;
   eventType?: string;
 }
 

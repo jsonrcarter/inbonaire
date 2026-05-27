@@ -9120,6 +9120,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         startedAt: new Date().toISOString(),
       });
 
+      // Push notification to business owner and employees
+      try {
+        const business = await storage.getBusiness(pool.businessId);
+        if (business) {
+          const notifTitle = 'Pool Order Ready';
+          const notifBody = `Pool ${pool.poolCode} — guests have locked in their order and it\'s ready to be sent to the kitchen.`;
+          const notifLink = '/business-dashboard';
+
+          // Notify owner
+          sendNotificationToUser(business.ownerId, notifTitle, notifBody, notifLink).catch(() => {});
+
+          // Notify active employees
+          const employees = await storage.getBusinessEmployees(pool.businessId);
+          for (const emp of employees) {
+            if (emp.userId && emp.userId !== business.ownerId) {
+              sendNotificationToUser(emp.userId, notifTitle, notifBody, notifLink).catch(() => {});
+            }
+          }
+        }
+      } catch (notifErr) {
+        logger.warn('Failed to send pool ORDERING push notification', { poolId, error: String(notifErr) });
+      }
+
       res.json({ success: true, message: "Pool share order started", poolId, status: 'ORDERING' });
     } catch (error) {
       logRouteError('Error starting pool share order', error, req);

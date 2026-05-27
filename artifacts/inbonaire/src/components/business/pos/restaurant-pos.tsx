@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useState, useMemo, useEffect } from "react";
 import { usePosOffline } from "@/hooks/use-pos-offline";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -304,6 +305,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   const { t } = useLanguage();
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'restaurant');
+  const { lastMessage } = useWebSocket();
+
+  useEffect(() => {
+    if (!lastMessage || lastMessage.type !== 'POOL_UPDATE' || lastMessage.eventType !== 'ORDERING') return;
+    toast({
+      title: '🍽️ Pool Order Ready!',
+      description: `Pool ${lastMessage.poolCode} — guests have locked in their order. Check the pool window to settle.`,
+      duration: 10000,
+    });
+  }, [lastMessage]);
 
   const { data: menuCategories = [] } = useQuery<any[]>({
     queryKey: ['/api/business/menu-categories', business?.id],
