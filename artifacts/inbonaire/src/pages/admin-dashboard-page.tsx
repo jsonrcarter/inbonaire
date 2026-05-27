@@ -541,6 +541,19 @@ function UserManagementTab() {
     },
   });
 
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      return await apiRequest('DELETE', `/api/admin/users/${userId}`);
+    },
+    onSuccess: () => {
+      toast({ title: t('admin.userDeleted', 'User deleted successfully') });
+      refetch();
+    },
+    onError: () => {
+      toast({ title: t('admin.failedDeleteUser', 'Failed to delete user'), variant: "destructive" });
+    },
+  });
+
   const filteredUsers = users
     .filter((user) => {
       const matchesSearch =
@@ -690,23 +703,49 @@ function UserManagementTab() {
                             <Eye className="h-4 w-4" />
                           </Button>
                           {user.status === 'ACTIVE' ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => suspendMutation.mutate(user.id)}
-                              disabled={suspendMutation.isPending}
-                            >
-                              <UserX className="h-4 w-4" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="outline" size="sm" title="Suspend user">
+                                  <UserX className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Suspend user?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will suspend "{user.username}". They will be unable to log in or use the platform until unsuspended.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => suspendMutation.mutate(user.id)} className="bg-orange-600 hover:bg-orange-700">
+                                    Suspend
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => unsuspendMutation.mutate(user.id)}
-                              disabled={unsuspendMutation.isPending}
-                            >
-                              <UserCheck className="h-4 w-4" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="outline" size="sm" title="Unsuspend user">
+                                  <UserCheck className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Unsuspend user?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will restore access for "{user.username}".
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => unsuspendMutation.mutate(user.id)}>
+                                    Unsuspend
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           )}
                           <Button
                             variant="outline"
@@ -728,6 +767,37 @@ function UserManagementTab() {
                           >
                             <KeyRound className="h-4 w-4" />
                           </Button>
+                          {isSuperAdmin && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-red-600 hover:text-red-700"
+                                  title="Delete User"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete the user account "{user.username}" and all associated data.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteUserMutation.mutate(user.id)}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -2599,6 +2669,8 @@ function ActivityFeedTab({ onNavigateToTab }: { onNavigateToTab: (tab: string) =
 
 function SubscriptionManagementTab() {
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
+  const isSuperAdmin = currentUser?.role === 'SUPERADMIN';
   const [breakTarget, setBreakTarget] = useState<'single' | 'type' | 'all'>('single');
   const [selectedBusinessId, setSelectedBusinessId] = useState('');
   const [selectedBusinessType, setSelectedBusinessType] = useState('');
@@ -2743,6 +2815,19 @@ function SubscriptionManagementTab() {
     },
     onError: () => {
       toast({ title: 'Failed to unsuspend business owner', variant: 'destructive' });
+    },
+  });
+
+  const deleteBusinessMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      return await apiRequest('DELETE', `/api/admin/businesses/${businessId}`);
+    },
+    onSuccess: () => {
+      toast({ title: 'Business deleted successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+    },
+    onError: () => {
+      toast({ title: 'Failed to delete business', variant: 'destructive' });
     },
   });
 
@@ -3271,6 +3356,37 @@ function SubscriptionManagementTab() {
                             >
                               <UserX className="h-3 w-3" />
                             </Button>
+                          )}
+                          {isSuperAdmin && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-red-600 hover:text-red-700"
+                                  title="Delete business"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will permanently delete the business account "{biz.name}" and all associated data.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteBusinessMutation.mutate(biz.id)}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           )}
                         </div>
                       </TableCell>

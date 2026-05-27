@@ -27462,6 +27462,33 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.delete('/api/admin/users/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+      if (userId <= 0) return res.status(403).json({ error: 'Cannot delete system or founder accounts' });
+
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      // Log before deletion so we have the record
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'USER_DELETED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { username: user.username, email: user.email, role: user.role },
+      });
+
+      await storage.deleteUser(userId);
+
+      res.json({ success: true, message: `User "${user.username}" has been deleted` });
+    } catch (error: any) {
+      logRouteError('Error deleting user', error, req);
+      res.status(500).json({ error: 'Failed to delete user' });
+    }
+  });
+
   app.get('/api/admin/users/:id/orders', adminMiddleware, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
