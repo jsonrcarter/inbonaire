@@ -286,6 +286,9 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   const [selectedShiftEmployee, setSelectedShiftEmployee] = useState<number | null>(null);
   const [selectedShiftTemplate, setSelectedShiftTemplate] = useState<string>("");
 
+  // Per-request review note inputs (keyed by request id)
+  const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
+
   // Time record correction state
   const [showAdjustDialog, setShowAdjustDialog] = useState(false);
   const [adjustingSession, setAdjustingSession] = useState<any>(null);
@@ -1350,7 +1353,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
               ) : (
                 <div className="space-y-4">
                   {timeOffRequests.map((req: any) => (
-                    <div key={req.id} className="border rounded-lg p-4">
+                    <div key={req.id} className="border rounded-lg p-4 space-y-3">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
@@ -1369,13 +1372,26 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                             <p className="text-xs text-muted-foreground mt-1 italic">Manager note: {req.reviewNote}</p>
                           )}
                         </div>
-                        {req.status === 'PENDING' && (
-                          <div className="flex gap-2 shrink-0">
+                      </div>
+                      {req.status === 'PENDING' && (
+                        <div className="space-y-2 border-t pt-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                              {t('staff.messageToEmployee', 'Message to employee (optional)')}
+                            </label>
+                            <textarea
+                              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                              rows={2}
+                              placeholder={t('staff.reviewNotePlaceholder', 'Add a note for the employee — e.g. "Enjoy your break!" or reason for denial…')}
+                              value={reviewNotes[req.id] ?? ''}
+                              onChange={(e) => setReviewNotes(prev => ({ ...prev, [req.id]: e.target.value }))}
+                            />
+                          </div>
+                          <div className="flex gap-2">
                             <Button
                               size="sm"
-                              variant="outline"
-                              className="text-green-600 border-green-600 hover:bg-green-50"
-                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'APPROVED' })}
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'APPROVED', reviewNote: reviewNotes[req.id] || undefined })}
                               disabled={reviewTimeOffMutation.isPending}
                             >
                               <Check className="h-4 w-4 mr-1" />
@@ -1385,15 +1401,15 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                               size="sm"
                               variant="outline"
                               className="text-red-600 border-red-600 hover:bg-red-50"
-                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'DENIED' })}
+                              onClick={() => reviewTimeOffMutation.mutate({ id: req.id, status: 'DENIED', reviewNote: reviewNotes[req.id] || undefined })}
                               disabled={reviewTimeOffMutation.isPending}
                             >
                               <X className="h-4 w-4 mr-1" />
                               {t('staff.deny', 'Deny')}
                             </Button>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

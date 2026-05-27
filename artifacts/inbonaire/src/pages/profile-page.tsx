@@ -38,6 +38,7 @@ import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
 import { QRScanner } from "@/components/qr-scanner";
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia, InBonaireContentHub } from '@/components/inbonaire-profile';
+import { EmployeeTimeOffSection } from '@/components/employee-time-off-section';
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { format } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
@@ -4146,6 +4147,9 @@ export default function ProfilePage() {
             {isInBonaireUser && (
               <InBonaireMedia isOwner={true} />
             )}
+
+            {/* Employee Time Off — visible only when the user is a staff member */}
+            <EmployeeTimeOffSection />
 
             {/* inBonaire Feedback — at the bottom */}
             {isInBonaireUser && (

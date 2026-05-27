@@ -30044,15 +30044,33 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // ==================== TIME-OFF REQUEST ROUTES ====================
 
+  // List the businesses (employments) for the current user, so staff can choose
+  // which employer to file a time-off request against from their own profile.
+  app.get('/api/teams/my-employments', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const employments = await storage.getEmployeesByUserId(userId);
+      const enriched = await Promise.all(employments.map(async (emp) => {
+        const business = await storage.getBusiness(emp.businessId);
+        return {
+          employeeId: emp.id,
+          businessId: emp.businessId,
+          businessName: business?.name || `Business #${emp.businessId}`,
+          position: emp.position || null,
+        };
+      }));
+      res.json(enriched);
+    } catch (error: any) {
+      logRouteError('Error fetching employments', error, req);
+      res.status(500).json({ error: 'Failed to fetch employments' });
+    }
+  });
+
   app.post('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const session = await storage.getActiveClockSession(userId);
-      if (!session) {
-        return res.status(403).json({ error: 'Time-off requests require active clock-in session' });
-      }
+      const { startDate, endDate, reason, businessId: bodyBusinessId } = req.body;
 
-      const { startDate, endDate, reason } = req.body;
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start date and end date are required' });
       }
@@ -30061,9 +30079,47 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Start date must be before end date' });
       }
 
+      // Resolve which employment record this request belongs to. Prefer the
+      // explicitly-supplied businessId (needed when staff work for multiple
+      // employers), otherwise fall back to the active clock session, otherwise
+      // pick the user's sole employment if there is exactly one.
+      let employeeId: number | null = null;
+      let businessId: number | null = null;
+
+      if (bodyBusinessId) {
+        const targetBusinessId = parseInt(String(bodyBusinessId));
+        const emp = await storage.getBusinessEmployeeByUserId(targetBusinessId, userId);
+        if (emp) {
+          employeeId = emp.id;
+          businessId = emp.businessId;
+        }
+      }
+
+      if (!employeeId) {
+        const session = await storage.getActiveClockSession(userId);
+        if (session) {
+          employeeId = session.employeeId;
+          businessId = session.businessId;
+        }
+      }
+
+      if (!employeeId) {
+        const employments = await storage.getEmployeesByUserId(userId);
+        if (employments.length === 1) {
+          employeeId = employments[0].id;
+          businessId = employments[0].businessId;
+        } else if (employments.length > 1) {
+          return res.status(400).json({ error: 'businessId is required when you work for multiple businesses' });
+        }
+      }
+
+      if (!employeeId || !businessId) {
+        return res.status(403).json({ error: 'You must be a staff member of a business to request time off' });
+      }
+
       const request = await storage.createTimeOffRequest({
-        employeeId: session.employeeId,
-        businessId: session.businessId,
+        employeeId,
+        businessId,
         userId,
         startDate,
         endDate,
@@ -30080,13 +30136,28 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const session = await storage.getActiveClockSession(userId);
-      if (!session) {
-        return res.status(403).json({ error: 'Access requires active clock-in session' });
+
+      // Return all time-off requests across every employment the user has, so
+      // they can review status from their own profile without being clocked in.
+      const employments = await storage.getEmployeesByUserId(userId);
+      if (employments.length === 0) {
+        const session = await storage.getActiveClockSession(userId);
+        if (session) {
+          const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
+          return res.json(requests);
+        }
+        return res.json([]);
       }
 
-      const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
-      res.json(requests);
+      const all = await Promise.all(
+        employments.map((emp) => storage.getTimeOffRequestsByEmployee(emp.id))
+      );
+      const flattened = all.flat().sort((a, b) => {
+        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return bTime - aTime;
+      });
+      res.json(flattened);
     } catch (error: any) {
       logRouteError('Error fetching time-off requests', error, req);
       res.status(500).json({ error: 'Failed to fetch time-off requests' });

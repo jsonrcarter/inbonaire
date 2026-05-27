@@ -39,7 +39,10 @@ import {
   MapPin,
   CameraOff,
   Navigation,
-  Loader2
+  Loader2,
+  Calendar,
+  XCircle,
+  Plus,
 } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -104,6 +107,190 @@ const QUICK_MESSAGES = [
   { id: 'late', label: 'Running Late', icon: AlertCircle, message: 'Sorry, your order is running about 10 minutes late.', color: 'bg-orange-600 hover:bg-orange-700' },
   { id: 'onway', label: 'Driver On Way', icon: Truck, message: 'Your driver is on the way with your order!', color: 'bg-purple-600 hover:bg-purple-700' },
 ];
+
+type TimeOffRequest = {
+  id: number;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  status: 'PENDING' | 'APPROVED' | 'DENIED';
+  reviewNote: string | null;
+  createdAt: string | null;
+};
+
+function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
+  const [showForm, setShowForm] = useState(false);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [reason, setReason] = useState('');
+  const { toast } = useToast();
+
+  const { data: requests = [], isLoading } = useQuery<TimeOffRequest[]>({
+    queryKey: ['/api/teams/time-off'],
+    queryFn: async () => {
+      const res = await fetch('/api/teams/time-off', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId,
+    refetchInterval: 30000,
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/teams/time-off', {
+        startDate,
+        endDate,
+        reason: reason || null,
+        ...(businessId ? { businessId } : {}),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to submit');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off'] });
+      toast({ title: 'Time-off request submitted', description: 'Your manager will review it shortly.' });
+      setShowForm(false);
+      setStartDate('');
+      setEndDate('');
+      setReason('');
+    },
+    onError: (err: Error) => {
+      toast({ title: 'Could not submit', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const pendingCount = requests.filter((r) => r.status === 'PENDING').length;
+  const today = new Date().toISOString().split('T')[0];
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Calendar className="h-4 w-4 text-green-600" />
+                My Time Off
+                {pendingCount > 0 && (
+                  <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50 text-xs">
+                    {pendingCount} pending
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">Request time off directly from here</CardDescription>
+            </div>
+            <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white h-8 gap-1 text-xs" onClick={() => setShowForm(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Request
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {isLoading ? (
+            <p className="text-muted-foreground text-xs text-center py-4">Loading…</p>
+          ) : requests.length === 0 ? (
+            <p className="text-muted-foreground text-xs text-center py-4">No time-off requests yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {requests.slice(0, 5).map((req) => (
+                <div key={req.id} className="flex items-start gap-3 rounded-lg border p-3">
+                  <div className="mt-0.5">
+                    {req.status === 'APPROVED' ? (
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                    ) : req.status === 'DENIED' ? (
+                      <XCircle className="h-4 w-4 text-red-500" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-500" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium leading-tight">
+                      {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`}
+                    </p>
+                    {req.reason && (
+                      <p className="text-xs text-muted-foreground truncate">{req.reason}</p>
+                    )}
+                    {req.reviewNote && (
+                      <p className={`text-xs mt-1 rounded px-2 py-1 ${req.status === 'APPROVED' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                        <span className="font-medium">Manager: </span>{req.reviewNote}
+                      </p>
+                    )}
+                  </div>
+                  <Badge
+                    variant={req.status === 'APPROVED' ? 'default' : req.status === 'DENIED' ? 'destructive' : 'outline'}
+                    className="text-[10px] shrink-0"
+                  >
+                    {req.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-green-600" />
+              Request Time Off
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Start date</label>
+                <input
+                  type="date"
+                  min={today}
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">End date</label>
+                <input
+                  type="date"
+                  min={startDate || today}
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Reason (optional)</label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Family event, medical appointment…"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" size="sm" onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button
+                size="sm"
+                className="bg-green-600 hover:bg-green-700 text-white"
+                disabled={!startDate || !endDate || submitMutation.isPending}
+                onClick={() => submitMutation.mutate()}
+              >
+                {submitMutation.isPending ? 'Submitting…' : 'Submit'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
@@ -605,6 +792,8 @@ export default function TeamsDashboardPage() {
               ...(portalData?.capabilities?.pos ? ['pos'] : []),
               ...(hasStaffAccess ? ['staff'] : [])
             ]} />
+
+            <TimeOffDashboardPanel businessId={portalData?.business?.id} />
           </TabsContent>
 
           <TabsContent value="orders" className="space-y-4">
