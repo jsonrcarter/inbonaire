@@ -31,7 +31,6 @@ import {
   Check,
   Loader2,
   X,
-  Zap,
   MapPin,
   ChevronRight,
 } from "lucide-react";
@@ -257,11 +256,17 @@ export default function PublicProfilePage() {
               </div>
               <div className="grid gap-2">
                 {profile.favorites.slice(0, 6).map((fav: any, idx: number) => {
+                  // Favorites in this app are business-only (favorites table joins businesses)
                   const bizId = fav.id || fav.businessId;
                   const bizName = fav.name || fav.businessName || "Business";
                   const bizImage = fav.imageUrl || fav.businessImageUrl;
                   const rating = fav.avgRating ?? fav.rating;
                   const category = fav.categories?.[0] || fav.category;
+
+                  const handleNavigate = () => {
+                    if (bizId) navigate(`/business/${bizId}`);
+                  };
+
                   return (
                     <div
                       key={idx}
@@ -270,7 +275,7 @@ export default function PublicProfilePage() {
                         bizId && "hover:bg-muted/70 cursor-pointer"
                       )}
                       data-testid={`favorite-item-${idx}`}
-                      onClick={() => bizId && navigate(`/business/${bizId}`)}
+                      onClick={handleNavigate}
                     >
                       <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 border">
                         {bizImage ? (
@@ -286,7 +291,7 @@ export default function PublicProfilePage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm truncate">{bizName}</p>
-                        {category && <p className="text-xs text-muted-foreground">{category}</p>}
+                        <p className="text-xs text-muted-foreground">{category ? `Business · ${category}` : 'Business'}</p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {rating != null && (
@@ -789,6 +794,14 @@ export default function PublicProfilePage() {
                   />
                 </div>
               )}
+              {selectedChallenge.businessName && (
+                <p className="text-sm text-muted-foreground">Hosted by {selectedChallenge.businessName}</p>
+              )}
+
+              {selectedChallenge.description && (
+                <p className="text-sm text-foreground/80 leading-relaxed">{selectedChallenge.description}</p>
+              )}
+
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant={selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED' ? 'default' : selectedChallenge.challengeStatus === 'UPCOMING' ? 'outline' : 'secondary'}
                   className={cn(

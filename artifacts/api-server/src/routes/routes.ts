@@ -2640,10 +2640,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               return {
                 id: c.id,
                 title: c.title,
+                description: c.description ?? null,
                 type: c.type,
                 imageUrl: c.imageUrl ?? null,
                 challengeStatus: c.status,
                 participationStatus: p.status,
+                businessName: (c as any).businessName ?? null,
                 startDate: c.startDate,
                 endDate: c.endDate,
                 prizeDescription: c.prizeDescription ?? null,
