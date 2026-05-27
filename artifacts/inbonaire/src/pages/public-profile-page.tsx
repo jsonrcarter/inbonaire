@@ -32,6 +32,7 @@ import {
   Loader2,
   X,
   MapPin,
+  Zap,
   ChevronRight,
 } from "lucide-react";
 
@@ -256,42 +257,50 @@ export default function PublicProfilePage() {
               </div>
               <div className="grid gap-2">
                 {profile.favorites.slice(0, 6).map((fav: any, idx: number) => {
-                  // Favorites in this app are business-only (favorites table joins businesses)
-                  const bizId = fav.id || fav.businessId;
-                  const bizName = fav.name || fav.businessName || "Business";
-                  const bizImage = fav.imageUrl || fav.businessImageUrl;
-                  const rating = fav.avgRating ?? fav.rating;
-                  const category = fav.categories?.[0] || fav.category;
+                  const favType = fav.type || 'business';
+                  const destId = fav.id;
+                  const destName = fav.name || 'Item';
+                  const destImage = fav.imageUrl;
+                  const rating = fav.rating ?? null;
+                  const subtitle = fav.subtitle || '';
+                  const destination = fav.destination || '';
 
                   const handleNavigate = () => {
-                    if (bizId) navigate(`/business/${bizId}`);
+                    if (destination) navigate(destination);
                   };
+
+                  const FallbackIcon =
+                    favType === 'happy_hour' || favType === 'service' ? Zap :
+                    favType === 'challenge' ? Trophy :
+                    favType === 'product' || favType === 'menu_item' || favType === 'item' ? ShoppingBag :
+                    favType === 'deal' ? ShoppingBag :
+                    Star;
 
                   return (
                     <div
                       key={idx}
                       className={cn(
                         "flex items-center gap-3 p-3 bg-muted/50 rounded-lg transition-colors",
-                        bizId && "hover:bg-muted/70 cursor-pointer"
+                        destination && "hover:bg-muted/70 cursor-pointer"
                       )}
                       data-testid={`favorite-item-${idx}`}
                       onClick={handleNavigate}
                     >
                       <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 border">
-                        {bizImage ? (
+                        {destImage ? (
                           <img
-                            src={bizImage}
-                            alt={bizName}
+                            src={destImage}
+                            alt={destName}
                             className="w-full h-full object-cover"
                             onError={(e) => { e.currentTarget.style.display = 'none'; }}
                           />
                         ) : (
-                          <Star className="h-5 w-5 text-muted-foreground" />
+                          <FallbackIcon className="h-5 w-5 text-muted-foreground" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm truncate">{bizName}</p>
-                        <p className="text-xs text-muted-foreground">{category ? `Business · ${category}` : 'Business'}</p>
+                        <p className="font-semibold text-sm truncate">{destName}</p>
+                        <p className="text-xs text-muted-foreground">{subtitle || favType}</p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {rating != null && (

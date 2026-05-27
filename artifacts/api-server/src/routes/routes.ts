@@ -2576,12 +2576,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const showEvents = profile.shareConfirmedEvents !== false;
 
       // Fetch real data from database
-      const favorites = showFavorites || isOwner
+      const favoriteBusinesses = showFavorites || isOwner
         ? await storage.getFavoriteBusinessesByUser(userId)
         : [];
-      const wishlist = showWishlist || isOwner
+      const wishlistRaw = showWishlist || isOwner
         ? await storage.getWishlistsByUser(userId)
         : [];
+
+      // Normalize favorites into a single list with type metadata
+      const favorites = [
+        ...favoriteBusinesses.map((b: any) => ({
+          type: 'business' as const,
+          id: b.id,
+          name: b.name,
+          imageUrl: b.imageUrl || b.logoUrl,
+          subtitle: b.category || b.businessType || '',
+          destination: `/business/${b.id}`,
+          rating: b.avgRating ?? b.rating ?? null,
+        })),
+        ...wishlistRaw.map((w: any) => {
+          const wType = w.itemType === 'menu_item' || w.itemType === 'product' ? 'product' : w.itemType === 'service' ? 'service' : w.itemType === 'deal' ? 'deal' : 'item';
+          return {
+            type: wType as any,
+            id: w.itemId ?? w.id,
+            name: w.itemName || 'Item',
+            imageUrl: w.itemImageUrl,
+            subtitle: w.itemType === 'menu_item' ? 'Menu Item' : w.itemType === 'product' ? 'Product' : w.itemType === 'service' ? 'Service' : w.itemType === 'deal' ? 'Deal' : 'Item',
+            destination: w.businessId ? `/business/${w.businessId}` : '',
+            rating: null,
+          };
+        }),
+      ].slice(0, 12);
+
+      const wishlist = wishlistRaw.slice(0, 12);
 
       // Fetch confirmed events (tickets the user has purchased / is attending)
       let confirmedEvents: any[] = [];
