@@ -252,6 +252,25 @@ export function EmployeeTimeOffSection() {
     },
   });
 
+  const cancelMutation = useMutation({
+    mutationFn: async (requestId: number) => {
+      const res = await apiRequest("PATCH", `/api/teams/time-off/${requestId}/cancel`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to cancel request");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/time-off"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/my-employments"] });
+      toast({ title: "Request cancelled", description: "Your pending time-off request has been withdrawn." });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not cancel request", description: err.message, variant: "destructive" });
+    },
+  });
+
   if (employmentsLoading) return null;
   if (employments.length === 0) return null;
 
@@ -484,6 +503,23 @@ export function EmployeeTimeOffSection() {
                                   : "bg-muted border-muted-foreground/30"
                               }`}>
                                 <span className="font-medium">Manager: </span>{req.reviewNote}
+                              </div>
+                            )}
+                            {req.status === "PENDING" && (
+                              <div className="flex justify-end">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  disabled={cancelMutation.isPending}
+                                  onClick={() => {
+                                    if (confirm("Cancel this pending time-off request?")) {
+                                      cancelMutation.mutate(req.id);
+                                    }
+                                  }}
+                                >
+                                  Cancel request
+                                </Button>
                               </div>
                             )}
                           </div>

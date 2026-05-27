@@ -30231,6 +30231,35 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.patch('/api/teams/time-off/:id/cancel', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const requestId = parseInt(req.params.id);
+      if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
+
+      const existing = await storage.getTimeOffRequest(requestId);
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+
+      // Verify this request belongs to the current user via their employment
+      const employments = await storage.getEmployeesByUserId(userId);
+      const isOwner = employments.some(e => e.id === existing.employeeId);
+      if (!isOwner) return res.status(403).json({ error: 'Access denied' });
+
+      if (existing.status !== 'PENDING') {
+        return res.status(400).json({ error: 'Only pending requests can be cancelled' });
+      }
+
+      const updated = await storage.updateTimeOffRequest(requestId, {
+        status: 'CANCELLED',
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logRouteError('Error cancelling time-off request', error, req);
+      res.status(500).json({ error: 'Failed to cancel time-off request' });
+    }
+  });
+
   app.get('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
