@@ -9094,6 +9094,90 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.post("/api/pool-shares/:id/start", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) return res.status(404).json({ message: "Pool share not found" });
+
+      if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
+        return res.status(400).json({ message: "Pool share cannot be started from its current status" });
+      }
+
+      const userId = req.user!.id;
+      if (pool.creatorId !== userId) {
+        return res.status(403).json({ message: "Only the pool creator can start the order" });
+      }
+
+      await storage.updatePoolShare(poolId, {
+        status: 'ORDERING' as any,
+      });
+
+      broadcastPoolUpdate(poolId, pool.poolCode, 'ORDERING', {
+        startedBy: userId,
+        startedAt: new Date().toISOString(),
+      });
+
+      res.json({ success: true, message: "Pool share order started", poolId, status: 'ORDERING' });
+    } catch (error) {
+      logRouteError('Error starting pool share order', error, req);
+      res.status(500).json({ message: "Failed to start pool share order" });
+    }
+  });
+
+  app.post("/api/pool-shares/:id/cancel", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) return res.status(404).json({ message: "Pool share not found" });
+
+      if (pool.status === 'SETTLED' || pool.status === 'CLOSED' || pool.status === 'ORDERING') {
+        return res.status(400).json({ message: "Pool share cannot be cancelled from its current status" });
+      }
+
+      const userId = req.user!.id;
+      const isCreator = pool.creatorId === userId;
+
+      let isBusinessOrStaff = false;
+      if (!isCreator) {
+        const userRole = req.user!.role;
+        if (userRole === 'SUPERADMIN') {
+          isBusinessOrStaff = true;
+        } else if (pool.businessId) {
+          const business = await storage.getBusiness(pool.businessId);
+          if (business && business.ownerId === userId) {
+            isBusinessOrStaff = true;
+          } else {
+            const employee = await storage.getBusinessEmployeeByUserId(pool.businessId, userId);
+            if (employee) isBusinessOrStaff = true;
+          }
+        }
+      }
+
+      if (!isCreator && !isBusinessOrStaff) {
+        return res.status(403).json({ message: "Only the pool creator or business staff can cancel this pool" });
+      }
+
+      await storage.updatePoolShare(poolId, {
+        status: 'CANCELLED' as any,
+      });
+
+      broadcastPoolUpdate(poolId, pool.poolCode, 'CANCELLED', {
+        cancelledBy: userId,
+        cancelledAt: new Date().toISOString(),
+      });
+
+      res.json({ success: true, message: "Pool share cancelled", poolId, status: 'CANCELLED' });
+    } catch (error) {
+      logRouteError('Error cancelling pool share', error, req);
+      res.status(500).json({ message: "Failed to cancel pool share" });
+    }
+  });
+
   app.delete("/api/admin/pool-shares/by-code/:code", authMiddleware, async (req, res) => {
     if (req.user!.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: "SUPERADMIN access required" });

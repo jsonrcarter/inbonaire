@@ -77,6 +77,7 @@ export function ConsumerPoolWindow({
   const [menuPickerOpen, setMenuPickerOpen] = useState(false);
   const [inviteFriendOpen, setInviteFriendOpen] = useState(false);
   const [invitedIds, setInvitedIds] = useState<Set<number>>(new Set());
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
@@ -165,6 +166,19 @@ export function ConsumerPoolWindow({
         title: 'Order closed',
         description: 'This pool order has been completed and closed.',
       });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    } else if (eventType === 'CANCELLED') {
+      toast({
+        title: 'Pool order cancelled',
+        description: 'This pool order was cancelled.',
+        variant: 'destructive',
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      onClose();
+    } else if (eventType === 'ORDERING') {
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       lookupByCode(pool.poolCode).then(updatedPool => {
         if (updatedPool) setPool(updatedPool);
@@ -387,8 +401,8 @@ export function ConsumerPoolWindow({
   const isEmployee = effectiveRole === 'MANAGER';
   const isBusinessOrEmployee = isBusinessUser || isEmployee;
 
-  // Pools in SETTLED or CLOSED status are read-only — no mutations allowed
-  const isReadOnly = pool?.status === 'SETTLED' || pool?.status === 'CLOSED';
+  // Pools in SETTLED, CLOSED, CANCELLED, or ORDERING status are read-only — no mutations allowed
+  const isReadOnly = pool?.status === 'SETTLED' || pool?.status === 'CLOSED' || pool?.status === 'ORDERING' || pool?.status === 'CANCELLED';
 
   // Check if user is the pool creator
   const isPoolCreator = pool?.creatorId === user?.id;
@@ -497,6 +511,50 @@ export function ConsumerPoolWindow({
     checkoutMutation.mutate();
   };
 
+  // Derived: whether the order has already been started
+  const orderStarted = pool?.status === 'ORDERING';
+
+  // Start order mutation
+  const startOrderMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', `/api/pool-shares/${pool.id}/start`, {});
+      return response.json();
+    },
+    onSuccess: async () => {
+      toast({ title: "Order started!", description: "Your order has been sent to the kitchen." });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      if (pool?.poolCode) {
+        const updatedPool = await lookupByCode(pool.poolCode);
+        if (updatedPool) setPool(updatedPool);
+      }
+    },
+    onError: (error: Error) => {
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Could not start order", description: msg, variant: "destructive" });
+    },
+  });
+
+  // Cancel order mutation
+  const cancelOrderMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', `/api/pool-shares/${pool.id}/cancel`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Pool cancelled", description: "The pool order has been cancelled." });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      setCancelConfirmOpen(false);
+      onClose();
+    },
+    onError: (error: Error) => {
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Could not cancel pool", description: msg, variant: "destructive" });
+      setCancelConfirmOpen(false);
+    },
+  });
+
   // Participant card gradient colors for borders
   const participantGradients = [
     'from-violet-500 via-purple-500 to-fuchsia-500',
@@ -547,10 +605,17 @@ export function ConsumerPoolWindow({
         </div>
 
         {/* Read-only notice for settled/closed pools */}
-        {isReadOnly && (
+        {(pool.status === 'SETTLED' || pool.status === 'CLOSED') && (
           <div className="mx-3 mb-0 rounded-lg p-3 bg-gradient-to-r from-gray-500 to-slate-600 text-white flex items-center gap-2 text-sm">
             <Lock className="h-4 w-4" />
             <span>This pool is {pool.status === 'SETTLED' ? 'settled' : 'closed'}. View-only mode — no edits allowed.</span>
+          </div>
+        )}
+        {/* Ordering status banner */}
+        {pool.status === 'ORDERING' && (
+          <div className="mx-3 mb-0 rounded-lg p-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center gap-2 text-sm">
+            <Send className="h-4 w-4" />
+            <span>Order sent to kitchen — no further changes allowed.</span>
           </div>
         )}
 
@@ -1221,14 +1286,41 @@ export function ConsumerPoolWindow({
         </ScrollArea>
 
         {/* Footer Actions */}
-        <div className="flex-shrink-0 p-4 border-t flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={downloadReceipt}>
-            <Download className="h-4 w-4 mr-2" />
-            Receipt
-          </Button>
-          <Button variant="secondary" className="flex-1" onClick={onClose}>
-            Close
-          </Button>
+        <div className="flex-shrink-0 p-4 border-t space-y-2">
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={downloadReceipt}>
+              <Download className="h-4 w-4 mr-2" />
+              Receipt
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+          {isPoolCreator && (pool?.status === 'OPEN' || pool?.status === 'COLLECTING') && !orderStarted && (
+            <div className="flex gap-2">
+              <Button
+                className="flex-1 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 font-semibold py-5"
+                onClick={() => startOrderMutation.mutate()}
+                disabled={startOrderMutation.isPending}
+              >
+                {startOrderMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                Start Order
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 border-red-400 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold py-5"
+                onClick={() => setCancelConfirmOpen(true)}
+                disabled={cancelOrderMutation.isPending}
+              >
+                <X className="h-4 w-4 mr-2" />
+                Cancel Order
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
 
@@ -1243,6 +1335,45 @@ export function ConsumerPoolWindow({
           onItemAdded={handleMenuItemAdded}
         />
       )}
+
+      {/* Cancel Confirmation Dialog */}
+      <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <X className="h-5 w-5" />
+              Cancel Pool Order?
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              Are you sure you want to cancel this pool order? This will remove all items and close the tab for everyone.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1 bg-red-600 hover:bg-red-700 text-white border-0"
+                onClick={() => cancelOrderMutation.mutate()}
+                disabled={cancelOrderMutation.isPending}
+              >
+                {cancelOrderMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <X className="h-4 w-4 mr-2" />
+                )}
+                Yes, Cancel Order
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setCancelConfirmOpen(false)}
+                disabled={cancelOrderMutation.isPending}
+              >
+                Go Back
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Friend Picker Dialog */}
       <Dialog open={inviteFriendOpen} onOpenChange={setInviteFriendOpen}>
