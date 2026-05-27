@@ -526,7 +526,26 @@ export function setupAuth(app: Express) {
 
     try {
       // Get business account for the current user
-      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      let businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+
+      if (!businessAccount) {
+        // Fallback: look up by owner relationship in the businesses table
+        const ownedBusiness = await storage.getBusinessByOwnerId(req.user.id);
+        if (ownedBusiness) {
+          // Try to find an existing account for this business (may be linked to wrong userId)
+          const existingAccount = await storage.getBusinessAccountByBusinessId(ownedBusiness.id);
+          if (existingAccount) {
+            businessAccount = existingAccount;
+          } else {
+            // Auto-create the missing link so the user is properly connected going forward
+            businessAccount = await storage.createBusinessAccount({
+              userId: req.user.id,
+              businessId: ownedBusiness.id,
+              role: 'OWNER',
+            } as any);
+          }
+        }
+      }
 
       if (!businessAccount) {
         return res.status(404).json({ message: "No business account found for this user" });

@@ -369,6 +369,21 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
 
       if (req.params.businessId) {
         businessId = parseInt(req.params.businessId);
+        if (!isNaN(businessId)) {
+          // Verify the caller is the owner or an employee of this specific business
+          const ownedBiz = await storage.getBusinessByOwnerId(req.user!.id);
+          const isOwner = ownedBiz?.id === businessId;
+          if (!isOwner) {
+            const emp = await storage.getEmployeeByUserId(req.user!.id);
+            const isEmployee = emp?.businessId === businessId;
+            if (!isEmployee) {
+              return res.status(403).json({
+                error: 'FORBIDDEN',
+                message: 'You do not have access to this business.',
+              });
+            }
+          }
+        }
       } else if (req.path.startsWith('/api/teams/')) {
         const session = await storage.getActiveClockSession(req.user!.id);
         if (session) {
@@ -376,6 +391,11 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
         } else {
           const emp = await storage.getEmployeeByUserId(req.user!.id);
           if (emp) businessId = emp.businessId;
+        }
+        // Third fallback: user is a business owner (not an employee)
+        if (!businessId) {
+          const ownedBiz = await storage.getBusinessByOwnerId(req.user!.id);
+          if (ownedBiz) businessId = ownedBiz.id;
         }
       }
 
@@ -25066,6 +25086,8 @@ The image must be print-ready and commercially polished. Do not include any spel
             updateData.isInFreeTrial = true;
             updateData.trialEndsAt = breakEndDate;
             updateData.subscriptionStatus = 'active';
+            updateData.subscriptionType = 'INBONAIRE_TEAMS';
+            updateData.subscriptionPlan = 'INBONAIRE_TEAMS';
           } else if (breakType === 'DISCOUNT') {
             updateData.subscriptionStatus = 'active';
             updateData.trialEndsAt = breakEndDate;
@@ -27320,14 +27342,82 @@ The image must be print-ready and commercially polished. Do not include any spel
           <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
         </div>
       `;
-      sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml).catch((e) =>
-        logger.error('Failed to send password reset email:', e)
-      );
+      let emailSent = false;
+      let emailWarning: string | undefined;
+      try {
+        await sendEmail(user.email, 'inBonaire — Your password has been reset', emailHtml);
+        emailSent = true;
+      } catch (emailErr) {
+        logger.error('Failed to send password reset email', { error: emailErr, userId });
+        emailWarning = 'Password was reset but the notification email could not be sent. Please inform the user manually.';
+      }
 
-      res.json({ success: true, message: "Password has been reset. The user will receive an email with their temporary password." });
+      res.json({
+        success: true,
+        emailSent,
+        ...(emailWarning ? { warning: emailWarning } : {}),
+        message: emailSent
+          ? "Password has been reset. The user will receive an email with their temporary password."
+          : "Password has been reset, but the email notification failed. Please notify the user manually.",
+      });
     } catch (error: any) {
       logRouteError('Error resetting user password', error, req);
       res.status(500).json({ error: 'Failed to reset password' });
+    }
+  });
+
+  app.get('/api/admin/users/:id/orders', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      const allOrders = await storage.getOrdersByUserId(userId);
+      res.json(allOrders);
+    } catch (error: any) {
+      logRouteError('Error fetching user orders', error, req);
+      res.status(500).json({ error: 'Failed to fetch user orders' });
+    }
+  });
+
+  app.get('/api/admin/users/:id/activity', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+
+      // Admin log entries that targeted this user
+      const adminLog = await storage.getAdminActivityLog(undefined, 500);
+      const userAdminEvents = adminLog
+        .filter((e: any) => e.targetType === 'USER' && e.targetId === userId)
+        .slice(0, limit)
+        .map((e: any) => ({
+          type: 'admin_action',
+          action: e.action,
+          details: e.details,
+          performedBy: e.adminId,
+          timestamp: e.createdAt,
+        }));
+
+      // Basic account info for the summary
+      const orderCount = (await storage.getOrdersByUserId(userId)).length;
+
+      res.json({
+        userId,
+        orderCount,
+        adminEvents: userAdminEvents,
+        accountCreatedAt: user.createdAt,
+        lastActive: (user as any).lastLoginAt ?? null,
+      });
+    } catch (error: any) {
+      logRouteError('Error fetching user activity', error, req);
+      res.status(500).json({ error: 'Failed to fetch user activity' });
     }
   });
 
