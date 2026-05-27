@@ -638,70 +638,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <AdvertisementCreditCard creditInfo={creditInfo} onViewDetails={() => setActiveTab("ads")} />
             )}
 
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Your Services</CardTitle>
-                  <CardDescription>Services you offer</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {services.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">No services added yet</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {services.slice(0, 5).map((service) => (
-                        <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{service.name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {formatDuration(service.duration)}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">${service.price || "0.00"}</p>
-                            <Badge variant={service.isActive ? "default" : "secondary"}>
-                              {service.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
-                    <CardDescription>Your team members</CardDescription>
-                  </div>
-                  <Button size="sm" onClick={openNewStaff}>
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t("business.dashboard.staff.addStaff")}
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {staff.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.staff.noStaff")}</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {staff.slice(0, 5).map((member) => (
-                        <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{member.name}</p>
-                            <p className="text-sm text-muted-foreground">{member.email || "No email"}</p>
-                          </div>
-                          <Badge variant={member.isActive ? "default" : "secondary"}>
-                            {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
           </div>
         </TabsContent>
 
@@ -900,10 +836,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </TabsContent>
 
 
-        {/* MY TEAM TAB */}
-        <TabsContent value="myteam">
-          <StaffManagementTab />
-        </TabsContent>
       </Tabs>
 
       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
