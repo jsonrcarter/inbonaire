@@ -8255,6 +8255,16 @@ export class DatabaseStorage {
       .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
       .where(eq(eventAlbums.id, photo.albumId));
 
+    // Seed album cover with the first uploaded photo when no cover is set yet
+    try {
+      await db
+        .update(eventAlbums)
+        .set({ coverPhotoUrl: newPhoto.storageKey })
+        .where(and(eq(eventAlbums.id, photo.albumId), isNull(eventAlbums.coverPhotoUrl)));
+    } catch (err) {
+      logger.warn({ err, albumId: photo.albumId }, '[vibes] Failed to seed album cover on photo upload');
+    }
+
     return newPhoto;
   }
 
@@ -8313,8 +8323,8 @@ export class DatabaseStorage {
         .update(eventAlbums)
         .set({ coverPhotoUrl: topPhoto ? topPhoto.storageKey : null })
         .where(eq(eventAlbums.id, updatedPhoto.albumId));
-    } catch {
-      // non-fatal — like toggle result is still returned
+    } catch (err) {
+      logger.warn({ err, albumId: updatedPhoto.albumId }, '[vibes] Failed to sync album cover after like toggle');
     }
 
     return { liked: existingLike.length === 0, likeCount: updatedPhoto.likeCount };
