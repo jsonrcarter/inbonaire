@@ -108,10 +108,10 @@
     --background: 37 100% 92%;    /* #FFEFD5 — papaya whip, warm golden glow */
     --foreground: 20 30% 15%;    /* #3D1F0A — dark warm brown, high contrast on amber */
 
-    --card: 30 44% 72%;          /* #D7B898 — richer amber card background */
+    --card: 54 50% 96%;          /* #FAF9F0 — warm off-white card background */
     --card-foreground: 20 30% 15%;
 
-    --popover: 28 48% 78%;       /* matches background */
+    --popover: 54 50% 96%;       /* #FAF9F0 — matches card */
     --popover-foreground: 20 30% 15%;
 
     --primary: 20 90% 44%;       /* #D45C00 — deep burnt orange */
