@@ -1195,6 +1195,33 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                               </div>
                             )}
 
+                            {/* Always-visible like badge */}
+                            <div className="absolute bottom-1.5 left-1.5 z-10">
+                              {user ? (
+                                <button
+                                  type="button"
+                                  className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-white text-[10px] font-medium shadow transition-all hover:scale-105 active:scale-95 ${
+                                    photo.liked ? 'bg-pink-500/90 hover:bg-pink-600/90' : 'bg-black/50 hover:bg-black/70'
+                                  }`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    likeMutation.mutate(photo.id);
+                                  }}
+                                  title={photo.liked ? 'Unlike' : 'Like this photo'}
+                                  disabled={likeMutation.isPending}
+                                >
+                                  <Heart className={`h-3 w-3 ${photo.liked ? 'fill-white text-white' : 'text-pink-300'}`} />
+                                  <span>{photo.likeCount}</span>
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium shadow">
+                                  <Heart className="h-3 w-3 text-pink-300" />
+                                  <span>{photo.likeCount}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Hover overlay — uploader name + view count */}
                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex flex-col justify-end p-2">
                               <div className="opacity-0 group-hover:opacity-100 transition-opacity space-y-1">
                                 {photo.uploader && (
@@ -1203,17 +1230,6 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                                   </p>
                                 )}
                                 <div className="flex items-center gap-3 text-white text-xs">
-                                  <button
-                                    className="flex items-center gap-1 hover:scale-110 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (user) likeMutation.mutate(photo.id);
-                                    }}
-                                    title={user ? (photo.liked ? 'Unlike' : 'Like') : 'Log in to like'}
-                                  >
-                                    <Heart className={`h-3.5 w-3.5 ${photo.liked ? 'fill-pink-400 text-pink-400' : 'text-white'}`} />
-                                    {photo.likeCount}
-                                  </button>
                                   <div className="flex items-center gap-1">
                                     <Eye className="h-3 w-3" />
                                     {photo.viewCount}
