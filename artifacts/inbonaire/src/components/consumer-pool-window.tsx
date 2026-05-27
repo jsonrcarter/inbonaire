@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +72,9 @@ export function ConsumerPoolWindow({
   
   const [pool, setPool] = useState<any>(initialPool || null);
   const [poolQRCode, setPoolQRCode] = useState<string>("");
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const cancellingNameRef = useRef(false);
   const [payAmount, setPayAmount] = useState("");
   const [customAmountMethod, setCustomAmountMethod] = useState<string>('wallet');
   const [menuPickerOpen, setMenuPickerOpen] = useState(false);
@@ -183,6 +186,9 @@ export function ConsumerPoolWindow({
       lookupByCode(pool.poolCode).then(updatedPool => {
         if (updatedPool) setPool(updatedPool);
       });
+    } else if (eventType === 'NAME_CHANGED') {
+      setPool((prev: any) => prev ? { ...prev, customName: data.customName } : prev);
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
     }
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
 
@@ -536,6 +542,52 @@ export function ConsumerPoolWindow({
   });
 
   // Cancel order mutation
+  const renamePoolMutation = useMutation({
+    mutationFn: async (customName: string) => {
+      const response = await apiRequest('PATCH', `/api/pool-shares/${pool.id}/name`, { customName });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setPool((prev: any) => prev ? { ...prev, customName: data.customName } : prev);
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      setIsEditingName(false);
+    },
+    onError: (error: Error) => {
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Could not save name", description: msg, variant: "destructive" });
+      setIsEditingName(false);
+    },
+  });
+
+  const handleNameClick = () => {
+    cancellingNameRef.current = false;
+    setDraftName(pool?.customName || '');
+    setIsEditingName(true);
+  };
+
+  const handleNameSave = () => {
+    if (!pool || cancellingNameRef.current) return;
+    renamePoolMutation.mutate(draftName);
+  };
+
+  const handleNameBlur = () => {
+    if (cancellingNameRef.current) {
+      cancellingNameRef.current = false;
+      setIsEditingName(false);
+      return;
+    }
+    handleNameSave();
+  };
+
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleNameSave(); }
+    if (e.key === 'Escape') {
+      cancellingNameRef.current = true;
+      setIsEditingName(false);
+    }
+  };
+
   const cancelOrderMutation = useMutation({
     mutationFn: async () => {
       const response = await apiRequest('POST', `/api/pool-shares/${pool.id}/cancel`, {});
@@ -576,7 +628,25 @@ export function ConsumerPoolWindow({
                 <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500">
                   <Users className="h-5 w-5 text-white" />
                 </div>
-                Pool Share
+                {isEditingName ? (
+                  <input
+                    autoFocus
+                    className="flex-1 bg-transparent border-b border-purple-400 outline-none text-xl font-semibold leading-tight min-w-0"
+                    value={draftName}
+                    maxLength={100}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    onBlur={handleNameBlur}
+                    onKeyDown={handleNameKeyDown}
+                  />
+                ) : (
+                  <span
+                    className="cursor-text hover:opacity-70 transition-opacity"
+                    onClick={handleNameClick}
+                    title="Tap to rename"
+                  >
+                    {pool?.customName || 'Pool Share'}
+                  </span>
+                )}
               </DialogTitle>
             </DialogHeader>
             <div className="mt-3 flex items-center justify-between">

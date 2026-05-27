@@ -2726,7 +2726,7 @@ export default function ProfilePage() {
                           }}
                         >
                           <div className="flex items-center justify-between">
-                            <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                            <p className="font-medium text-sm">{pool.customName || pool.business?.name || 'Pool Share'}</p>
                             <Badge>{pool.status === 'COLLECTING' ? 'Collecting' : 'Open'}</Badge>
                           </div>
                           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -5904,7 +5904,7 @@ export default function ProfilePage() {
                               </div>
                             )}
                             <div>
-                              <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                              <p className="font-medium text-sm">{pool.customName || pool.business?.name || 'Pool Share'}</p>
                               <p className="text-xs text-muted-foreground">
                                 Code: {pool.poolCode}
                               </p>
@@ -5965,7 +5965,7 @@ export default function ProfilePage() {
                               </div>
                             )}
                             <div>
-                              <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                              <p className="font-medium text-sm">{pool.customName || pool.business?.name || 'Pool Share'}</p>
                               <p className="text-xs text-muted-foreground">
                                 Code: {pool.poolCode}
                               </p>
@@ -6006,7 +6006,7 @@ export default function ProfilePage() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Users className="h-5 w-5 text-primary" />
-                  {selectedPool.business?.name || 'Pool Share'}
+                  {selectedPool.customName || selectedPool.business?.name || 'Pool Share'}
                 </DialogTitle>
                 <DialogDescription>
                   Pool Code: {selectedPool.poolCode}

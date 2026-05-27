@@ -9052,6 +9052,40 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.patch("/api/pool-shares/:id/name", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) return res.status(404).json({ message: "Pool share not found" });
+
+      const userId = req.user!.id;
+
+      const isCreator = pool.creatorId === userId;
+      const isParticipant = await storage.getPoolParticipant(poolId, userId);
+
+      if (!isCreator && !isParticipant) {
+        return res.status(403).json({ message: "Only pool participants can rename the pool" });
+      }
+
+      const { customName } = req.body;
+      if (typeof customName !== 'string') {
+        return res.status(400).json({ message: "customName must be a string" });
+      }
+      const trimmed = customName.trim().slice(0, 100);
+
+      await storage.updatePoolShare(poolId, { customName: trimmed || null } as any);
+
+      broadcastPoolUpdate(poolId, pool.poolCode, 'NAME_CHANGED', { customName: trimmed || null });
+
+      res.json({ success: true, customName: trimmed || null });
+    } catch (error) {
+      logRouteError('Error renaming pool share', error, req);
+      res.status(500).json({ message: "Failed to rename pool share" });
+    }
+  });
+
   app.post("/api/pool-shares/:id/close", authMiddleware, async (req, res) => {
     try {
       const poolId = parseInt(req.params.id);

@@ -3120,6 +3120,7 @@ export const poolShares = pgTable("pool_shares", {
   totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).default('0'),
   collectedAmount: decimal("collected_amount", { precision: 10, scale: 2 }).default('0'),
   maxParticipants: integer("max_participants").default(10),
+  customName: text("custom_name"),
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
