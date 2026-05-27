@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle } from "lucide-react";
+import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { devWarn } from "@/lib/debug-log";
+import { QRScanner } from "@/components/qr-scanner";
 
 interface AppHeaderProps {
   title?: string;
@@ -215,6 +216,8 @@ export function AppHeader({
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+  const [qrUnrecognized, setQrUnrecognized] = useState(false);
   const [selectedLocation] = useState("Bonaire");
   const [showVerificationResent, setShowVerificationResent] = useState(false);
 
@@ -616,6 +619,20 @@ export function AppHeader({
             </Button>
           )}
 
+          {/* QR scanner button — logged-in users only */}
+          {!!user && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setQrScanOpen(true)}
+              className="text-foreground hover:bg-accent h-8 w-8 p-0"
+              data-testid="button-qr-scanner"
+              title="Scan QR code"
+            >
+              <ScanLine className="h-4 w-4" />
+            </Button>
+          )}
+
           <ThemeToggle />
 
           {/* Profile avatar — triggers the combined nav + profile dropdown */}
@@ -812,6 +829,42 @@ export function AppHeader({
           </Button>
         </DialogContent>
       </Dialog>
+
+      {/* QR Scanner Dialog */}
+      {!!user && (
+        <Dialog open={qrScanOpen} onOpenChange={setQrScanOpen}>
+          <DialogContent className="max-w-sm p-4">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <ScanLine className="h-5 w-5" />
+                Scan QR Code
+              </DialogTitle>
+            </DialogHeader>
+            {qrUnrecognized && (
+              <p className="text-sm text-center text-amber-600 dark:text-amber-400 -mb-1">
+                Unrecognized QR code — please scan a pool code
+              </p>
+            )}
+            <QRScanner
+              autoValidate={false}
+              showFeedback={false}
+              onScanSuccess={(result) => {
+                const data = result.rawData || '';
+                if (data.startsWith('inbonaire://pool/')) {
+                  const code = data.replace('inbonaire://pool/', '');
+                  setQrScanOpen(false);
+                  setQrUnrecognized(false);
+                  navigate(`/pool/${encodeURIComponent(code)}`);
+                } else {
+                  setQrUnrecognized(true);
+                  setTimeout(() => setQrUnrecognized(false), 3000);
+                }
+              }}
+              onClose={() => { setQrScanOpen(false); setQrUnrecognized(false); }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Language Modal for logged-out users */}
       <Dialog open={showLanguageModal} onOpenChange={setShowLanguageModal}>

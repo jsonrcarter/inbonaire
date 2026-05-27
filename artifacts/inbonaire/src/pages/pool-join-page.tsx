@@ -40,16 +40,21 @@ export default function PoolJoinPage() {
 
     setIsJoining(true);
     try {
-      await apiRequest("POST", `/api/pool-shares/${poolData.id}/join`, {
-        userId: user.id,
-        displayName: user.fullName || user.username,
-      });
+      await apiRequest("POST", `/api/pool-shares/${poolData.id}/join`, {});
       setJoined(true);
       setShowPoolWindow(true);
       queryClient.invalidateQueries({ queryKey: ["/api/pool-shares"] });
       toast({ title: "Joined Pool!", description: "You've joined the payment pool." });
     } catch (err: any) {
-      toast({ title: "Failed to join", description: err.message || "Could not join pool", variant: "destructive" });
+      let description = "Could not join pool";
+      try {
+        const jsonPart = (err.message ?? "").replace(/^\d+:\s*/, "");
+        const parsed = JSON.parse(jsonPart);
+        if (parsed.message) description = parsed.message;
+      } catch {
+        if (err.message) description = err.message;
+      }
+      toast({ title: "Failed to join", description, variant: "destructive" });
     } finally {
       setIsJoining(false);
     }
