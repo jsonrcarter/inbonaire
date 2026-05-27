@@ -36,6 +36,7 @@ import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { ProfileView } from "@/components/profile-view";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyLoyaltyPrograms } from "@/components/my-loyalty-programs";
+import { QRScanner } from "@/components/qr-scanner";
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia, InBonaireContentHub } from '@/components/inbonaire-profile';
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { format } from "date-fns";
@@ -101,6 +102,7 @@ import {
   Target,
   Navigation,
   Flag,
+  ScanLine,
 } from "lucide-react";
 
 
@@ -826,6 +828,7 @@ export default function ProfilePage() {
 
   // State for dialogs
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
+  const [showQrScannerDialog, setShowQrScannerDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
   const [showProfileEditor, setShowProfileEditor] = React.useState(false);
   const [showBioEditor, setShowBioEditor] = React.useState(false);
@@ -3258,7 +3261,17 @@ export default function ProfilePage() {
               </div>
             )}
 
-            {/* Friend Activity Feed removed */}
+            {/* Scan QR Code — consumer scanner */}
+            {user && user.role === 'CUSTOMER' && (
+              <Button
+                variant="outline"
+                className="w-full flex items-center gap-2 border-dashed"
+                onClick={() => setShowQrScannerDialog(true)}
+              >
+                <ScanLine className="h-4 w-4 text-primary" />
+                Scan a QR Code
+              </Button>
+            )}
 
             {/* Friend Circle */}
             <Card data-testid="friend-circle-card">
@@ -3392,6 +3405,32 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Consumer QR Scanner Dialog */}
+            <Dialog open={showQrScannerDialog} onOpenChange={setShowQrScannerDialog}>
+              <DialogContent className="max-w-md p-4">
+                <DialogHeader className="pb-2">
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <ScanLine className="h-5 w-5 text-primary" />
+                    Scan QR Code
+                  </DialogTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Point the camera at any inBonaire QR code — event tickets open the event page.
+                  </p>
+                </DialogHeader>
+                <QRScanner
+                  onClose={() => setShowQrScannerDialog(false)}
+                  showFeedback={true}
+                  onEventTicketScanned={(eventId, eventTitle) => {
+                    setShowQrScannerDialog(false);
+                    navigate(`/events?highlight=${eventId}`);
+                  }}
+                  onScanSuccess={() => {
+                    setTimeout(() => setShowQrScannerDialog(false), 2000);
+                  }}
+                />
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           {/* TAB 2: MY PROFILE (Personal Info + Favorites + Wishlist + Challenges + Events) */}

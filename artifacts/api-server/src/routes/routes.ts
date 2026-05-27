@@ -10394,6 +10394,52 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Peek at an event ticket QR — returns event info WITHOUT marking the ticket as used.
+  // Used by consumer-facing scanners so they can be directed to the event page.
+  app.post("/api/qr/events/peek", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ valid: false, error: "You must be logged in" });
+    }
+    try {
+      const { token } = req.body;
+      if (!token) return res.status(400).json({ valid: false, error: "Token is required" });
+
+      // Try direct ticket lookup via the qrCode field on the ticket
+      const ticket = await storage.getTicketByQRCode(token);
+      if (ticket) {
+        const event = await storage.getEvent(ticket.eventId);
+        return res.json({
+          valid: true,
+          eventId: ticket.eventId,
+          eventTitle: event?.title || 'Event',
+          ticketType: ticket.ticketType,
+          ticketNumber: ticket.ticketNumber,
+        });
+      }
+
+      // Fallback: look up via qrTokens table
+      const qrToken = await storage.getQrToken(token);
+      if (qrToken && qrToken.qrType === 'EVENT_TICKET') {
+        const ticketFromToken = await storage.getTicket(qrToken.referenceId);
+        if (ticketFromToken) {
+          const event = await storage.getEvent(ticketFromToken.eventId);
+          return res.json({
+            valid: true,
+            eventId: ticketFromToken.eventId,
+            eventTitle: event?.title || 'Event',
+            ticketType: ticketFromToken.ticketType,
+            ticketNumber: ticketFromToken.ticketNumber,
+          });
+        }
+      }
+
+      return res.json({ valid: false, error: "Event ticket not found for this QR code" });
+    } catch (error) {
+      logRouteError('Error peeking event ticket QR', error, req);
+      res.status(500).json({ valid: false, error: "Failed to look up QR code" });
+    }
+  });
+
   // Validate and use a secure QR token
   app.post("/api/qr/tokens/validate", async (req, res) => {
     if (!req.isAuthenticated()) {

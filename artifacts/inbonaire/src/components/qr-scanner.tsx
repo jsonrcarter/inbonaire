@@ -12,7 +12,9 @@ import {
   Loader2,
   RefreshCw,
   Zap,
-  ZapOff
+  ZapOff,
+  Ticket,
+  ArrowRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import jsQR from 'jsqr';
@@ -52,6 +54,15 @@ interface ScanResult {
   message?: string;
 }
 
+interface EventTicketPeekResult {
+  valid: boolean;
+  eventId?: number;
+  eventTitle?: string;
+  ticketType?: string;
+  ticketNumber?: string;
+  error?: string;
+}
+
 interface QRScannerProps {
   onScanSuccess?: (result: ScanResult) => void;
   onScanError?: (error: string) => void;
@@ -60,6 +71,8 @@ interface QRScannerProps {
   autoValidate?: boolean;
   showFeedback?: boolean;
   className?: string;
+  /** Consumer mode: when provided, event ticket QRs will peek (no mark-as-used) and call this instead of validate */
+  onEventTicketScanned?: (eventId: number, eventTitle: string) => void;
 }
 
 export function QRScanner({
@@ -69,7 +82,8 @@ export function QRScanner({
   allowedTypes,
   autoValidate = true,
   showFeedback = true,
-  className
+  className,
+  onEventTicketScanned,
 }: QRScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -83,6 +97,32 @@ export function QRScanner({
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [codeDetected, setCodeDetected] = useState(false);
+
+  const [eventPeekResult, setEventPeekResult] = useState<EventTicketPeekResult | null>(null);
+
+  const peekMutation = useMutation({
+    mutationFn: async (token: string) => {
+      const response = await apiRequest('POST', '/api/qr/events/peek', { token });
+      return response.json() as Promise<EventTicketPeekResult>;
+    },
+    onSuccess: (data) => {
+      if (data.valid && data.eventId) {
+        setEventPeekResult(data);
+        onEventTicketScanned!(data.eventId, data.eventTitle || 'Event');
+      } else {
+        const error = data.error || 'Event ticket not found';
+        setScanResult({ valid: false, error });
+        onScanError?.(error);
+        setTimeout(() => setLastScannedCode(null), 1500);
+      }
+    },
+    onError: (error: Error) => {
+      const errorMsg = error.message || 'Failed to read QR code';
+      setScanResult({ valid: false, error: errorMsg });
+      onScanError?.(errorMsg);
+      setTimeout(() => setLastScannedCode(null), 1500);
+    },
+  });
 
   const validateMutation = useMutation({
     mutationFn: async (token: string) => {
@@ -206,15 +246,20 @@ export function QRScanner({
       setCodeDetected(true);
       setTimeout(() => setCodeDetected(false), 300);
 
-      if (
-        autoValidate &&
-        (code.data.startsWith('qr_') || code.data.startsWith('eve_') ||
-          code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
-          code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
-          code.data.startsWith('gif_') || code.data.startsWith('del_pickup') ||
-          code.data.startsWith('del_dropoff'))
-      ) {
-        validateMutation.mutate(code.data);
+      const isKnownToken =
+        code.data.startsWith('qr_') || code.data.startsWith('eve_') ||
+        code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
+        code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
+        code.data.startsWith('gif_') || code.data.startsWith('del_pickup') ||
+        code.data.startsWith('del_dropoff');
+
+      if (autoValidate && isKnownToken) {
+        // Consumer mode: event ticket QRs → peek (no mark-as-used), then navigate
+        if (onEventTicketScanned && code.data.startsWith('eve_')) {
+          peekMutation.mutate(code.data);
+        } else {
+          validateMutation.mutate(code.data);
+        }
       } else if (!autoValidate) {
         onScanSuccess?.({ valid: true, rawData: code.data, referenceId: 0 });
         setTimeout(() => setLastScannedCode(null), 1500);
@@ -222,7 +267,7 @@ export function QRScanner({
     }
 
     animationRef.current = requestAnimationFrame(scanFrame);
-  }, [lastScannedCode, autoValidate, validateMutation, onScanSuccess]);
+  }, [lastScannedCode, autoValidate, validateMutation, peekMutation, onScanSuccess, onEventTicketScanned]);
 
   useEffect(() => {
     if (isScanning) {
@@ -239,10 +284,33 @@ export function QRScanner({
   const resetScan = () => {
     setLastScannedCode(null);
     setScanResult(null);
+    setEventPeekResult(null);
     validateMutation.reset();
+    peekMutation.reset();
   };
 
   const getResultDisplay = () => {
+    // Event ticket peek result (consumer mode — no ticket marked as used)
+    if (eventPeekResult && eventPeekResult.valid) {
+      return (
+        <Card className="border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800">
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Ticket className="h-6 w-6 text-blue-600" />
+              <span className="font-semibold text-blue-800 dark:text-blue-300">Event Ticket Found</span>
+            </div>
+            <div className="space-y-1 text-sm mb-3">
+              <p><strong>Event:</strong> {eventPeekResult.eventTitle}</p>
+              {eventPeekResult.ticketType && (
+                <p><strong>Ticket Type:</strong> {eventPeekResult.ticketType}</p>
+              )}
+            </div>
+            <p className="text-xs text-blue-700 dark:text-blue-400">Opening event page so you can buy your own ticket…</p>
+          </CardContent>
+        </Card>
+      );
+    }
+
     if (!scanResult) return null;
 
     if (scanResult.valid) {
@@ -395,18 +463,18 @@ export function QRScanner({
           )}
 
           {/* Validating overlay */}
-          {validateMutation.isPending && (
+          {(validateMutation.isPending || peekMutation.isPending) && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-20">
               <div className="flex flex-col items-center gap-2 text-white">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="text-sm">Validating…</span>
+                <span className="text-sm">Reading QR code…</span>
               </div>
             </div>
           )}
         </div>
 
         {/* Status bar — active scanning, no result yet */}
-        {isScanning && !scanResult && !validateMutation.isPending && (
+        {isScanning && !scanResult && !eventPeekResult && !validateMutation.isPending && !peekMutation.isPending && (
           <div className="flex items-center justify-center gap-2 py-1 text-sm text-muted-foreground">
             <span className="relative flex h-2 w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
@@ -417,7 +485,7 @@ export function QRScanner({
         )}
 
         {/* Result display */}
-        {showFeedback && scanResult && (
+        {showFeedback && (scanResult || eventPeekResult) && (
           <div className="space-y-3">
             {getResultDisplay()}
             <div className="flex gap-2">
@@ -435,7 +503,7 @@ export function QRScanner({
         )}
 
         {/* Cancel — only when scanning and no result */}
-        {!scanResult && onClose && (
+        {!scanResult && !eventPeekResult && onClose && (
           <div className="flex justify-center">
             <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground">
               Cancel
