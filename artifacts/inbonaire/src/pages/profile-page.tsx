@@ -3345,43 +3345,16 @@ export default function ProfilePage() {
 
             <MyLoyaltyPrograms />
 
-            {/* Personal Profile QR Code — visible to all users, for consumer-to-consumer scanning */}
-            {user && (
-              <Card className="border-dashed">
+            {/* Universal Profile QR — one code for friends and businesses */}
+            {user?.role === 'CUSTOMER' && (
+              <Card className="border-dashed" data-testid="profile-qr-section">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <QrCode className="h-4 w-4" />
                     My Profile QR
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Let friends scan this to add you or send a message
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center gap-3">
-                  <div className="p-3 bg-white rounded-lg shadow-sm border">
-                    <QRCodeSVG
-                      value={`INBONAIRE-USER-${user.id}`}
-                      size={160}
-                      level="H"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground text-center">
-                    Stable code — always works, no regeneration needed
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* My QR Code Section (business profile lookup) */}
-            {user?.role === 'CUSTOMER' && (
-              <Card className="border-dashed" data-testid="profile-qr-section">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <QrCode className="h-4 w-4" />
-                    My QR Code
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Show this QR code to businesses for instant profile lookup
+                    For friends and businesses to find your profile
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col items-center gap-3">

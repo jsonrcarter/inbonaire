@@ -260,7 +260,7 @@ export default function App() {
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />
                               <SupportRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />
-                              <BusinessRoute path="/teams" component={() => <SectionErrorBoundary fallbackTitle="Teams error"><TeamsDashboardPage /></SectionErrorBoundary>} />
+                              <ProtectedRoute path="/teams" component={() => <SectionErrorBoundary fallbackTitle="Teams error"><TeamsDashboardPage /></SectionErrorBoundary>} />
                               <Route component={NotFound} />
                             </Switch>
                             </Suspense>
