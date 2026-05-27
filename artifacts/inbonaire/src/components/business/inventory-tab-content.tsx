@@ -14,6 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandItem, CommandGroup } from '@/components/ui/command';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -35,6 +37,7 @@ import {
   Cell, 
   ResponsiveContainer 
 } from 'recharts';
+import { cn } from '@/lib/utils';
 import { 
   Search, 
   ScanLine, 
@@ -50,6 +53,8 @@ import {
   X,
   Clock,
   Calendar,
+  ChevronsUpDown,
+  Check,
   Bell,
   Upload,
   Download,
@@ -136,7 +141,6 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   
   // Supplier search state
   const [supplierSearchQuery, setSupplierSearchQuery] = useState('');
-  const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
   const [supplierSearchResults, setSupplierSearchResults] = useState<Array<{
     id: number;
     name: string;
@@ -154,45 +158,50 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
     }
   }, [scannerPendingForAdd]);
 
+  // Reset add-item method when dialog closes so normal scans aren't hijacked
+  useEffect(() => {
+    if (!showAddItemDialog) {
+      setAddItemMethod('manual');
+    }
+  }, [showAddItemDialog]);
+
   // Debounced supplier search with timeout and empty-state handling
   React.useEffect(() => {
+    if (supplierSearchQuery.length < 2) {
+      setSupplierSearchResults([]);
+      return;
+    }
     const searchTimer = setTimeout(async () => {
-      if (supplierSearchQuery.length >= 2) {
-        setIsSearchingSuppliers(true);
-        const timeoutId = setTimeout(() => {
-          setIsSearchingSuppliers(false);
-          setSupplierSearchResults([]);
-          setShowSupplierDropdown(true);
-        }, 5000);
-        try {
-          const response = await fetch(`/api/businesses/search/suppliers?q=${encodeURIComponent(supplierSearchQuery)}`, {
-            credentials: 'include'
-          });
-          clearTimeout(timeoutId);
-          if (response.ok) {
-            const results = await response.json();
-            setSupplierSearchResults(results);
-            setShowSupplierDropdown(true);
-          } else {
-            setSupplierSearchResults([]);
-            setShowSupplierDropdown(true);
-          }
-        } catch (error) {
-          clearTimeout(timeoutId);
-          console.error('Error searching suppliers:', error);
-          setSupplierSearchResults([]);
-          setShowSupplierDropdown(true);
-        } finally {
-          setIsSearchingSuppliers(false);
-        }
-      } else {
+      setIsSearchingSuppliers(true);
+      const timeoutId = setTimeout(() => {
+        setIsSearchingSuppliers(false);
         setSupplierSearchResults([]);
-        setShowSupplierDropdown(false);
+      }, 5000);
+      try {
+        const response = await fetch(`/api/businesses/search/suppliers?q=${encodeURIComponent(supplierSearchQuery)}`, {
+          credentials: 'include'
+        });
+        clearTimeout(timeoutId);
+        if (response.ok) {
+          const results = await response.json();
+          setSupplierSearchResults(results);
+        } else {
+          setSupplierSearchResults([]);
+        }
+      } catch (error) {
+        clearTimeout(timeoutId);
+        console.error('Error searching suppliers:', error);
+        setSupplierSearchResults([]);
+      } finally {
+        setIsSearchingSuppliers(false);
       }
     }, 300);
     
     return () => clearTimeout(searchTimer);
   }, [supplierSearchQuery]);
+
+  const [showAddSupplierDropdown, setShowAddSupplierDropdown] = useState(false);
+  const [showEditSupplierDropdown, setShowEditSupplierDropdown] = useState(false);
 
   // Forms for adding items
   const itemSchema = createItemSchema(t);
@@ -382,10 +391,14 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                 description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
               });
             }
-          } catch {
+          } catch (e) {
+            const isNetworkError = e instanceof TypeError || (e instanceof Error && (e.message.includes('fetch') || e.message.includes('network')));
             toast({
-              title: t('business.inventory.newItem', 'New Item'),
-              description: `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
+              title: isNetworkError ? t('business.inventory.networkError', 'Network Error') : t('business.inventory.newItem', 'New Item'),
+              description: isNetworkError
+                ? t('business.inventory.checkConnectionTryAgain', 'Could not reach the barcode lookup service. Please check your connection and try again.')
+                : `${t('business.inventory.barcodeNotFound', 'Barcode')} ${data.code} ${t('business.inventory.pleaseCompleteDetails', 'not found. Please complete item details.')}`,
+              variant: isNetworkError ? 'destructive' : undefined,
             });
           }
         } else {
@@ -1143,14 +1156,31 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                           <ShoppingCart className="h-4 w-4 mr-2" />
                           {t('business.inventory.order', 'Order')}
                         </Button>
-                        <Button 
-                          size="sm" 
+                        <Button
+                          size="sm"
                           variant="outline"
-                          onClick={() => {
-                            toast({
-                              title: t('business.inventory.autoReorderEnabled', 'Auto-Reorder Enabled'),
-                              description: `${item.name} ${t('business.inventory.willBeAutoReordered', 'will be automatically reordered when stock falls below')} ${item.reorderPoint} ${item.unit}.`,
-                            });
+                          onClick={async () => {
+                            try {
+                              await apiRequest('POST', `/api/business/${businessId}/purchase-orders`, {
+                                items: [{
+                                  inventoryItemId: item.id,
+                                  quantity: item.reorderPoint * 2,
+                                  unitCost: item.price || '0',
+                                }],
+                                notes: `Auto-reorder for ${item.name}`,
+                              });
+                              toast({
+                                title: t('business.inventory.autoReorderEnabled', 'Auto-Reorder Enabled'),
+                                description: `${item.name} ${t('business.inventory.willBeAutoReordered', 'will be automatically reordered when stock falls below')} ${item.reorderPoint} ${item.unit}.`,
+                              });
+                              queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'purchase-orders'] });
+                            } catch {
+                              toast({
+                                title: t('business.inventory.reorderFailed', 'Auto-Reorder Failed'),
+                                description: t('business.inventory.unableToCreatePO', 'Unable to create purchase order. Please try again.'),
+                                variant: 'destructive',
+                              });
+                            }
                           }}
                         >
                           {t('business.inventory.auto', 'Auto')}
@@ -1586,33 +1616,96 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                   control={addItemForm.control}
                   name="supplierId"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="flex flex-col">
                       <FormLabel>{t('business.inventory.preferredSupplier', 'Preferred Supplier')}</FormLabel>
-                      <Select
-                        onValueChange={(val) => {
-                          const numVal = val && val !== 'none' ? Number(val) : undefined;
-                          field.onChange(numVal);
-                          if (numVal) {
-                            const sup = businessSuppliers.find((s: { id: number; name: string }) => s.id === numVal);
-                            if (sup) addItemForm.setValue('supplier', sup.name);
-                          } else {
-                            addItemForm.setValue('supplier', '');
-                          }
-                        }}
-                        value={field.value ? String(field.value) : ''}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder={t('business.inventory.selectSupplier', 'Select supplier (optional)')} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
-                          {businessSuppliers.map((s: { id: number; name: string }) => (
-                            <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Popover open={showAddSupplierDropdown} onOpenChange={setShowAddSupplierDropdown}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              className={cn(
+                                'w-full justify-between',
+                                !field.value && 'text-muted-foreground'
+                              )}
+                            >
+                              {field.value
+                                ? (businessSuppliers.find((s: any) => s.id === field.value)?.name
+                                   || supplierSearchResults.find((s) => s.id === field.value)?.name
+                                   || t('business.inventory.selectSupplier', 'Select supplier'))
+                                : t('business.inventory.selectSupplier', 'Select supplier (optional)')}
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                          <Command>
+                            <CommandInput
+                              placeholder={t('business.inventory.searchSuppliers', 'Search suppliers...')}
+                              value={supplierSearchQuery}
+                              onValueChange={setSupplierSearchQuery}
+                            />
+                            <CommandList>
+                              {isSearchingSuppliers && (
+                                <div className="py-6 text-center text-sm text-muted-foreground">
+                                  {t('business.inventory.searchingSuppliers', 'Searching suppliers...')}
+                                </div>
+                              )}
+                              {!isSearchingSuppliers && (
+                                <>
+                                  <CommandEmpty>
+                                    {supplierSearchQuery.length < 2
+                                      ? t('business.inventory.typeToSearch', 'Type at least 2 characters to search')
+                                      : t('business.inventory.noSuppliersFound', 'No suppliers found')}
+                                  </CommandEmpty>
+                                  <CommandGroup>
+                                    <CommandItem
+                                      value="none"
+                                      onSelect={() => {
+                                        field.onChange(undefined);
+                                        addItemForm.setValue('supplier', '');
+                                        setShowAddSupplierDropdown(false);
+                                        setSupplierSearchQuery('');
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          'mr-2 h-4 w-4',
+                                          !field.value && 'opacity-100'
+                                        )}
+                                      />
+                                      {t('business.inventory.noSupplier', 'No supplier')}
+                                    </CommandItem>
+                                    {(supplierSearchQuery.length >= 2 && supplierSearchResults.length > 0
+                                      ? supplierSearchResults
+                                      : businessSuppliers
+                                    ).map((s: any) => (
+                                      <CommandItem
+                                        key={s.id}
+                                        value={String(s.id)}
+                                        onSelect={() => {
+                                          field.onChange(s.id);
+                                          addItemForm.setValue('supplier', s.name);
+                                          setShowAddSupplierDropdown(false);
+                                          setSupplierSearchQuery('');
+                                        }}
+                                      >
+                                        <Check
+                                          className={cn(
+                                            'mr-2 h-4 w-4',
+                                            field.value === s.id ? 'opacity-100' : 'opacity-0'
+                                          )}
+                                        />
+                                        {s.name}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </>
+                              )}
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1825,33 +1918,96 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                   control={addItemForm.control}
                   name="supplierId"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="flex flex-col">
                       <FormLabel>{t('business.inventory.preferredSupplier', 'Preferred Supplier')}</FormLabel>
-                      <Select
-                        onValueChange={(val) => {
-                          const numVal = val && val !== 'none' ? Number(val) : undefined;
-                          field.onChange(numVal);
-                          if (numVal) {
-                            const sup = businessSuppliers.find((s: { id: number; name: string }) => s.id === numVal);
-                            if (sup) addItemForm.setValue('supplier', sup.name);
-                          } else {
-                            addItemForm.setValue('supplier', '');
-                          }
-                        }}
-                        value={field.value ? String(field.value) : ''}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder={t('business.inventory.selectSupplier', 'Select supplier')} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
-                          {businessSuppliers.map((s: { id: number; name: string }) => (
-                            <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Popover open={showEditSupplierDropdown} onOpenChange={setShowEditSupplierDropdown}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              className={cn(
+                                'w-full justify-between',
+                                !field.value && 'text-muted-foreground'
+                              )}
+                            >
+                              {field.value
+                                ? (businessSuppliers.find((s: any) => s.id === field.value)?.name
+                                   || supplierSearchResults.find((s) => s.id === field.value)?.name
+                                   || t('business.inventory.selectSupplier', 'Select supplier'))
+                                : t('business.inventory.selectSupplier', 'Select supplier')}
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                          <Command>
+                            <CommandInput
+                              placeholder={t('business.inventory.searchSuppliers', 'Search suppliers...')}
+                              value={supplierSearchQuery}
+                              onValueChange={setSupplierSearchQuery}
+                            />
+                            <CommandList>
+                              {isSearchingSuppliers && (
+                                <div className="py-6 text-center text-sm text-muted-foreground">
+                                  {t('business.inventory.searchingSuppliers', 'Searching suppliers...')}
+                                </div>
+                              )}
+                              {!isSearchingSuppliers && (
+                                <>
+                                  <CommandEmpty>
+                                    {supplierSearchQuery.length < 2
+                                      ? t('business.inventory.typeToSearch', 'Type at least 2 characters to search')
+                                      : t('business.inventory.noSuppliersFound', 'No suppliers found')}
+                                  </CommandEmpty>
+                                  <CommandGroup>
+                                    <CommandItem
+                                      value="none"
+                                      onSelect={() => {
+                                        field.onChange(undefined);
+                                        addItemForm.setValue('supplier', '');
+                                        setShowEditSupplierDropdown(false);
+                                        setSupplierSearchQuery('');
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          'mr-2 h-4 w-4',
+                                          !field.value && 'opacity-100'
+                                        )}
+                                      />
+                                      {t('business.inventory.noSupplier', 'No supplier')}
+                                    </CommandItem>
+                                    {(supplierSearchQuery.length >= 2 && supplierSearchResults.length > 0
+                                      ? supplierSearchResults
+                                      : businessSuppliers
+                                    ).map((s: any) => (
+                                      <CommandItem
+                                        key={s.id}
+                                        value={String(s.id)}
+                                        onSelect={() => {
+                                          field.onChange(s.id);
+                                          addItemForm.setValue('supplier', s.name);
+                                          setShowEditSupplierDropdown(false);
+                                          setSupplierSearchQuery('');
+                                        }}
+                                      >
+                                        <Check
+                                          className={cn(
+                                            'mr-2 h-4 w-4',
+                                            field.value === s.id ? 'opacity-100' : 'opacity-0'
+                                          )}
+                                        />
+                                        {s.name}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </>
+                              )}
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}
