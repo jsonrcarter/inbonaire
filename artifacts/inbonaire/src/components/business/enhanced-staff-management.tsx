@@ -1879,7 +1879,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
       </Dialog>
 
       {/* Add Employee Dialog */}
-      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) setSelectedEmployee(null); }}>
+      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) { setSelectedEmployee(null); setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", annualLeaveAllowanceHours: "", leaveYearStart: "" }); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('staff.addNewEmployee', 'Add New Employee')}</DialogTitle>

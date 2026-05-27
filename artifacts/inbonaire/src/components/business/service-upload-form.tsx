@@ -155,6 +155,7 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
       setEditingItem(null);
       form.reset({ name: "", description: "", price: 0, category: "", duration: 60, isAvailable: true, staffMembers: [], requirements: [], tags: [], imageUrl: "", equipment: [], location: "IN_STORE", depositRequired: false });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "services"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/services`] });
       if (onSuccess) onSuccess();
     },
     onError: (error: any) => {

@@ -1414,7 +1414,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) { setEditingEmployee(null); setSelectedSearchUser(null); } }}>
+      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) { setEditingEmployee(null); setSelectedSearchUser(null); setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", posRole: "CASHIER" }); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Employee</DialogTitle>

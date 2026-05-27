@@ -8,7 +8,6 @@ import { Loader2, X, Search, User as UserIcon } from "lucide-react";
 export interface SearchUser {
   id: number;
   displayName: string;
-  fullName: string | null;
   profilePicture: string | null;
   username: string;
 }
@@ -53,7 +52,7 @@ export function UserSearchInput({ selectedUser, onSelect, onClear, placeholder =
   });
 
   const getInitials = (user: SearchUser) => {
-    const name = user.fullName || user.displayName || user.username;
+    const name = user.displayName || user.username;
     return name
       .split(" ")
       .slice(0, 2)
@@ -70,7 +69,7 @@ export function UserSearchInput({ selectedUser, onSelect, onClear, placeholder =
           <AvatarFallback className="text-xs font-medium">{getInitials(selectedUser)}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-sm truncate">{selectedUser.fullName || selectedUser.displayName}</p>
+          <p className="font-medium text-sm truncate">{selectedUser.displayName}</p>
           <p className="text-xs text-muted-foreground">@{selectedUser.username} · #{selectedUser.id}</p>
         </div>
         <Button
@@ -139,7 +138,7 @@ export function UserSearchInput({ selectedUser, onSelect, onClear, placeholder =
                       <AvatarFallback className="text-xs">{getInitials(user)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{user.fullName || user.displayName}</p>
+                      <p className="text-sm font-medium truncate">{user.displayName}</p>
                       <p className="text-xs text-muted-foreground truncate">@{user.username} · #{user.id}</p>
                     </div>
                   </button>
