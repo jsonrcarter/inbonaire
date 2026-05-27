@@ -182,6 +182,12 @@ export function ConsumerPoolWindow({
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       onClose();
     } else if (eventType === 'ORDERING') {
+      if (pool.creatorId !== user?.id) {
+        toast({
+          title: 'Order is being placed!',
+          description: 'No more changes allowed.',
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       lookupByCode(pool.poolCode).then(updatedPool => {
         if (updatedPool) setPool(updatedPool);
