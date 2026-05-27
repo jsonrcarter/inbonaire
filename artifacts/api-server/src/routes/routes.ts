@@ -2579,36 +2579,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const favoriteBusinesses = showFavorites || isOwner
         ? await storage.getFavoriteBusinessesByUser(userId)
         : [];
-      const wishlistRaw = showWishlist || isOwner
+      const wishlist = showWishlist || isOwner
         ? await storage.getWishlistsByUser(userId)
         : [];
 
-      // Normalize favorites into a single list with type metadata
+      // Normalize favorites into a unified list with type metadata
+      // (business favorites + wishlist items that the user has saved)
       const favorites = [
         ...favoriteBusinesses.map((b: any) => ({
           type: 'business' as const,
           id: b.id,
           name: b.name,
-          imageUrl: b.imageUrl || b.logoUrl,
+          imageUrl: b.imageUrl || b.logoUrl || null,
           subtitle: b.category || b.businessType || '',
-          destination: `/business/${b.id}`,
           rating: b.avgRating ?? b.rating ?? null,
+          businessId: b.id,
         })),
-        ...wishlistRaw.map((w: any) => {
-          const wType = w.itemType === 'menu_item' || w.itemType === 'product' ? 'product' : w.itemType === 'service' ? 'service' : w.itemType === 'deal' ? 'deal' : 'item';
-          return {
-            type: wType as any,
-            id: w.itemId ?? w.id,
-            name: w.itemName || 'Item',
-            imageUrl: w.itemImageUrl,
-            subtitle: w.itemType === 'menu_item' ? 'Menu Item' : w.itemType === 'product' ? 'Product' : w.itemType === 'service' ? 'Service' : w.itemType === 'deal' ? 'Deal' : 'Item',
-            destination: w.businessId ? `/business/${w.businessId}` : '',
-            rating: null,
-          };
-        }),
+        ...wishlist.map((w: any) => ({
+          type: (w.itemType === 'menu_item' ? 'menu_item' : w.itemType === 'product' ? 'product' : w.itemType === 'service' ? 'service' : w.itemType === 'deal' ? 'deal' : 'item') as const,
+          id: w.itemId ?? w.id,
+          name: w.itemName || 'Item',
+          imageUrl: w.itemImageUrl || null,
+          subtitle: w.itemType === 'menu_item' ? 'Menu Item' : w.itemType === 'product' ? 'Product' : w.itemType === 'service' ? 'Service' : w.itemType === 'deal' ? 'Deal' : 'Item',
+          rating: null,
+          businessId: w.businessId ?? null,
+        })),
       ].slice(0, 12);
-
-      const wishlist = wishlistRaw.slice(0, 12);
 
       // Fetch confirmed events (tickets the user has purchased / is attending)
       let confirmedEvents: any[] = [];

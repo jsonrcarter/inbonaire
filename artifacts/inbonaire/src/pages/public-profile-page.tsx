@@ -258,22 +258,25 @@ export default function PublicProfilePage() {
               <div className="grid gap-2">
                 {profile.favorites.slice(0, 6).map((fav: any, idx: number) => {
                   const favType = fav.type || 'business';
-                  const destId = fav.id;
-                  const destName = fav.name || 'Item';
-                  const destImage = fav.imageUrl;
-                  const rating = fav.rating ?? null;
-                  const subtitle = fav.subtitle || '';
-                  const destination = fav.destination || '';
+                  const itemId = fav.id;
+                  const businessId = fav.businessId;
+                  const itemName = fav.name || 'Item';
+                  const itemImage = fav.imageUrl;
+                  const rating = fav.rating ?? fav.avgRating ?? null;
+                  const subtitle = fav.subtitle || fav.category || fav.businessType || '';
 
                   const handleNavigate = () => {
-                    if (destination) navigate(destination);
+                    if (favType === 'business' && businessId) navigate(`/business/${businessId}`);
+                    else if ((favType === 'product' || favType === 'menu_item' || favType === 'service' || favType === 'deal') && businessId) navigate(`/business/${businessId}`);
+                    else if (favType === 'happy_hour' && itemId) navigate(`/happy-hours/${itemId}`);
+                    else if (favType === 'challenge' && itemId) navigate(`/challenges/${itemId}`);
+                    else if (businessId) navigate(`/business/${businessId}`);
                   };
 
                   const FallbackIcon =
                     favType === 'happy_hour' || favType === 'service' ? Zap :
                     favType === 'challenge' ? Trophy :
-                    favType === 'product' || favType === 'menu_item' || favType === 'item' ? ShoppingBag :
-                    favType === 'deal' ? ShoppingBag :
+                    favType === 'product' || favType === 'menu_item' || favType === 'deal' || favType === 'item' ? ShoppingBag :
                     Star;
 
                   return (
@@ -281,16 +284,16 @@ export default function PublicProfilePage() {
                       key={idx}
                       className={cn(
                         "flex items-center gap-3 p-3 bg-muted/50 rounded-lg transition-colors",
-                        destination && "hover:bg-muted/70 cursor-pointer"
+                        (itemId || businessId) && "hover:bg-muted/70 cursor-pointer"
                       )}
                       data-testid={`favorite-item-${idx}`}
                       onClick={handleNavigate}
                     >
                       <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 border">
-                        {destImage ? (
+                        {itemImage ? (
                           <img
-                            src={destImage}
-                            alt={destName}
+                            src={itemImage}
+                            alt={itemName}
                             className="w-full h-full object-cover"
                             onError={(e) => { e.currentTarget.style.display = 'none'; }}
                           />
@@ -299,7 +302,7 @@ export default function PublicProfilePage() {
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm truncate">{destName}</p>
+                        <p className="font-semibold text-sm truncate">{itemName}</p>
                         <p className="text-xs text-muted-foreground">{subtitle || favType}</p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -571,78 +574,96 @@ export default function PublicProfilePage() {
                   <h3 className="font-semibold">Challenges</h3>
                   <Badge variant="secondary">{profile.joinedChallenges.length}</Badge>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {[...profile.joinedChallenges].sort((a: any, b: any) => {
-                    const score = (c: any) => {
-                      if (c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED') return 2;
-                      if (c.challengeStatus === 'UPCOMING') return 1;
-                      return 0;
-                    };
-                    return score(a) - score(b);
-                  }).map((c: any, idx: number) => {
-                    const isCompleted = c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED';
-                    const isUpcoming = c.challengeStatus === 'UPCOMING';
-                    const daysLeft = c.endDate
-                      ? Math.max(0, Math.ceil((new Date(c.endDate).getTime() - Date.now()) / 86400000))
-                      : null;
+                {(() => {
+                  const groups = { Active: [] as any[], Upcoming: [] as any[], Completed: [] as any[] };
+                  profile.joinedChallenges.forEach((c: any) => {
+                    if (c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED') groups.Completed.push(c);
+                    else if (c.challengeStatus === 'UPCOMING') groups.Upcoming.push(c);
+                    else groups.Active.push(c);
+                  });
+
+                  const renderGroup = (label: string, items: any[]) => {
+                    if (!items.length) return null;
                     return (
-                      <div
-                        key={idx}
-                        className="rounded-xl overflow-hidden border bg-card flex flex-col cursor-pointer hover:shadow-md transition-shadow"
-                        data-testid={`joined-challenge-${idx}`}
-                        onClick={() => setSelectedChallenge(c)}
-                      >
-                        {c.imageUrl ? (
-                          <img
-                            src={c.imageUrl}
-                            alt={c.title}
-                            className="w-full aspect-square object-cover"
-                            onError={(e) => {
-                              const el = e.currentTarget as HTMLImageElement;
-                              el.style.display = 'none';
-                              (el.nextElementSibling as HTMLElement | null)?.classList.remove('hidden');
-                            }}
-                          />
-                        ) : null}
-                        <div className={`w-full aspect-square bg-yellow-50 dark:bg-yellow-950/30 flex items-center justify-center${c.imageUrl ? ' hidden' : ''}`}>
-                          <Trophy className="h-8 w-8 text-yellow-300" />
-                        </div>
-                        <div className="p-2 flex flex-col gap-1 flex-1">
-                          <p className="font-semibold text-xs leading-tight line-clamp-2">{c.title}</p>
-                          {!isUpcoming && typeof c.progress === 'number' && (
-                            <div className="mt-0.5 space-y-0.5">
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                                <span>Progress</span>
-                                <span>{c.progress}%</span>
+                      <div className="mb-4" key={label}>
+                        <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{label}</h4>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {items.map((c: any, idx: number) => {
+                            const isCompleted = c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED';
+                            const isUpcoming = c.challengeStatus === 'UPCOMING';
+                            const daysLeft = c.endDate
+                              ? Math.max(0, Math.ceil((new Date(c.endDate).getTime() - Date.now()) / 86400000))
+                              : null;
+                            return (
+                              <div
+                                key={idx}
+                                className="rounded-xl overflow-hidden border bg-card flex flex-col cursor-pointer hover:shadow-md transition-shadow"
+                                data-testid={`joined-challenge-${label.toLowerCase()}-${idx}`}
+                                onClick={() => setSelectedChallenge(c)}
+                              >
+                                {c.imageUrl ? (
+                                  <img
+                                    src={c.imageUrl}
+                                    alt={c.title}
+                                    className="w-full aspect-square object-cover"
+                                    onError={(e) => {
+                                      const el = e.currentTarget as HTMLImageElement;
+                                      el.style.display = 'none';
+                                      (el.nextElementSibling as HTMLElement | null)?.classList.remove('hidden');
+                                    }}
+                                  />
+                                ) : null}
+                                <div className={`w-full aspect-square bg-yellow-50 dark:bg-yellow-950/30 flex items-center justify-center${c.imageUrl ? ' hidden' : ''}`}>
+                                  <Trophy className="h-8 w-8 text-yellow-300" />
+                                </div>
+                                <div className="p-2 flex flex-col gap-1 flex-1">
+                                  <p className="font-semibold text-xs leading-tight line-clamp-2">{c.title}</p>
+                                  {!isUpcoming && typeof c.progress === 'number' && (
+                                    <div className="mt-0.5 space-y-0.5">
+                                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                        <span>Progress</span>
+                                        <span>{c.progress}%</span>
+                                      </div>
+                                      <Progress value={c.progress} className="h-1" />
+                                    </div>
+                                  )}
+                                  {c.prizeDescription && (
+                                    <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                      <Trophy className="h-2.5 w-2.5 text-yellow-500" />
+                                      {c.prizeDescription}
+                                    </p>
+                                  )}
+                                  {daysLeft !== null && !isCompleted && (
+                                    <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                      <Clock className="h-2.5 w-2.5" />
+                                      {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
+                                    </p>
+                                  )}
+                                  <div className="mt-auto pt-1">
+                                    <Badge
+                                      variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
+                                      className={`text-[10px] px-1.5 py-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
+                                    >
+                                      {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
+                                    </Badge>
+                                  </div>
+                                </div>
                               </div>
-                              <Progress value={c.progress} className="h-1" />
-                            </div>
-                          )}
-                          {c.prizeDescription && (
-                            <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                              <Trophy className="h-2.5 w-2.5 text-yellow-500" />
-                              {c.prizeDescription}
-                            </p>
-                          )}
-                          {daysLeft !== null && !isCompleted && (
-                            <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                              <Clock className="h-2.5 w-2.5" />
-                              {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
-                            </p>
-                          )}
-                          <div className="mt-auto pt-1">
-                            <Badge
-                              variant={isCompleted ? 'default' : isUpcoming ? 'outline' : 'secondary'}
-                              className={`text-[10px] px-1.5 py-0 ${isCompleted ? 'bg-green-500 hover:bg-green-500' : isUpcoming ? 'border-blue-400 text-blue-600' : ''}`}
-                            >
-                              {isCompleted ? 'Completed' : isUpcoming ? 'Upcoming' : 'Active'}
-                            </Badge>
-                          </div>
+                            );
+                          })}
                         </div>
                       </div>
                     );
-                  })}
-                </div>
+                  };
+
+                  return (
+                    <>
+                      {renderGroup('Active', groups.Active)}
+                      {renderGroup('Upcoming', groups.Upcoming)}
+                      {renderGroup('Completed', groups.Completed)}
+                    </>
+                  );
+                })()}
               </div>
             </>
           )}
