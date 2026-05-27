@@ -312,6 +312,10 @@ export const businesses = pgTable("businesses", {
   isFreeSubscription: boolean("is_free_subscription").default(false),
   freeSubscriptionUntil: timestamp("free_subscription_until"), // null = permanent
 
+  // Admin-granted free listing posting access (superadmin can grant per listing type)
+  freeTourListingsUntil: timestamp("free_tour_listings_until"),
+  freeRentalListingsUntil: timestamp("free_rental_listings_until"),
+
   // Clock-in/out QR rotation offset (incremented when owner clicks "Regenerate")
   clockQrOffset: integer("clock_qr_offset").default(0),
 });

@@ -59,6 +59,8 @@ import {
   Key,
   History,
   Filter,
+  Type,
+  Ticket,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare } from "lucide-react";
@@ -2605,6 +2607,18 @@ function SubscriptionManagementTab() {
   const [breakMessage, setBreakMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Rename business state
+  const [renameDialogBiz, setRenameDialogBiz] = useState<any | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  // Grant free listings state
+  const [grantListingTarget, setGrantListingTarget] = useState<'single' | 'type' | 'all'>('single');
+  const [grantListingBizId, setGrantListingBizId] = useState('');
+  const [grantListingBizType, setGrantListingBizType] = useState('');
+  const [grantListingTypes, setGrantListingTypes] = useState<string[]>(['tours']);
+  const [grantListingDays, setGrantListingDays] = useState('30');
+  const [grantListingMessage, setGrantListingMessage] = useState('');
+
   const { data: overview, isLoading } = useQuery<any>({
     queryKey: ['/api/admin/subscriptions/overview'],
   });
@@ -2731,6 +2745,60 @@ function SubscriptionManagementTab() {
       toast({ title: 'Failed to unsuspend business owner', variant: 'destructive' });
     },
   });
+
+  const renameBizMutation = useMutation({
+    mutationFn: async ({ businessId, name }: { businessId: number; name: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/businesses/${businessId}`, { name });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Business Renamed', description: 'The business name has been updated.' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+      setRenameDialogBiz(null);
+      setRenameValue('');
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const grantFreeListingsMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest('POST', '/api/admin/listings/grant-free', data);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: 'Free Listings Granted', description: data.message });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions/overview'] });
+      setGrantListingMessage('');
+    },
+    onError: (err: any) => {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const handleGrantFreeListings = () => {
+    if (grantListingTypes.length === 0) {
+      toast({ title: 'Error', description: 'Select at least one listing type', variant: 'destructive' });
+      return;
+    }
+    const payload: any = {
+      listingTypes: grantListingTypes,
+      durationDays: parseInt(grantListingDays),
+      message: grantListingMessage,
+    };
+    if (grantListingTarget === 'single' && grantListingBizId) {
+      payload.businessId = parseInt(grantListingBizId);
+    } else if (grantListingTarget === 'type' && grantListingBizType) {
+      payload.businessType = grantListingBizType;
+    } else if (grantListingTarget === 'all') {
+      payload.allBusinesses = true;
+    } else {
+      toast({ title: 'Error', description: 'Please select a target for the free listings grant', variant: 'destructive' });
+      return;
+    }
+    grantFreeListingsMutation.mutate(payload);
+  };
 
   const businesses = overview?.businesses || [];
   const filteredBusinesses = businesses
@@ -2924,6 +2992,130 @@ function SubscriptionManagementTab() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
+            <Ticket className="h-5 w-5 text-sky-600" />
+            Grant Free Listings
+          </CardTitle>
+          <CardDescription>
+            Give businesses free tour or rental listing posting access for a set period
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Target</Label>
+            <Select value={grantListingTarget} onValueChange={(v: any) => setGrantListingTarget(v)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="single">Single Business</SelectItem>
+                <SelectItem value="type">By Business Type</SelectItem>
+                <SelectItem value="all">All Businesses</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {grantListingTarget === 'single' && (
+            <div className="space-y-2">
+              <Label>Business</Label>
+              <Select value={grantListingBizId} onValueChange={setGrantListingBizId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a business..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {businesses.map((b: any) => (
+                    <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {grantListingTarget === 'type' && (
+            <div className="space-y-2">
+              <Label>Business Type</Label>
+              <Select value={grantListingBizType} onValueChange={setGrantListingBizType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SERVICE">Services</SelectItem>
+                  <SelectItem value="RENTAL">Rentals</SelectItem>
+                  <SelectItem value="RESTAURANT">Restaurants</SelectItem>
+                  <SelectItem value="SHOP">Shops</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label>Listing Types to Grant Free Access</Label>
+            <div className="flex gap-4 p-3 rounded-lg border">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={grantListingTypes.includes('tours')}
+                  onChange={(e) => setGrantListingTypes(prev =>
+                    e.target.checked ? [...prev, 'tours'] : prev.filter(t => t !== 'tours')
+                  )}
+                  className="h-4 w-4 accent-sky-600"
+                />
+                <span className="text-sm font-medium">Tour Listings</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={grantListingTypes.includes('rentals')}
+                  onChange={(e) => setGrantListingTypes(prev =>
+                    e.target.checked ? [...prev, 'rentals'] : prev.filter(t => t !== 'rentals')
+                  )}
+                  className="h-4 w-4 accent-sky-600"
+                />
+                <span className="text-sm font-medium">Rental Listings</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Duration (days)</Label>
+              <Input
+                type="number"
+                value={grantListingDays}
+                onChange={(e) => setGrantListingDays(e.target.value)}
+                min="1"
+                max="365"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Message to business owner (optional)</Label>
+            <Textarea
+              value={grantListingMessage}
+              onChange={(e) => setGrantListingMessage(e.target.value)}
+              placeholder="Thank you for being part of inBonaire! Enjoy free listing access..."
+              rows={2}
+            />
+          </div>
+
+          <Button
+            onClick={handleGrantFreeListings}
+            disabled={grantFreeListingsMutation.isPending}
+            className="w-full bg-sky-600 hover:bg-sky-700"
+          >
+            {grantFreeListingsMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Ticket className="h-4 w-4 mr-2" />
+            )}
+            Grant Free Listings
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <Crown className="h-5 w-5" />
             Business Subscriptions
           </CardTitle>
@@ -2986,10 +3178,22 @@ function SubscriptionManagementTab() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {biz.subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' :
-                         biz.subscriptionType === 'BUSINESS_ACCOUNT' ? 'inBonaire Business' :
-                         biz.subscriptionType === 'HAPPY_HOUR_CLUB' ? 'Happy Hour Club' :
-                         biz.subscriptionType || 'None'}
+                        <div className="space-y-1">
+                          <div>{biz.subscriptionType === 'INBONAIRE_TEAMS' ? 'inBonaire Business Pro' :
+                           biz.subscriptionType === 'BUSINESS_ACCOUNT' ? 'inBonaire Business' :
+                           biz.subscriptionType === 'HAPPY_HOUR_CLUB' ? 'Happy Hour Club' :
+                           biz.subscriptionType || 'None'}</div>
+                          {biz.freeTourListingsUntil && new Date(biz.freeTourListingsUntil) > new Date() && (
+                            <Badge variant="outline" className="text-[9px] bg-sky-50 text-sky-700 border-sky-200 block w-fit">
+                              Free Tours
+                            </Badge>
+                          )}
+                          {biz.freeRentalListingsUntil && new Date(biz.freeRentalListingsUntil) > new Date() && (
+                            <Badge variant="outline" className="text-[9px] bg-sky-50 text-sky-700 border-sky-200 block w-fit">
+                              Free Rentals
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-sm">
                         {biz.isFreeSubscription && biz.freeSubscriptionUntil
@@ -3009,6 +3213,15 @@ function SubscriptionManagementTab() {
                             <Link href={`/business/${biz.id}`}>
                               <ExternalLink className="h-3 w-3" />
                             </Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setRenameDialogBiz(biz); setRenameValue(biz.name); }}
+                            title="Rename business"
+                            className="text-blue-600 hover:text-blue-700"
+                          >
+                            <Type className="h-3 w-3" />
                           </Button>
                           <Button
                             variant="outline"
@@ -3122,6 +3335,54 @@ function SubscriptionManagementTab() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!renameDialogBiz} onOpenChange={(open) => { if (!open) { setRenameDialogBiz(null); setRenameValue(''); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Type className="h-5 w-5 text-blue-500" />
+              Rename Business
+            </DialogTitle>
+            <DialogDescription>
+              Update the public display name for {renameDialogBiz?.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label>New Business Name</Label>
+              <Input
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                placeholder="Enter new name..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && renameValue.trim() && renameDialogBiz) {
+                    renameBizMutation.mutate({ businessId: renameDialogBiz.id, name: renameValue.trim() });
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setRenameDialogBiz(null); setRenameValue(''); }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!renameDialogBiz || !renameValue.trim()) return;
+                renameBizMutation.mutate({ businessId: renameDialogBiz.id, name: renameValue.trim() });
+              }}
+              disabled={renameBizMutation.isPending || !renameValue.trim()}
+            >
+              {renameBizMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle className="h-4 w-4 mr-2" />
+              )}
+              Save Name
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!tierDialogBiz} onOpenChange={(open) => { if (!open) setTierDialogBiz(null); }}>
         <DialogContent className="max-w-md">

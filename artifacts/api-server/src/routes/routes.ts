@@ -11015,6 +11015,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.json({ skipPayment: true });
       }
 
+      // Check if the business has a superadmin-granted free tour listing window
+      if (user.role === 'BUSINESS') {
+        try {
+          const userBiz = await storage.getBusinessByOwner(user.id);
+          if (userBiz && (userBiz as any).freeTourListingsUntil && new Date((userBiz as any).freeTourListingsUntil) > new Date()) {
+            return res.json({ skipPayment: true });
+          }
+        } catch {}
+      }
+
       const { paymentToken, checkOnly } = req.body;
       const pricing = await getAdPricing();
       if (checkOnly) {
@@ -25034,6 +25044,8 @@ The image must be print-ready and commercially polished. Do not include any spel
             subscriptionStartDate: (b as any).subscriptionStartDate,
             isFreeSubscription: (b as any).isFreeSubscription || false,
             freeSubscriptionUntil: (b as any).freeSubscriptionUntil || null,
+            freeTourListingsUntil: (b as any).freeTourListingsUntil || null,
+            freeRentalListingsUntil: (b as any).freeRentalListingsUntil || null,
             ownerId: b.ownerId,
             ownerStatus,
             createdAt: (b as any).createdAt || null,
@@ -25167,6 +25179,90 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error revoking subscription', error, req);
       res.status(500).json({ error: 'Failed to revoke subscription' });
+    }
+  });
+
+  // Grant free listing posting access to businesses (superadmin only)
+  // Accepts: { businessId?, businessType?, allBusinesses?, listingTypes: string[], durationDays, message? }
+  app.post('/api/admin/listings/grant-free', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId, businessType, allBusinesses: targetAll, listingTypes, durationDays, message } = req.body;
+
+      if (!listingTypes || !Array.isArray(listingTypes) || listingTypes.length === 0) {
+        return res.status(400).json({ error: 'At least one listingType is required (tours, rentals)' });
+      }
+      if (!durationDays) {
+        return res.status(400).json({ error: 'durationDays is required' });
+      }
+
+      const duration = parseInt(durationDays);
+      if (isNaN(duration) || duration < 1 || duration > 365) {
+        return res.status(400).json({ error: 'durationDays must be between 1 and 365' });
+      }
+
+      let targetBusinesses: any[] = [];
+      const allBiz = await storage.getBusinesses();
+
+      if (businessId) {
+        const biz = allBiz.find(b => b.id === parseInt(businessId));
+        if (biz) targetBusinesses = [biz];
+      } else if (businessType) {
+        targetBusinesses = allBiz.filter(b => b.businessType === businessType);
+      } else if (targetAll) {
+        targetBusinesses = allBiz;
+      }
+
+      if (targetBusinesses.length === 0) {
+        return res.status(400).json({ error: 'No businesses matched the target criteria' });
+      }
+
+      const grantEnd = new Date(Date.now() + duration * 24 * 60 * 60 * 1000);
+      const results = { successful: 0, failed: 0 };
+
+      for (const biz of targetBusinesses) {
+        try {
+          const updateData: any = {};
+          if (listingTypes.includes('tours')) updateData.freeTourListingsUntil = grantEnd;
+          if (listingTypes.includes('rentals')) updateData.freeRentalListingsUntil = grantEnd;
+
+          await storage.updateBusiness(biz.id, updateData);
+
+          if (biz.ownerId) {
+            const owner = await storage.getUser(biz.ownerId);
+            if (owner) {
+              const typeLabel = listingTypes.map((t: string) => t === 'tours' ? 'Tour' : t === 'rentals' ? 'Rental' : t).join(' & ');
+              await storage.createMessage({
+                senderId: req.user!.id,
+                recipientId: owner.id,
+                content: `🎉 Free Listings Grant: You've received free ${typeLabel} listing posting access for ${duration} days! ${message || 'Thank you for being part of inBonaire!'}`,
+                messageType: 'TEXT',
+                isRead: false,
+              } as any);
+              await storage.createUserNotification({
+                userId: owner.id,
+                title: 'Free Listing Access Granted',
+                message: `You now have free ${typeLabel} listing posting access for ${duration} days!${message ? ' ' + message : ''}`,
+                type: 'PROMOTION',
+                isRead: false,
+              } as any);
+            }
+          }
+          results.successful++;
+        } catch {
+          results.failed++;
+        }
+      }
+
+      logger.info(`SUPERADMIN (${req.user?.username}) granted free listings (${listingTypes.join(', ')}, ${duration} days) to ${results.successful} businesses`);
+
+      res.json({
+        success: true,
+        message: `Free listing access granted to ${results.successful} business${results.successful !== 1 ? 'es' : ''}`,
+        results,
+      });
+    } catch (error: any) {
+      logRouteError('Error granting free listings', error, req);
+      res.status(500).json({ error: 'Failed to grant free listings' });
     }
   });
 
