@@ -12712,6 +12712,31 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const staffData = { ...req.body, businessId };
       const staff = await storage.createBusinessStaff(staffData);
+
+      // Auto-create a linked business_employee record so employees and booking staff stay in sync
+      try {
+        const staffUserId = staffData.userId || staffData.user_id;
+        if (typeof staffUserId === 'number' || typeof staffUserId === 'string') {
+          const parsedStaffUserId = typeof staffUserId === 'number' ? staffUserId : parseInt(staffUserId, 10);
+          if (!isNaN(parsedStaffUserId)) {
+            const existingEmp = await storage.getBusinessEmployeeByUserId(businessId, parsedStaffUserId);
+            if (!existingEmp) {
+              await storage.createBusinessEmployee({
+                businessId,
+                userId: parsedStaffUserId,
+                position: staffData.name || staffData.position || 'Team Member',
+                posRole: staffData.posRole || 'CASHIER',
+                status: 'ACTIVE',
+                hourlyRate: staffData.hourlyRate || null,
+                notes: staffData.notes || null,
+              });
+            }
+          }
+        }
+      } catch (syncErr) {
+        logRouteError('Non-critical: failed to sync staff to employee', syncErr, req);
+      }
+
       res.status(201).json(staff);
     } catch (error) {
       logRouteError('Error creating staff member', error, req);
@@ -19402,7 +19427,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const employees = await storage.getBusinessEmployees(businessId);
-      const enrichedEmployees = await Promise.all(employees.map(async (emp) => {
+      const staffMembers = await storage.getBusinessStaff(businessId);
+
+      const merged: any[] = await Promise.all(employees.map(async (emp) => {
         const user = await storage.getUser(emp.userId);
         return {
           ...emp,
@@ -19414,7 +19441,21 @@ The image must be print-ready and commercially polished. Do not include any spel
           } : null
         };
       }));
-      res.json(enrichedEmployees);
+
+      for (const s of staffMembers) {
+        const alreadyMerged = s.linkedEmployeeId
+          ? merged.some(m => m.id === s.linkedEmployeeId)
+          : merged.some(m => m.user?.id === (s as any).userId || m.user?.id === (s as any).user_id);
+        if (!alreadyMerged) {
+          merged.push({
+            ...s,
+            isStaffOnly: true,
+            user: s.name ? { fullName: s.name, profilePicture: s.profilePhoto } : null,
+          });
+        }
+      }
+
+      res.json(merged);
     } catch (error) {
       logRouteError('Error fetching employees', error, req);
       res.status(500).json({ error: 'Failed to fetch employees' });
@@ -19446,6 +19487,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         posRole: posRole || 'CASHIER',
         status: 'ACTIVE'
       });
+
+      // Auto-create a linked business_staff record so booking staff and employees stay in sync
+      try {
+        const existingStaff = await storage.getStaffMemberByLinkedEmployee(employee.id);
+        if (!existingStaff) {
+          await storage.createBusinessStaff({
+            businessId,
+            linkedEmployeeId: employee.id,
+            name: user.fullName || user.displayName || user.username || position || 'Team Member',
+            email: user.email || null,
+            phone: (user as any).phoneNumber || (user as any).phone || null,
+            profilePhoto: user.profilePicture || null,
+            services: null,
+            isActive: true,
+            weeklySchedule: null,
+          });
+        }
+      } catch (syncErr) {
+        logRouteError('Non-critical: failed to sync employee to staff', syncErr, req);
+      }
+
+      broadcastToUser(user.id, { type: 'teams:staff-update', data: { action: 'created', businessId, employeeId: employee.id } });
+
       res.status(201).json({
         ...employee,
         user: { id: user.id, username: user.username, fullName: user.fullName, profilePicture: user.profilePicture }
@@ -28167,9 +28231,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const employees = await storage.getBusinessEmployees(business.id);
-      
-      // Enrich with user details
-      const enrichedEmployees = await Promise.all(employees.map(async (emp) => {
+      const staffMembers = await storage.getBusinessStaff(business.id);
+
+      // Merge staff members that don't have a linked employee into the employee list
+      const merged: any[] = await Promise.all(employees.map(async (emp) => {
         const user = await storage.getUser(emp.userId);
         return {
           ...emp,
@@ -28182,7 +28247,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedEmployees);
+      for (const s of staffMembers) {
+        const alreadyMerged = s.linkedEmployeeId
+          ? merged.some(m => m.id === s.linkedEmployeeId)
+          : merged.some(m => m.user?.id === (s as any).userId || m.user?.id === (s as any).user_id);
+        if (!alreadyMerged) {
+          merged.push({
+            ...s,
+            isStaffOnly: true,
+            user: s.name ? { fullName: s.name, profilePicture: s.profilePhoto } : null,
+          });
+        }
+      }
+
+      res.json(merged);
     } catch (error: any) {
       logRouteError('Error fetching employees', error, req);
       res.status(500).json({ error: 'Failed to fetch employees' });
@@ -28234,6 +28312,28 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const employee = await storage.createBusinessEmployee(employeePayload);
+
+      // Auto-create a linked business_staff record so booking staff and employees stay in sync
+      try {
+        const existingStaff = await storage.getStaffMemberByLinkedEmployee(employee.id);
+        if (!existingStaff) {
+          await storage.createBusinessStaff({
+            businessId: business.id,
+            linkedEmployeeId: employee.id,
+            name: user.fullName || user.displayName || user.username || position || 'Team Member',
+            email: user.email || null,
+            phone: (user as any).phoneNumber || (user as any).phone || null,
+            profilePhoto: user.profilePicture || null,
+            services: null,
+            isActive: true,
+            weeklySchedule: null,
+          });
+        }
+      } catch (syncErr) {
+        logRouteError('Non-critical: failed to sync employee to staff', syncErr, req);
+      }
+
+      broadcastToUser(user.id, { type: 'teams:staff-update', data: { action: 'created', businessId: business.id, employeeId: employee.id } });
 
       res.status(201).json({
         ...employee,

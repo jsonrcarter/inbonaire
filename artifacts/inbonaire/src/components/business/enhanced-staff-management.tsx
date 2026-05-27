@@ -275,6 +275,17 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
       queryClient.invalidateQueries({ queryKey: ["/api/business/clock-sessions"] });
     });
   }, [subscribe, queryClient]);
+
+  // Refresh both staff lists when another session creates/updates/removes an employee
+  useEffect(() => {
+    return subscribe("teams:staff-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+      if (businessId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/staff`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/employees`] });
+      }
+    });
+  }, [subscribe, queryClient, businessId]);
   
   // Tab state - Clock-In/Out is now the first tab
   const urlSection = typeof window !== 'undefined'
@@ -449,6 +460,10 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+      if (businessId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/staff`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/employees`] });
+      }
       setShowAddEmployee(false);
       setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", annualLeaveAllowanceHours: "", leaveYearStart: "" });
       setSelectedEmployee(null);
@@ -464,6 +479,10 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+      if (businessId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/staff`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/employees`] });
+      }
       toast({ title: t('staff.employeeRemoved', 'Employee removed') });
     },
   });

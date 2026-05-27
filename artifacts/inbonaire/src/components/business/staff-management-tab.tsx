@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { format, formatDistanceToNow } from "date-fns";
 import { 
   Clock, 
@@ -148,7 +149,8 @@ interface StaffManagementTabProps {
 export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+  const { subscribe } = useWebSocket();
+
   // Try to get businessId from context if not provided as prop
   const { business: contextBusiness } = useQuery<{ business: any }>({
     queryKey: ["/api/user/business"],
@@ -156,6 +158,15 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   })?.data || {};
 
   const effectiveBusinessId = businessId || contextBusiness?.id;
+
+  // Listen for real-time staff sync events from other sessions / managers
+  React.useEffect(() => {
+    return subscribe("teams:staff-update", () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
+    });
+  }, [subscribe, queryClient, effectiveBusinessId]);
 
   const [activeSection, setActiveSection] = React.useState<"clock" | "records" | "schedule" | "employees" | "booking-staff">("clock");
   const [showAddEmployee, setShowAddEmployee] = React.useState(false);
@@ -232,6 +243,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddBookingStaff(false);
       setBookingStaffForm({ name: "", phone: "" });
       setAddLinkedEmployee(null);
@@ -250,6 +263,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setEditingBookingStaff(null);
       toast({ title: "Staff member updated" });
     },
@@ -262,6 +277,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       toast({ title: "Staff member removed" });
     },
     onError: () => toast({ title: "Failed to remove staff member", variant: "destructive" }),
@@ -365,6 +382,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
       setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", posRole: "CASHIER" });
       setSelectedSearchUser(null);
@@ -380,6 +399,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       toast({ title: "Employee removed" });
     },
     onError: () => toast({ title: "Failed to remove employee", variant: "destructive" })
@@ -392,6 +413,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/employees`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setEditingEmployee(null);
       toast({ title: "Employee updated" });
     },
