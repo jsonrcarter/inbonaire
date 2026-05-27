@@ -330,9 +330,8 @@ export function ConsumerPoolWindow({
   });
   const friendsList: any[] = Array.isArray(friendsData) ? friendsData : [];
 
-  // Friends not already in the pool
+  // Track who's already in the pool (for disabled state, not filtering)
   const participantUserIds = new Set((pool?.participants || []).map((p: any) => p.userId));
-  const invitableFriends = friendsList.filter((f: any) => !participantUserIds.has(f.id));
 
   const inviteMutation = useMutation({
     mutationFn: async (inviteeId: number) => {
@@ -1259,22 +1258,22 @@ export function ConsumerPoolWindow({
               <div className="flex items-center justify-center py-6">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
-            ) : invitableFriends.length === 0 ? (
+            ) : friendsList.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground text-sm">
                 <Users className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                {friendsList.length === 0
-                  ? "You haven't added any friends yet."
-                  : "All your friends are already in this pool!"}
+                You haven't added any friends yet.
               </div>
             ) : (
               <ScrollArea className="max-h-64">
                 <div className="space-y-2 pr-1">
-                  {invitableFriends.map((friend: any) => {
+                  {friendsList.map((friend: any) => {
+                    const alreadyInPool = participantUserIds.has(friend.id);
                     const alreadyInvited = invitedIds.has(friend.id);
                     const isLoading = inviteMutation.isPending && inviteMutation.variables === friend.id;
+                    const isDisabled = alreadyInPool || alreadyInvited || isLoading;
                     const displayFriendName = friend.fullName || friend.username || 'Friend';
                     return (
-                      <div key={friend.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                      <div key={friend.id} className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${alreadyInPool ? 'opacity-60' : 'hover:bg-muted/50'}`}>
                         <Avatar className="h-9 w-9">
                           {friend.profilePicture ? (
                             <AvatarImage src={friend.profilePicture} alt={displayFriendName} />
@@ -1291,14 +1290,23 @@ export function ConsumerPoolWindow({
                         </div>
                         <Button
                           size="sm"
-                          disabled={alreadyInvited || isLoading}
-                          onClick={() => inviteMutation.mutate(friend.id)}
-                          className={alreadyInvited
-                            ? "h-8 px-3 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 cursor-default"
-                            : "h-8 px-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white border-0"}
+                          disabled={isDisabled}
+                          onClick={() => !isDisabled && inviteMutation.mutate(friend.id)}
+                          className={
+                            alreadyInPool
+                              ? "h-8 px-3 bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border-0 cursor-not-allowed"
+                              : alreadyInvited
+                                ? "h-8 px-3 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 cursor-default"
+                                : "h-8 px-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white border-0"
+                          }
                         >
                           {isLoading ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : alreadyInPool ? (
+                            <>
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              In pool
+                            </>
                           ) : alreadyInvited ? (
                             <>
                               <CheckCircle className="h-3 w-3 mr-1" />

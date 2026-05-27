@@ -9596,12 +9596,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Accept a pool invite
+  // Accept a pool invite — validated against both the poolInvites record and the pending notification
   app.post("/api/pool-invites/:inviteId/accept", authMiddleware, async (req, res) => {
     try {
       const inviteId = parseInt(req.params.inviteId);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
 
+      // Verify the invite record is PENDING and belongs to this user
       const [invite] = await db.select().from(poolInvites).where(
         and(
           eq(poolInvites.id, inviteId),
@@ -9613,19 +9614,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Invitation not found or already responded" });
       }
 
+      // Also require that a matching unread POOL_INVITE notification exists for this user
+      const [notif] = await db.select().from(userNotifications).where(
+        and(
+          eq(userNotifications.userId, req.user!.id),
+          eq(userNotifications.type, 'pool_invite'),
+          eq(userNotifications.deepLink, `/pool-invite/${inviteId}`),
+          eq(userNotifications.isRead, false)
+        )
+      );
+      if (!notif) {
+        return res.status(404).json({ message: "Invitation notification not found or already actioned" });
+      }
+
       const pool = await storage.getPoolShare(invite.poolId);
       if (!pool) return res.status(404).json({ message: "Pool not found" });
       if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
         return res.status(400).json({ message: "Pool is no longer accepting participants" });
       }
 
-      // Already a participant — just mark accepted
+      // Already a participant — just mark accepted and close notification
       const existing = await storage.getPoolParticipant(invite.poolId, req.user!.id);
       if (existing) {
         await db.update(poolInvites).set({ status: 'ACCEPTED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
-        await db.update(userNotifications).set({ isRead: true }).where(
-          and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
-        );
+        await db.update(userNotifications).set({ isRead: true }).where(eq(userNotifications.id, notif.id));
         return res.json({ success: true, message: "Already in pool" });
       }
 
@@ -9652,9 +9664,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       await db.update(poolInvites).set({ status: 'ACCEPTED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
-      await db.update(userNotifications).set({ isRead: true }).where(
-        and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
-      );
+      await db.update(userNotifications).set({ isRead: true }).where(eq(userNotifications.id, notif.id));
 
       const joinUser = await storage.getUser(req.user!.id);
       broadcastPoolUpdate(invite.poolId, pool.poolCode, 'PARTICIPANT_JOINED', {
@@ -9670,12 +9680,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Decline a pool invite
+  // Decline a pool invite — validated against both the poolInvites record and the pending notification
   app.post("/api/pool-invites/:inviteId/decline", authMiddleware, async (req, res) => {
     try {
       const inviteId = parseInt(req.params.inviteId);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
 
+      // Verify the invite record is PENDING and belongs to this user
       const [invite] = await db.select().from(poolInvites).where(
         and(
           eq(poolInvites.id, inviteId),
@@ -9687,10 +9698,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Invitation not found or already responded" });
       }
 
-      await db.update(poolInvites).set({ status: 'DECLINED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
-      await db.update(userNotifications).set({ isRead: true }).where(
-        and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
+      // Also require that a matching unread POOL_INVITE notification exists for this user
+      const [notif] = await db.select().from(userNotifications).where(
+        and(
+          eq(userNotifications.userId, req.user!.id),
+          eq(userNotifications.type, 'pool_invite'),
+          eq(userNotifications.deepLink, `/pool-invite/${inviteId}`),
+          eq(userNotifications.isRead, false)
+        )
       );
+      if (!notif) {
+        return res.status(404).json({ message: "Invitation notification not found or already actioned" });
+      }
+
+      await db.update(poolInvites).set({ status: 'DECLINED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
+      await db.update(userNotifications).set({ isRead: true }).where(eq(userNotifications.id, notif.id));
 
       res.json({ success: true });
     } catch (error) {
@@ -9762,54 +9784,6 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error adding participant by account', error, req);
       res.status(500).json({ error: "Failed to add participant" });
-    }
-  });
-
-  app.post("/api/pool-shares/:id/invite", async (req, res) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "You must be logged in to invite to pool" });
-    }
-
-    try {
-      const poolId = parseInt(req.params.id);
-      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
-      const { friendId } = req.body;
-
-      const pool = await storage.getPoolShare(poolId);
-      if (!pool) {
-        return res.status(404).json({ message: "Pool not found" });
-      }
-
-      // Check if inviter is a participant
-      const isParticipant = await storage.getPoolParticipant(poolId, req.user!.id);
-      if (!isParticipant && pool.creatorId !== req.user!.id) {
-        return res.status(403).json({ message: "You must be in the pool to invite others" });
-      }
-
-      // Check if friend is already in the pool
-      const existingParticipant = await storage.getPoolParticipant(poolId, friendId);
-      if (existingParticipant) {
-        return res.status(400).json({ message: "User is already in this pool" });
-      }
-
-      // Check if invite already exists
-      const existingInvites = await storage.getPoolInvites(poolId);
-      const alreadyInvited = existingInvites.find(i => i.inviteeId === friendId && i.status === 'PENDING');
-      if (alreadyInvited) {
-        return res.status(400).json({ message: "User has already been invited" });
-      }
-
-      const invite = await storage.createPoolInvite({
-        poolId,
-        inviterId: req.user!.id,
-        inviteeId: friendId,
-        status: 'PENDING'
-      });
-
-      res.status(201).json(invite);
-    } catch (error) {
-      logRouteError('Error inviting to pool', error, req);
-      res.status(500).json({ message: "Failed to invite to pool" });
     }
   });
 
