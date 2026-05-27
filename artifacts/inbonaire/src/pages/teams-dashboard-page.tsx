@@ -113,7 +113,7 @@ type TimeOffRequest = {
   startDate: string;
   endDate: string;
   reason: string | null;
-  status: 'PENDING' | 'APPROVED' | 'DENIED';
+  status: 'PENDING' | 'APPROVED' | 'DENIED' | 'CANCELLED';
   reviewNote: string | null;
   createdAt: string | null;
 };
@@ -125,16 +125,19 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
   const [reason, setReason] = useState('');
   const { toast } = useToast();
 
-  const { data: requests = [], isLoading } = useQuery<TimeOffRequest[]>({
+  const { data: timeOffData, isLoading } = useQuery<{ requests: TimeOffRequest[] }>({
     queryKey: ['/api/teams/time-off'],
     queryFn: async () => {
       const res = await fetch('/api/teams/time-off', { credentials: 'include' });
-      if (!res.ok) return [];
-      return res.json();
+      if (!res.ok) return { requests: [] };
+      const json = await res.json();
+      if (Array.isArray(json)) return { requests: json };
+      return json;
     },
     enabled: !!businessId,
     refetchInterval: 30000,
   });
+  const requests = timeOffData?.requests ?? [];
 
   const submitMutation = useMutation({
     mutationFn: async () => {

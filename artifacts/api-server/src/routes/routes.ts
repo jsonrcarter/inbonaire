@@ -28121,7 +28121,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const { userId: staffUserId, position, hourlyRate, notes } = req.body;
+      const { userId: staffUserId, position, hourlyRate, notes, annualLeaveAllowance, leaveYearStart } = req.body;
 
       const parsedStaffUserId = typeof staffUserId === 'number' ? staffUserId : parseInt(staffUserId, 10);
       if (isNaN(parsedStaffUserId)) {
@@ -28138,14 +28138,23 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'User is already an employee' });
       }
 
-      const employee = await storage.createBusinessEmployee({
+      const employeePayload: any = {
         businessId: business.id,
         userId: user.id,
         position,
         hourlyRate,
         notes,
         status: 'ACTIVE'
-      });
+      };
+      if (annualLeaveAllowance !== undefined) {
+        const parsedAllowance = parseInt(annualLeaveAllowance, 10);
+        if (!isNaN(parsedAllowance)) employeePayload.annualLeaveAllowance = parsedAllowance;
+      }
+      if (leaveYearStart) {
+        employeePayload.leaveYearStart = leaveYearStart;
+      }
+
+      const employee = await storage.createBusinessEmployee(employeePayload);
 
       res.status(201).json({
         ...employee,
@@ -30046,12 +30055,24 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // List the businesses (employments) for the current user, so staff can choose
   // which employer to file a time-off request against from their own profile.
-  // Helper: count calendar days between two inclusive date strings
-  function countLeaveDays(startDate: string, endDate: string): number {
+  // Helper: count calendar days between two inclusive date strings that fall within a leave year window.
+  function countLeaveDaysInYear(startDate: string, endDate: string, yearStart: string): number {
     const start = new Date(startDate + 'T00:00:00');
     const end = new Date(endDate + 'T00:00:00');
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
-    const diffMs = end.getTime() - start.getTime();
+    const year = new Date(yearStart + 'T00:00:00');
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || isNaN(year.getTime())) return 0;
+
+    // The leave year runs from yearStart up to but not including the next yearStart
+    const yearEnd = new Date(year.getTime());
+    yearEnd.setFullYear(yearEnd.getFullYear() + 1);
+    yearEnd.setDate(yearEnd.getDate() - 1);
+
+    // Clamp request range to the leave-year window
+    const clampedStart = start < year ? year : start;
+    const clampedEnd = end > yearEnd ? yearEnd : end;
+
+    if (clampedStart > clampedEnd) return 0;
+    const diffMs = clampedEnd.getTime() - clampedStart.getTime();
     return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
   }
 
@@ -30065,10 +30086,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const yearStart = emp.leaveYearStart || '2025-01-01';
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approvedRequests.reduce((sum, r) => {
-          if (r.startDate >= yearStart) {
-            return sum + countLeaveDays(r.startDate, r.endDate);
-          }
-          return sum;
+          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
         }, 0);
         return {
           employeeId: emp.id,
@@ -30186,10 +30204,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const yearStart = emp.leaveYearStart || '2025-01-01';
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approved.reduce((sum, r) => {
-          if (r.startDate >= yearStart) {
-            return sum + countLeaveDays(r.startDate, r.endDate);
-          }
-          return sum;
+          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
         }, 0);
         return {
           employeeId: emp.id,
@@ -30233,10 +30248,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const yearStart = emp.leaveYearStart || '2025-01-01';
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approved.reduce((sum, r) => {
-          if (r.startDate >= yearStart) {
-            return sum + countLeaveDays(r.startDate, r.endDate);
-          }
-          return sum;
+          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
         }, 0);
         const user = await storage.getUser(emp.userId);
         return {

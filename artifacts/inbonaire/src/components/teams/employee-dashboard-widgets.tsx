@@ -394,9 +394,17 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
   const [timeOffEndDate, setTimeOffEndDate] = useState("");
   const [timeOffReason, setTimeOffReason] = useState("");
 
-  const { data: myTimeOffRequests = [] } = useQuery<any[]>({
+  const { data: timeOffData } = useQuery<{ requests: any[]; balances: any[] }>({
     queryKey: ["/api/teams/time-off"],
+    queryFn: async () => {
+      const res = await fetch("/api/teams/time-off", { credentials: "include" });
+      if (!res.ok) return { requests: [], balances: [] };
+      const json = await res.json();
+      if (Array.isArray(json)) return { requests: json, balances: [] };
+      return json;
+    },
   });
+  const myTimeOffRequests = timeOffData?.requests ?? [];
 
   const submitTimeOffMutation = useMutation({
     mutationFn: async (data: { startDate: string; endDate: string; reason: string }) => {
@@ -419,6 +427,7 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
     switch (status) {
       case 'APPROVED': return <Badge className="bg-green-100 text-green-800">Approved</Badge>;
       case 'DENIED': return <Badge className="bg-red-100 text-red-800">Denied</Badge>;
+      case 'CANCELLED': return <Badge className="bg-gray-100 text-gray-800">Cancelled</Badge>;
       default: return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
     }
   };
