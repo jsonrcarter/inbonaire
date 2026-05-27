@@ -2,6 +2,7 @@ import * as React from "react";
 import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -263,6 +264,16 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   const { toast } = useToast();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
+  const { subscribe } = useWebSocket();
+
+  // Refresh the Time Record Corrections / clock-sessions list when staff clock in or out
+  useEffect(() => {
+    return subscribe("teams:clock-update", () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/clock-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/time-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/clock-sessions"] });
+    });
+  }, [subscribe, queryClient]);
   
   // Tab state - Clock-In/Out is now the first tab
   const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling" | "tips" | "timeoff" | "payroll">("clock");
@@ -524,6 +535,22 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     },
     onError: () => {
       toast({ title: t('staff.failedToAdjust', 'Failed to adjust clock session'), variant: "destructive" });
+    },
+  });
+
+  const forceClockOutMutation = useMutation({
+    mutationFn: async (sessionId: number) => {
+      const res = await apiRequest("POST", `/api/business/staff/clock-sessions/${sessionId}/force-clock-out`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/clock-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/time-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/clock-sessions"] });
+      toast({ title: t('staff.forceClockOutSuccess', 'Employee force clocked out successfully') });
+    },
+    onError: (err: any) => {
+      toast({ title: t('staff.forceClockOutFailed', 'Failed to force clock out'), description: err.message, variant: "destructive" });
     },
   });
 
@@ -1054,6 +1081,23 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                         <p className="text-xs text-muted-foreground mt-2 pl-13">
                           {t('staff.since', 'Since')} {formatDistanceToNow(new Date(timeRecord.timestamp), { addSuffix: false })} {t('staff.ago', 'ago')}
                         </p>
+                      )}
+                      {isWorking && isEditMode && (
+                        <div className="mt-2 flex justify-end">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
+                            onClick={() => {
+                              const session = clockSessions.find((s: any) => s.employeeId === employee.id && s.isActive);
+                              if (session) forceClockOutMutation.mutate(session.id);
+                            }}
+                            disabled={forceClockOutMutation.isPending}
+                          >
+                            <LogOut className="h-3 w-3 mr-1" />
+                            {t('staff.forceClockOut', 'Force Clock Out')}
+                          </Button>
+                        </div>
                       )}
                     </div>
                   );

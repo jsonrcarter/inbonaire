@@ -25,7 +25,6 @@ import {
   Clock,
   Phone,
   MessageSquare,
-  LogOut,
   Truck,
   User,
   Send,
@@ -43,6 +42,7 @@ import {
   Calendar,
   XCircle,
   Plus,
+  Ticket,
 } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -51,6 +51,7 @@ import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
 import { EventsPOS } from "@/components/business/pos/events-pos";
+import { DoorScanner } from "@/components/events/DoorScanner";
 import { 
   EmployeeClockWidget, 
   EmployeeScheduleWidget, 
@@ -297,7 +298,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
-  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "deliveries", "quicksell", "team", "chat", "payroll"];
+  const validTabs = ["dashboard", "orders", "messages", "pos", "inventory", "events", "deliveries", "quicksell", "team", "chat", "payroll"];
   const urlTab = new URLSearchParams(window.location.search).get("tab");
   const [activeTab, setActiveTab] = useState(urlTab && validTabs.includes(urlTab) ? urlTab : "dashboard");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
@@ -311,6 +312,8 @@ export default function TeamsDashboardPage() {
   const [showDropoffQR, setShowDropoffQR] = useState(false);
   const [dropoffQrImage, setDropoffQrImage] = useState("");
   const [deliveryFilter, setDeliveryFilter] = useState<'all' | 'mine'>('mine');
+  const [scannerEventId, setScannerEventId] = useState<number | null>(null);
+  const [scannerEventTitle, setScannerEventTitle] = useState("");
   const { toast } = useToast();
   const { subscribe, connectionStatus } = useWebSocket();
 
@@ -370,18 +373,6 @@ export default function TeamsDashboardPage() {
   const { data: orderMessages = [], refetch: refetchMessages } = useQuery<OrderMessage[]>({
     queryKey: [`/api/teams/orders/${selectedOrder?.id}/messages`],
     enabled: !!selectedOrder,
-  });
-
-  const clockOutMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/teams/clock-out"),
-    onSuccess: () => {
-      toast({ title: "Clocked out successfully" });
-      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
-      navigate("/");
-    },
-    onError: () => {
-      toast({ title: "Failed to clock out", variant: "destructive" });
-    }
   });
 
   const sendMessageMutation = useMutation({
@@ -713,15 +704,6 @@ export default function TeamsDashboardPage() {
                 <ScanLine className="h-4 w-4 mr-1" />
                 Scan Out
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => clockOutMutation.mutate()}
-                disabled={clockOutMutation.isPending}
-                className="bg-white text-green-700 hover:bg-green-50"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Clock Out
-              </Button>
             </div>
           </div>
         </div>
@@ -746,12 +728,14 @@ export default function TeamsDashboardPage() {
               <ShoppingCart className="h-4 w-4" />
               POS
             </TabsTrigger>
-            {hasInventoryAccess && (
-              <TabsTrigger value="inventory" className="flex items-center gap-2 py-3 px-4">
-                <Package className="h-4 w-4" />
-                Inventory
-              </TabsTrigger>
-            )}
+            <TabsTrigger value="inventory" className="flex items-center gap-2 py-3 px-4">
+              <Package className="h-4 w-4" />
+              Inventory
+            </TabsTrigger>
+            <TabsTrigger value="events" className="flex items-center gap-2 py-3 px-4">
+              <Ticket className="h-4 w-4" />
+              Events
+            </TabsTrigger>
             <TabsTrigger value="deliveries" className="flex items-center gap-2 py-3 px-4">
               <Truck className="h-4 w-4" />
               Deliveries
@@ -1020,6 +1004,16 @@ export default function TeamsDashboardPage() {
             <InventoryTabContent
               businessAccount={{ businessId: portalData?.business?.id }}
               skipPasscode={hasInventoryAccess}
+            />
+          </TabsContent>
+
+          <TabsContent value="events" className="space-y-4">
+            <EventsTabContent
+              businessId={portalData?.business?.id}
+              onScanTickets={(eventId, eventTitle) => {
+                setScannerEventId(eventId);
+                setScannerEventTitle(eventTitle);
+              }}
             />
           </TabsContent>
 
@@ -1368,7 +1362,77 @@ export default function TeamsDashboardPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {scannerEventId !== null && (
+        <DoorScanner
+          eventId={scannerEventId}
+          eventTitle={scannerEventTitle}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) {
+              setScannerEventId(null);
+              setScannerEventTitle("");
+            }
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function EventsTabContent({ businessId, onScanTickets }: { businessId?: number; onScanTickets: (eventId: number, eventTitle: string) => void }) {
+  const { data: events = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/events/business", businessId],
+    enabled: !!businessId,
+    queryFn: async () => {
+      const res = await fetch(`/api/events/business/${businessId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch events");
+      return res.json();
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Ticket className="h-5 w-5" />
+          Event Door Scanner
+        </CardTitle>
+        <CardDescription>
+          Scan tickets at the door for your business events
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <p className="text-muted-foreground text-center py-8">Loading events...</p>
+        ) : events.length === 0 ? (
+          <div className="text-center py-12">
+            <Ticket className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+            <p className="text-muted-foreground">No upcoming events</p>
+            <p className="text-sm text-muted-foreground mt-1">Events you create will appear here for ticket scanning</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {events.map((event: any) => (
+              <div key={event.id} className="border rounded-lg p-4 hover:bg-muted/30 transition-colors">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-semibold">{event.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {event.startDate ? new Date(event.startDate).toLocaleDateString() : "No date"}
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => onScanTickets(event.id, event.title)}>
+                    <ScanLine className="h-4 w-4 mr-1" />
+                    Scan Tickets
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

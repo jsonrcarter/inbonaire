@@ -301,6 +301,9 @@ export const businesses = pgTable("businesses", {
   // Admin-granted free subscription (no payment required)
   isFreeSubscription: boolean("is_free_subscription").default(false),
   freeSubscriptionUntil: timestamp("free_subscription_until"), // null = permanent
+
+  // Clock-in/out QR rotation offset (incremented when owner clicks "Regenerate")
+  clockQrOffset: integer("clock_qr_offset").default(0),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({

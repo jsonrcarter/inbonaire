@@ -4,12 +4,12 @@
  * the capabilities object returned by GET /api/teams/portal.
  */
 
-export const INVENTORY_ACCESS_ROLES: ReadonlyArray<string> = ['MANAGER', 'OWNER'];
+export const INVENTORY_ACCESS_ROLES: ReadonlyArray<string> = ['CASHIER', 'SUPERVISOR', 'MANAGER', 'OWNER'];
 export const PEOPLE_ACCESS_ROLES: ReadonlyArray<string> = ['MANAGER', 'OWNER'];
 
 /** Returns true if the given POS role grants access to the inventory section. */
 export function canAccessInventory(posRole?: string | null): boolean {
-  if (!posRole) return false;
+  if (!posRole) return true;
   return INVENTORY_ACCESS_ROLES.includes(posRole);
 }
 

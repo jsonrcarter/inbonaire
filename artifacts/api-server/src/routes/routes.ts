@@ -11690,7 +11690,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         const business = await storage.getBusiness(requestedBusinessId);
         const isOwner = business?.ownerId === req.user!.id;
         const hasAccess = businessAccount && businessAccount.businessId === requestedBusinessId;
+        // Allow active clocked-in employees too
+        let isClockedIn = false;
         if (!isOwner && !hasAccess) {
+          const session = await storage.getActiveClockSessionForBusiness(req.user!.id, requestedBusinessId);
+          isClockedIn = !!session;
+        }
+        if (!isOwner && !hasAccess && !isClockedIn) {
           return res.status(403).json({ error: 'Not authorized for this business' });
         }
       }
@@ -11715,18 +11721,25 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const userRole = (req.user as any)?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        let businessId: number | undefined;
         const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-        if (!businessAccount) {
+        if (businessAccount) {
+          businessId = businessAccount.businessId;
+        } else {
+          const session = await storage.getActiveClockSession(req.user!.id);
+          if (session) businessId = session.businessId;
+        }
+        if (!businessId) {
           return res.status(403).json({ error: 'No business account found' });
         }
         // Verify the item actually belongs to this user's business
-        const existingItem = await storage.getInventoryItem(businessAccount.businessId, itemId);
+        const existingItem = await storage.getInventoryItem(businessId, itemId);
         if (!existingItem) {
           return res.status(403).json({ error: 'Item not found or not authorized' });
         }
       }
       const item = await storage.updateInventoryItem(itemId, req.body);
-      const businessId = item.businessId || 0;
+      const updatedBusinessId = item.businessId || 0;
       // Sync linked product stock based on inventory quantity
       if (typeof req.body.currentStock === 'number') {
         try {
@@ -11741,7 +11754,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       // Broadcast real-time sync update (authoritative businessId from persisted item)
-      syncManager.syncInventoryUpdated(businessId, { action: 'updated', item });
+      syncManager.syncInventoryUpdated(updatedBusinessId, { action: 'updated', item });
       res.json(item);
     } catch (error) {
       logRouteError('Error updating inventory item via shortcut', error, req);
@@ -11755,13 +11768,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(itemId)) {
         return res.status(400).json({ error: 'Invalid item ID' });
       }
+      let businessId: number | undefined;
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount) {
+      if (businessAccount) {
+        businessId = businessAccount.businessId;
+      } else {
+        const session = await storage.getActiveClockSession(req.user!.id);
+        if (session) businessId = session.businessId;
+      }
+      if (!businessId) {
         return res.status(403).json({ error: 'No business account found' });
       }
-      await storage.deleteInventoryItem(businessAccount.businessId, itemId);
+      await storage.deleteInventoryItem(businessId, itemId);
       // Broadcast real-time sync update
-      syncManager.syncInventoryUpdated(businessAccount.businessId, { action: 'deleted', itemId });
+      syncManager.syncInventoryUpdated(businessId, { action: 'deleted', itemId });
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting inventory item via shortcut', error, req);
@@ -11771,11 +11791,18 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/business/inventory', authMiddleware, async (req, res) => {
     try {
+      let businessId: number | undefined;
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
-      if (!businessAccount) {
+      if (businessAccount) {
+        businessId = businessAccount.businessId;
+      } else {
+        const session = await storage.getActiveClockSession(req.user!.id);
+        if (session) businessId = session.businessId;
+      }
+      if (!businessId) {
         return res.json([]);
       }
-      const items = await storage.getInventoryItems(businessAccount.businessId);
+      const items = await storage.getInventoryItems(businessId);
       res.json(items || []);
     } catch (error) {
       logRouteError('Error fetching inventory via shortcut', error, req);
@@ -29163,34 +29190,46 @@ The image must be print-ready and commercially polished. Do not include any spel
     token: z.string().min(1)
   });
 
-  // Helper to parse and validate deterministic clock QR codes
-  function parseDeterministicClockQR(token: string): { valid: boolean; businessId?: number; type?: 'CLOCK_IN' | 'CLOCK_OUT'; error?: string } {
+  // Helper to parse and validate deterministic clock QR codes.
+  // Validation applies the per-business rotation offset persisted on the
+  // business record so that "Regenerate" actually invalidates the prior QR.
+  async function parseDeterministicClockQR(token: string): Promise<{ valid: boolean; businessId?: number; type?: 'CLOCK_IN' | 'CLOCK_OUT'; error?: string }> {
     // Format: INBONAIRE-CLOCK_IN-{businessId}-{year}-{cycle} or INBONAIRE-CLOCK_OUT-{businessId}-{year}-{cycle}
     const match = token.match(/^INBONAIRE-(CLOCK_IN|CLOCK_OUT)-(\d+)-(\d{4})-(\d+)$/);
     if (!match) {
       return { valid: false, error: 'Invalid QR code format' };
     }
-    
+
     const [, type, businessIdStr, yearStr, cycleStr] = match;
     const businessId = parseInt(businessIdStr);
     const year = parseInt(yearStr);
     const cycle = parseInt(cycleStr);
-    
-    // Validate the cycle is current (allow 1 cycle tolerance for edge cases)
+
     const now = new Date();
     const currentYear = now.getFullYear();
-    const startOfYear = new Date(currentYear, 0, 1);
-    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
-    const currentCycle = Math.floor(dayOfYear / 25);
-    
+
     if (year !== currentYear) {
       return { valid: false, error: 'QR code has expired (wrong year)' };
     }
-    
-    if (Math.abs(cycle - currentCycle) > 1) {
+
+    const business = await storage.getBusiness(businessId);
+    if (!business) {
+      return { valid: false, error: 'Unknown business for this QR code' };
+    }
+
+    const startOfYear = new Date(currentYear, 0, 1);
+    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
+    const baseCycle = Math.floor(dayOfYear / 25);
+    const offset = (business as any).clockQrOffset || 0;
+    const expectedCycle = baseCycle + offset;
+
+    // Only the current cycle is valid. Older cycles (including offset 0 after a
+    // regenerate that pushed the offset forward) must be rejected so that QR
+    // rotation actually revokes previously displayed codes.
+    if (cycle !== expectedCycle) {
       return { valid: false, error: 'QR code has expired. Please use the current QR code.' };
     }
-    
+
     return { valid: true, businessId, type: type as 'CLOCK_IN' | 'CLOCK_OUT' };
   }
 
@@ -29205,7 +29244,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       // First try parsing as deterministic clock QR
-      const deterministicResult = parseDeterministicClockQR(token);
+      const deterministicResult = await parseDeterministicClockQR(token);
       
       let businessId: number;
       let actionType: 'CLOCK_IN' | 'CLOCK_OUT' | null = null;
@@ -29283,6 +29322,19 @@ The image must be print-ready and commercially polished. Do not include any spel
           businessName: business?.name
         });
         broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
+        // Notify the business owner so the Time Record Corrections list refreshes in near real time
+        if (business?.ownerId) {
+          broadcastToUser(business.ownerId, {
+            type: 'teams:clock-update',
+            data: {
+              businessId,
+              employeeId: employee.id,
+              userId,
+              action: 'CLOCK_OUT',
+              sessionId: endedSession.id,
+            },
+          });
+        }
       } else {
         // Check if user is clocked into another business
         const otherSession = await storage.getActiveClockSession(userId);
@@ -29350,6 +29402,19 @@ The image must be print-ready and commercially polished. Do not include any spel
             }
           }
         });
+        // Notify the business owner so the Time Record Corrections list refreshes in near real time
+        if (business?.ownerId) {
+          broadcastToUser(business.ownerId, {
+            type: 'teams:clock-update',
+            data: {
+              businessId,
+              employeeId: employee.id,
+              userId,
+              action: 'CLOCK_IN',
+              sessionId: newSession.id,
+            },
+          });
+        }
       }
     } catch (error: any) {
       logRouteError('Error processing clock scan', error, req);
@@ -29357,46 +29422,73 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Manual clock out (if user can't scan QR)
-  app.post('/api/teams/clock-out', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+  // Manager/Owner force clock-out (employee must scan QR for self clock-out)
+  app.post('/api/business/staff/clock-sessions/:sessionId/force-clock-out', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const session = await storage.getActiveClockSession(userId);
-      
-      if (!session) {
-        return res.status(400).json({ error: 'You are not currently clocked in' });
+      const sessionId = parseInt(req.params.sessionId);
+      if (isNaN(sessionId)) return res.status(400).json({ error: 'Invalid session ID' });
+
+      const session = await storage.getClockSession(sessionId);
+      if (!session) return res.status(404).json({ error: 'Session not found' });
+
+      const business = await storage.getBusiness(session.businessId);
+      if (!business) return res.status(404).json({ error: 'Business not found' });
+
+      // Verify caller is owner or manager of this business
+      let hasAccess = business.ownerId === userId;
+      if (!hasAccess) {
+        const emp = await storage.getBusinessEmployeeByUserId(session.businessId, userId);
+        if (emp && ['MANAGER', 'OWNER'].includes(emp.posRole || '')) {
+          hasAccess = true;
+        }
+      }
+      if (!hasAccess) {
+        return res.status(403).json({ error: 'Only managers or owners can force clock out employees' });
       }
 
-      const employee = await storage.getBusinessEmployee(session.employeeId);
-      const business = await storage.getBusiness(session.businessId);
-      
-      const endedSession = await storage.endClockSession(session.id);
+      if (!session.isActive) {
+        return res.status(400).json({ error: 'Session is already ended' });
+      }
 
-      // Create time record
+      const endedSession = await storage.endClockSession(session.id);
       await storage.createEmployeeTimeRecord({
         employeeId: session.employeeId,
         businessId: session.businessId,
-        userId: userId,
+        userId: session.userId,
         recordType: 'CLOCK_OUT',
         timestamp: new Date(),
-        notes: 'Manual clock out'
+        notes: 'Force clock out by manager'
       });
 
       res.json({
-        action: 'CLOCK_OUT',
-        message: 'You have been clocked out successfully',
+        action: 'FORCE_CLOCK_OUT',
+        message: 'Employee has been clocked out successfully',
         session: {
           id: endedSession.id,
           totalMinutes: endedSession.totalMinutes,
           clockInTime: endedSession.clockInTime,
           clockOutTime: endedSession.clockOutTime
         },
-        businessName: business?.name
+        employeeId: session.employeeId,
+        forcedBy: userId
       });
-      broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
+      broadcastToUser(session.userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
+      if (business.ownerId) {
+        broadcastToUser(business.ownerId, {
+          type: 'teams:clock-update',
+          data: {
+            businessId: session.businessId,
+            employeeId: session.employeeId,
+            userId: session.userId,
+            action: 'FORCE_CLOCK_OUT',
+            sessionId: endedSession.id,
+          },
+        });
+      }
     } catch (error: any) {
-      logRouteError('Error clocking out', error, req);
-      res.status(500).json({ error: 'Failed to clock out' });
+      logRouteError('Error force clocking out', error, req);
+      res.status(500).json({ error: 'Failed to force clock out employee' });
     }
   });
 
@@ -29514,7 +29606,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         capabilities: {
           pos: true,
           orders: true,
-          inventory: employee?.posRole ? ['MANAGER', 'OWNER'].includes(employee.posRole) : false,
+          inventory: true,
           myPeople: employee?.posRole ? ['MANAGER', 'OWNER'].includes(employee.posRole) : false
         }
       });
@@ -30821,19 +30913,17 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Helper function to generate deterministic clock QR codes with 25-day rotation
-  // Per-business QR rotation offsets (in-memory, resets on server restart)
-  const clockQrOffsets = new Map<number, number>();
-
-  function generateDeterministicClockQR(businessId: number, type: 'CLOCK_IN' | 'CLOCK_OUT'): string {
+  // Helper function to generate deterministic clock QR codes with 25-day rotation.
+  // Rotation offset is persisted on the business row so it survives server
+  // restarts and so regenerated tokens stay in sync with the validator.
+  function generateDeterministicClockQR(businessId: number, type: 'CLOCK_IN' | 'CLOCK_OUT', offset: number): string {
     const now = new Date();
     const startOfYear = new Date(now.getFullYear(), 0, 1);
     const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
     const baseCycle = Math.floor(dayOfYear / 25); // Rotates every 25 days
-    const offset = clockQrOffsets.get(businessId) || 0;
-    const cycleNumber = baseCycle + offset;
+    const cycleNumber = baseCycle + (offset || 0);
     const year = now.getFullYear();
-    
+
     // Create deterministic token: INBONAIRE-{TYPE}-{BUSINESS_ID}-{YEAR}-{CYCLE}
     return `INBONAIRE-${type}-${businessId}-${year}-${cycleNumber}`;
   }
@@ -30845,8 +30935,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!business) {
         return res.status(404).json({ error: 'Business not found' });
       }
-      const current = clockQrOffsets.get(business.id) || 0;
-      clockQrOffsets.set(business.id, current + 1);
+      const current = (business as any).clockQrOffset || 0;
+      await storage.updateBusiness(business.id, { clockQrOffset: current + 1 } as any);
       res.json({ success: true, message: 'QR codes regenerated' });
     } catch (error: any) {
       logRouteError('Error regenerating clock QR', error, req);
@@ -30863,8 +30953,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       // Generate deterministic QR codes - always available, rotate every 25 days
-      const clockInToken = generateDeterministicClockQR(business.id, 'CLOCK_IN');
-      const clockOutToken = generateDeterministicClockQR(business.id, 'CLOCK_OUT');
+      const offset = (business as any).clockQrOffset || 0;
+      const clockInToken = generateDeterministicClockQR(business.id, 'CLOCK_IN', offset);
+      const clockOutToken = generateDeterministicClockQR(business.id, 'CLOCK_OUT', offset);
       
       // Calculate days until next rotation
       const now = new Date();
