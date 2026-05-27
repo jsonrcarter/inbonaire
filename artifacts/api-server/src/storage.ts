@@ -782,6 +782,8 @@ export interface IStorage {
   getBusinessStaff(businessId: number): Promise<BusinessStaff[]>;
   getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined>;
   getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined>;
+  getStaffMemberByLinkedEmployee(linkedEmployeeId: number): Promise<BusinessStaff | undefined>;
+  getBookingsByStaffMember(staffId: number): Promise<any[]>;
   createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff>;
   updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff>;
   deleteBusinessStaff(id: number): Promise<void>;
@@ -9742,6 +9744,26 @@ export class DatabaseStorage {
 
   async deleteBusinessStaff(id: number): Promise<void> {
     await db.delete(businessStaff).where(eq(businessStaff.id, id));
+  }
+
+  async getStaffMemberByLinkedEmployee(linkedEmployeeId: number): Promise<BusinessStaff | undefined> {
+    const [staff] = await db.select().from(businessStaff)
+      .where(eq(businessStaff.linkedEmployeeId, linkedEmployeeId))
+      .limit(1);
+    return staff || undefined;
+  }
+
+  async getBookingsByStaffMember(staffId: number): Promise<any[]> {
+    const now = new Date();
+    const rows = await db.select().from(bookings)
+      .where(
+        and(
+          eq(bookings.staffId, staffId),
+          gt(bookings.endTime, now)
+        )
+      )
+      .orderBy(bookings.startTime);
+    return rows;
   }
 
   // Business Booking Settings methods

@@ -1,5 +1,6 @@
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import jsQR from "jsqr";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,7 +27,14 @@ import {
   Target,
   Award,
   ScanLine,
-  X
+  X,
+  BookOpen,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  User as UserIcon,
+  ToggleLeft,
+  ToggleRight
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -500,6 +508,325 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
   );
 }
 
+interface StaffRecord {
+  id: number;
+  businessId: number;
+  name: string;
+  weeklySchedule: Array<{ dayOfWeek: number; startTime: string; endTime: string; isOff: boolean }> | null;
+}
+
+interface StaffBooking {
+  id: number;
+  startTime: string;
+  endTime: string;
+  status: string;
+  serviceName: string | null;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+}
+
+export function EmployeeMyBookingsWidget() {
+  const { toast } = useToast();
+  const [showScanner, setShowScanner] = useState(false);
+  const [scannedBookingId, setScannedBookingId] = useState<number | null>(null);
+  const [scannedBooking, setScannedBooking] = useState<StaffBooking | null>(null);
+  const [scanError, setScanError] = useState("");
+  const [isUnavailableToday, setIsUnavailableToday] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const scannedRef = useRef(false);
+  const [isScanning, setIsScanning] = useState(false);
+
+  const { data: staffRecord } = useQuery<StaffRecord | null>({
+    queryKey: ["/api/teams/my-staff-record"],
+    queryFn: async () => {
+      const res = await fetch('/api/teams/my-staff-record', { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  const { data: myBookings = [], refetch: refetchBookings } = useQuery<StaffBooking[]>({
+    queryKey: [`/api/staff/${staffRecord?.id}/bookings`],
+    queryFn: async () => {
+      if (!staffRecord?.id) return [];
+      const res = await fetch(`/api/staff/${staffRecord.id}/bookings`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!staffRecord?.id,
+  });
+
+  const confirmArrivalMutation = useMutation({
+    mutationFn: async (bookingId: number) => {
+      const res = await apiRequest("PATCH", `/api/bookings/${bookingId}/confirm-arrival`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Arrival confirmed!" });
+      setScannedBookingId(null);
+      setScannedBooking(null);
+      setShowScanner(false);
+      refetchBookings();
+    },
+    onError: () => toast({ title: "Failed to confirm arrival", variant: "destructive" }),
+  });
+
+  const toggleUnavailableMutation = useMutation({
+    mutationFn: async (unavailable: boolean) => {
+      if (!staffRecord?.id) throw new Error("No staff record");
+      const schedule = (staffRecord.weeklySchedule ?? []).map(d => {
+        const today = new Date().getDay();
+        if (d.dayOfWeek === today) return { ...d, isOff: unavailable };
+        return d;
+      });
+      const res = await apiRequest("PATCH", `/api/staff/${staffRecord.id}`, { weeklySchedule: schedule });
+      return res.json();
+    },
+    onSuccess: (_, unavailable) => {
+      setIsUnavailableToday(unavailable);
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/my-staff-record"] });
+      toast({ title: unavailable ? "Marked as unavailable today" : "Marked as available today" });
+    },
+  });
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+    }
+    setIsScanning(false);
+  }, []);
+
+  const startScanning = useCallback(async () => {
+    scannedRef.current = false;
+    setScanError("");
+    setScannedBookingId(null);
+    setScannedBooking(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      setIsScanning(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+      const scan = () => {
+        if (!videoRef.current || !canvasRef.current || scannedRef.current) return;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height);
+            if (code?.data) {
+              scannedRef.current = true;
+              stopCamera();
+              const match = code.data.match(/^booking:(\d+)$/);
+              if (match) {
+                const bId = parseInt(match[1]);
+                setScannedBookingId(bId);
+                const found = myBookings.find(b => b.id === bId) || null;
+                setScannedBooking(found);
+              } else {
+                setScanError("Invalid QR code — not a booking check-in code");
+              }
+              return;
+            }
+          }
+        }
+        animationRef.current = requestAnimationFrame(scan);
+      };
+      animationRef.current = requestAnimationFrame(scan);
+    } catch {
+      setScanError("Camera access denied. Please allow camera permission and try again.");
+    }
+  }, [myBookings, stopCamera]);
+
+  useEffect(() => {
+    if (showScanner) startScanning();
+    else stopCamera();
+    return () => stopCamera();
+  }, [showScanner, startScanning, stopCamera]);
+
+  React.useEffect(() => {
+    if (staffRecord?.weeklySchedule) {
+      const today = new Date().getDay();
+      const todayEntry = staffRecord.weeklySchedule.find(d => d.dayOfWeek === today);
+      setIsUnavailableToday(todayEntry?.isOff ?? false);
+    }
+  }, [staffRecord]);
+
+  if (!staffRecord) return null;
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'CONFIRMED': return 'bg-green-100 text-green-800';
+      case 'CANCELLED': return 'bg-red-100 text-red-800';
+      default: return 'bg-yellow-100 text-yellow-800';
+    }
+  };
+
+  return (
+    <>
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <BookOpen className="h-4 w-4" />
+              My Bookings
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleUnavailableMutation.mutate(!isUnavailableToday)}
+                disabled={toggleUnavailableMutation.isPending}
+                className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-full border transition-colors ${
+                  isUnavailableToday
+                    ? "bg-red-50 text-red-700 border-red-200"
+                    : "bg-green-50 text-green-700 border-green-200"
+                }`}
+              >
+                {isUnavailableToday ? <ToggleRight className="h-3.5 w-3.5" /> : <ToggleLeft className="h-3.5 w-3.5" />}
+                {isUnavailableToday ? "Unavailable today" : "Available today"}
+              </button>
+            </div>
+          </div>
+          <CardDescription>Your upcoming appointments</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {myBookings.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center gap-2">
+              <BookOpen className="h-10 w-10 text-muted-foreground/40" />
+              <p className="text-sm text-muted-foreground">No upcoming appointments</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {myBookings.map(b => (
+                <div key={b.id} className="p-3 border rounded-lg space-y-1">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium">{b.serviceName || "Appointment"}</p>
+                    <Badge className={`text-xs ${getStatusColor(b.status)}`} variant="outline">
+                      {b.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(b.startTime), "EEE, MMM d · h:mm a")}
+                    {b.endTime && ` – ${format(new Date(b.endTime), "h:mm a")}`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    <UserIcon className="h-3 w-3 inline mr-1" />
+                    {b.fullName.split(' ')[0]}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full gap-2 mt-2"
+            onClick={() => setShowScanner(true)}
+          >
+            <Camera className="h-4 w-4" />
+            Scan Check-in QR
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* QR Scanner Dialog */}
+      <Dialog open={showScanner} onOpenChange={(open) => { if (!open) { setShowScanner(false); stopCamera(); setScannedBookingId(null); setScannedBooking(null); setScanError(""); } }}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Camera className="h-5 w-5" />
+              Scan Customer QR Code
+            </DialogTitle>
+          </DialogHeader>
+
+          {!scannedBookingId && !scanError && (
+            <div className="space-y-3">
+              <div className="relative rounded-lg overflow-hidden bg-black aspect-square">
+                <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
+                <canvas ref={canvasRef} className="hidden" />
+                {!isScanning && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="text-white text-sm">Starting camera...</div>
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-center text-muted-foreground">Point at the customer's booking QR code</p>
+            </div>
+          )}
+
+          {scanError && (
+            <div className="space-y-3">
+              <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-center">
+                <p className="text-sm text-red-700">{scanError}</p>
+              </div>
+              <Button variant="outline" className="w-full" onClick={() => { setScanError(""); setShowScanner(false); setTimeout(() => setShowScanner(true), 100); }}>
+                Try Again
+              </Button>
+            </div>
+          )}
+
+          {scannedBookingId && (
+            <div className="space-y-4">
+              {scannedBooking ? (
+                <>
+                  <div className="p-4 bg-muted/50 rounded-lg space-y-2">
+                    <p className="text-xs text-muted-foreground">Booking #{scannedBookingId}</p>
+                    <p className="font-semibold">{scannedBooking.serviceName || "Appointment"}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {format(new Date(scannedBooking.startTime), "MMMM d, yyyy · h:mm a")}
+                    </p>
+                    <div className="border-t pt-2 mt-2 space-y-1">
+                      <p className="text-sm font-medium">{scannedBooking.fullName}</p>
+                      <p className="text-xs text-muted-foreground">{scannedBooking.phone}</p>
+                      {scannedBooking.email && <p className="text-xs text-muted-foreground">{scannedBooking.email}</p>}
+                      {scannedBooking.notes && <p className="text-xs text-muted-foreground italic">"{scannedBooking.notes}"</p>}
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full gap-2 bg-green-600 hover:bg-green-700"
+                    onClick={() => confirmArrivalMutation.mutate(scannedBookingId)}
+                    disabled={confirmArrivalMutation.isPending}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {confirmArrivalMutation.isPending ? "Confirming..." : "Confirm Arrival"}
+                  </Button>
+                </>
+              ) : (
+                <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-center space-y-2">
+                  <p className="text-sm font-medium">Booking #{scannedBookingId}</p>
+                  <p className="text-xs text-muted-foreground">This booking isn't assigned to you. Contact your manager.</p>
+                </div>
+              )}
+              <Button variant="outline" className="w-full" onClick={() => { setScannedBookingId(null); setScannedBooking(null); setScanError(""); setShowScanner(false); setTimeout(() => setShowScanner(true), 100); }}>
+                Scan Again
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function EmployeeDashboardSection({ posRole }: { posRole?: string }) {
   return (
     <div className="space-y-6">
@@ -513,6 +840,8 @@ export function EmployeeDashboardSection({ posRole }: { posRole?: string }) {
         <EmployeeScheduleWidget />
         <EmployeePerformanceWidget />
       </div>
+
+      <EmployeeMyBookingsWidget />
 
       <EmployeeQuickActions permissions={['orders']} posRole={posRole} />
     </div>

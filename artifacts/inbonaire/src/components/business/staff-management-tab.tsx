@@ -115,12 +115,22 @@ type StaffDaySchedule = {
 interface BookingStaffMember {
   id: number;
   businessId: number;
+  linkedEmployeeId: number | null;
   name: string;
   email: string | null;
   phone: string | null;
+  profilePhoto: string | null;
+  services: number[] | null;
   isActive: boolean;
   weeklySchedule: StaffDaySchedule[] | null;
   createdAt: string;
+}
+
+interface BusinessServiceItem {
+  id: number;
+  name: string;
+  duration: number;
+  price: string | null;
 }
 
 const DEFAULT_WEEK: StaffDaySchedule[] = DAYS_OF_WEEK.map((_, i) => ({
@@ -174,8 +184,32 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   // Booking staff state
   const [showAddBookingStaff, setShowAddBookingStaff] = React.useState(false);
   const [editingBookingStaff, setEditingBookingStaff] = React.useState<BookingStaffMember | null>(null);
-  const [bookingStaffForm, setBookingStaffForm] = React.useState({ name: "", email: "", phone: "" });
+  const [bookingStaffForm, setBookingStaffForm] = React.useState({ name: "", phone: "" });
   const [editingSchedule, setEditingSchedule] = React.useState<StaffDaySchedule[]>(DEFAULT_WEEK);
+  const [addSchedule, setAddSchedule] = React.useState<StaffDaySchedule[]>(DEFAULT_WEEK);
+  const [addLinkedEmployee, setAddLinkedEmployee] = React.useState<{ id: number; name: string; photo: string | null } | null>(null);
+  const [addServices, setAddServices] = React.useState<number[]>([]);
+  const [editLinkedEmployee, setEditLinkedEmployee] = React.useState<{ id: number; name: string; photo: string | null } | null>(null);
+  const [editServices, setEditServices] = React.useState<number[]>([]);
+  const [showAddEmployeePicker, setShowAddEmployeePicker] = React.useState(false);
+  const [showEditEmployeePicker, setShowEditEmployeePicker] = React.useState(false);
+  const [employeeSearch, setEmployeeSearch] = React.useState("");
+
+  // Business services for multi-select in booking staff form
+  const { data: businessServicesList = [] } = useQuery<BusinessServiceItem[]>({
+    queryKey: [`/api/business/${effectiveBusinessId}/services`],
+    queryFn: async () => {
+      if (!effectiveBusinessId) return [];
+      const res = await fetch(`/api/business/${effectiveBusinessId}/services`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!effectiveBusinessId,
+  });
+
+  const toggleService = (id: number, current: number[], setter: (v: number[]) => void) => {
+    setter(current.includes(id) ? current.filter(s => s !== id) : [...current, id]);
+  };
 
   // Booking staff queries & mutations
   const { data: bookingStaff = [], isLoading: bookingStaffLoading } = useQuery<BookingStaffMember[]>({
@@ -190,14 +224,18 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   });
 
   const createBookingStaffMutation = useMutation({
-    mutationFn: async (data: { name: string; email?: string; phone?: string }) => {
+    mutationFn: async (data: { name: string; phone?: string; linkedEmployeeId?: number; profilePhoto?: string; services?: number[]; weeklySchedule?: StaffDaySchedule[] }) => {
       const res = await apiRequest("POST", `/api/business/${effectiveBusinessId}/staff`, data);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/business/${effectiveBusinessId}/staff`] });
       setShowAddBookingStaff(false);
-      setBookingStaffForm({ name: "", email: "", phone: "" });
+      setBookingStaffForm({ name: "", phone: "" });
+      setAddLinkedEmployee(null);
+      setAddServices([]);
+      setAddSchedule(DEFAULT_WEEK);
+      setShowAddEmployeePicker(false);
       toast({ title: "Staff member added" });
     },
     onError: () => toast({ title: "Failed to add staff member", variant: "destructive" }),
@@ -242,10 +280,22 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
 
   const openEditBookingStaff = (member: BookingStaffMember) => {
     setEditingBookingStaff(member);
-    setBookingStaffForm({ name: member.name, email: member.email || "", phone: member.phone || "" });
+    setBookingStaffForm({ name: member.name, phone: member.phone || "" });
     const existing = member.weeklySchedule ?? [];
     const merged = DEFAULT_WEEK.map(def => existing.find(e => e.dayOfWeek === def.dayOfWeek) ?? def);
     setEditingSchedule(merged);
+    setEditServices(member.services ?? []);
+    if (member.linkedEmployeeId) {
+      const emp = employees.find(e => e.id === member.linkedEmployeeId);
+      setEditLinkedEmployee(emp ? { id: emp.id, name: emp.user?.fullName || emp.user?.username || "", photo: emp.user?.profilePicture || null } : null);
+    } else {
+      setEditLinkedEmployee(null);
+    }
+    setShowEditEmployeePicker(false);
+  };
+
+  const updateAddDaySchedule = (dayOfWeek: number, patch: Partial<StaffDaySchedule>) => {
+    setAddSchedule(prev => prev.map(d => d.dayOfWeek === dayOfWeek ? { ...d, ...patch } : d));
   };
 
   const updateDaySchedule = (dayOfWeek: number, patch: Partial<StaffDaySchedule>) => {
@@ -875,7 +925,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                   Manage the staff members customers can choose when booking appointments. Set their weekly availability so only real open slots are shown.
                 </CardDescription>
               </div>
-              <Button onClick={() => { setBookingStaffForm({ name: "", email: "", phone: "" }); setShowAddBookingStaff(true); }}>
+              <Button onClick={() => { setBookingStaffForm({ name: "", phone: "" }); setAddLinkedEmployee(null); setAddServices([]); setAddSchedule(DEFAULT_WEEK); setShowAddBookingStaff(true); }}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Staff
               </Button>
@@ -892,12 +942,19 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
               <div className="space-y-3">
                 {bookingStaff.map((member) => {
                   const schedule = member.weeklySchedule ?? [];
+                  const memberServiceNames = (member.services ?? [])
+                    .map(sId => businessServicesList.find(s => s.id === sId)?.name)
+                    .filter(Boolean) as string[];
                   return (
                     <div key={member.id} className="border rounded-lg p-4">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                            <UserIcon className="h-5 w-5 text-primary" />
+                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                            {member.profilePhoto ? (
+                              <img src={member.profilePhoto} alt={member.name} className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                            ) : (
+                              <UserIcon className="h-5 w-5 text-primary" />
+                            )}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -906,20 +963,22 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                                 {member.isActive ? "Active" : "Inactive"}
                               </Badge>
                             </div>
-                            <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
-                              {member.email && (
-                                <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                  <Mail className="h-3 w-3" />{member.email}
-                                </p>
-                              )}
-                              {member.phone && (
-                                <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                  <Phone className="h-3 w-3" />{member.phone}
-                                </p>
-                              )}
-                            </div>
+                            {member.phone && (
+                              <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                <Phone className="h-3 w-3" />{member.phone}
+                              </p>
+                            )}
+                            {memberServiceNames.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {memberServiceNames.map(name => (
+                                  <Badge key={name} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-400 dark:border-blue-800">
+                                    {name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
                             {schedule.length > 0 ? (
-                              <div className="flex flex-wrap gap-1 mt-2">
+                              <div className="flex flex-wrap gap-1 mt-1.5">
                                 {schedule.map(d => (
                                   <Badge
                                     key={d.dayOfWeek}
@@ -938,8 +997,8 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                         </div>
                         <div className="flex gap-1 shrink-0">
                           <Button variant="outline" size="sm" onClick={() => openEditBookingStaff(member)} className="gap-1.5">
-                            <Calendar className="h-3.5 w-3.5" />
-                            Edit Schedule
+                            <Edit className="h-3.5 w-3.5" />
+                            Edit
                           </Button>
                           <Button
                             variant="ghost"
@@ -962,32 +1021,106 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
       )}
 
       {/* Add Booking Staff Dialog */}
-      <Dialog open={showAddBookingStaff} onOpenChange={setShowAddBookingStaff}>
-        <DialogContent>
+      <Dialog open={showAddBookingStaff} onOpenChange={(open) => {
+        setShowAddBookingStaff(open);
+        if (!open) { setShowAddEmployeePicker(false); setEmployeeSearch(""); }
+      }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Booking Staff Member</DialogTitle>
             <DialogDescription>
-              Add a staff member that customers can choose when booking appointments.
+              Link a team member so customers can choose them when booking. Set their services and weekly availability.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* Employee picker */}
             <div className="space-y-2">
-              <Label>Name *</Label>
+              <Label>Team Member *</Label>
+              {addLinkedEmployee ? (
+                <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                    {addLinkedEmployee.photo ? (
+                      <img src={addLinkedEmployee.photo} alt={addLinkedEmployee.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <UserIcon className="h-5 w-5 text-primary" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{addLinkedEmployee.name}</p>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => { setAddLinkedEmployee(null); setBookingStaffForm({ ...bookingStaffForm, name: "" }); }}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start gap-2"
+                  onClick={() => { setShowAddEmployeePicker(!showAddEmployeePicker); setEmployeeSearch(""); }}
+                >
+                  <UserIcon className="h-4 w-4 text-muted-foreground" />
+                  Choose Team Member
+                </Button>
+              )}
+              {showAddEmployeePicker && (
+                <div className="border rounded-lg p-2 bg-background shadow-sm">
+                  <Input
+                    placeholder="Search employees..."
+                    value={employeeSearch}
+                    onChange={(e) => setEmployeeSearch(e.target.value)}
+                    className="mb-2 h-8"
+                    autoFocus
+                  />
+                  <ScrollArea className="h-40">
+                    <div className="space-y-1">
+                      {employees
+                        .filter(emp => (emp.user?.fullName || emp.user?.username || "").toLowerCase().includes(employeeSearch.toLowerCase()))
+                        .map(emp => (
+                          <button
+                            key={emp.id}
+                            type="button"
+                            className="w-full flex items-center gap-3 p-2 rounded hover:bg-muted text-left transition-colors"
+                            onClick={() => {
+                              const name = emp.user?.fullName || emp.user?.username || "";
+                              const photo = emp.user?.profilePicture || null;
+                              setAddLinkedEmployee({ id: emp.id, name, photo });
+                              setBookingStaffForm({ ...bookingStaffForm, name });
+                              setShowAddEmployeePicker(false);
+                            }}
+                          >
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                              {emp.user?.profilePicture ? (
+                                <img src={emp.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <UserIcon className="h-4 w-4 text-primary" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium">{emp.user?.fullName || emp.user?.username}</p>
+                              <p className="text-xs text-muted-foreground">{emp.position}</p>
+                            </div>
+                          </button>
+                        ))}
+                      {employees.filter(emp => (emp.user?.fullName || emp.user?.username || "").toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">No employees found</p>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </div>
+              )}
+            </div>
+
+            {/* Display name (auto-filled, editable) */}
+            <div className="space-y-2">
+              <Label>Display Name *</Label>
               <Input
-                placeholder="e.g., Maria Santos"
+                placeholder="Name shown to customers"
                 value={bookingStaffForm.name}
                 onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, name: e.target.value })}
               />
             </div>
-            <div className="space-y-2">
-              <Label>Email (optional)</Label>
-              <Input
-                type="email"
-                placeholder="staff@example.com"
-                value={bookingStaffForm.email}
-                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, email: e.target.value })}
-              />
-            </div>
+
+            {/* Phone */}
             <div className="space-y-2">
               <Label>Phone (optional)</Label>
               <Input
@@ -996,14 +1129,81 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
                 onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, phone: e.target.value })}
               />
             </div>
+
+            {/* Services multi-select */}
+            {businessServicesList.length > 0 && (
+              <div className="space-y-2">
+                <Label>Services Offered</Label>
+                <div className="flex flex-wrap gap-2">
+                  {businessServicesList.map(svc => (
+                    <button
+                      key={svc.id}
+                      type="button"
+                      onClick={() => toggleService(svc.id, addServices, setAddServices)}
+                      className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                        addServices.includes(svc.id)
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      {svc.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
+            {/* Weekly schedule grid */}
+            <div className="space-y-3">
+              <p className="text-sm font-medium">Weekly Availability</p>
+              <div className="space-y-2">
+                {addSchedule.map((day) => (
+                  <div key={day.dayOfWeek} className="flex items-center gap-3 py-1">
+                    <div className="w-24 shrink-0">
+                      <span className="text-sm font-medium">{DAYS_OF_WEEK[day.dayOfWeek]}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={!day.isOff}
+                        onCheckedChange={(checked) => updateAddDaySchedule(day.dayOfWeek, { isOff: !checked })}
+                      />
+                      <span className="text-xs text-muted-foreground w-12">{day.isOff ? "Off" : "On"}</span>
+                    </div>
+                    {!day.isOff && (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          value={day.startTime}
+                          onChange={(e) => updateAddDaySchedule(day.dayOfWeek, { startTime: e.target.value })}
+                          className="h-8 w-28 text-sm"
+                        />
+                        <span className="text-muted-foreground text-xs">to</span>
+                        <Input
+                          type="time"
+                          value={day.endTime}
+                          onChange={(e) => updateAddDaySchedule(day.dayOfWeek, { endTime: e.target.value })}
+                          className="h-8 w-28 text-sm"
+                        />
+                      </div>
+                    )}
+                    {day.isOff && <span className="text-xs text-muted-foreground italic">Not available</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddBookingStaff(false)}>Cancel</Button>
             <Button
               onClick={() => createBookingStaffMutation.mutate({
                 name: bookingStaffForm.name,
-                email: bookingStaffForm.email || undefined,
                 phone: bookingStaffForm.phone || undefined,
+                linkedEmployeeId: addLinkedEmployee?.id,
+                profilePhoto: addLinkedEmployee?.photo || undefined,
+                services: addServices.length > 0 ? addServices : undefined,
+                weeklySchedule: addSchedule,
               })}
               disabled={!bookingStaffForm.name.trim() || createBookingStaffMutation.isPending}
             >
@@ -1013,82 +1213,176 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Booking Staff Schedule Dialog */}
-      <Dialog open={!!editingBookingStaff} onOpenChange={(open) => { if (!open) setEditingBookingStaff(null); }}>
-        <DialogContent className="max-w-2xl">
+      {/* Edit Booking Staff Dialog */}
+      <Dialog open={!!editingBookingStaff} onOpenChange={(open) => { if (!open) { setEditingBookingStaff(null); setShowEditEmployeePicker(false); } }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit Staff Schedule — {editingBookingStaff?.name}</DialogTitle>
+            <DialogTitle>Edit Booking Staff — {editingBookingStaff?.name}</DialogTitle>
             <DialogDescription>
-              Set working hours for each day. Customers will only see available time slots within these hours.
+              Update team member, services, and working hours. Customers will only see slots within these hours.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Basic info fields */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Name</Label>
-              <Input
-                value={bookingStaffForm.name}
-                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, name: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Email</Label>
-              <Input
-                type="email"
-                value={bookingStaffForm.email}
-                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, email: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Phone</Label>
-              <Input
-                value={bookingStaffForm.phone}
-                onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, phone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Weekly schedule grid */}
-          <div className="space-y-3">
-            <p className="text-sm font-medium">Weekly Availability</p>
+          <div className="space-y-5">
+            {/* Employee picker */}
             <div className="space-y-2">
-              {editingSchedule.map((day) => (
-                <div key={day.dayOfWeek} className="flex items-center gap-3 py-1">
-                  <div className="w-24 shrink-0">
-                    <span className="text-sm font-medium">{DAYS_OF_WEEK[day.dayOfWeek]}</span>
+              <Label>Team Member</Label>
+              {editLinkedEmployee ? (
+                <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                    {editLinkedEmployee.photo ? (
+                      <img src={editLinkedEmployee.photo} alt={editLinkedEmployee.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <UserIcon className="h-5 w-5 text-primary" />
+                    )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={!day.isOff}
-                      onCheckedChange={(checked) => updateDaySchedule(day.dayOfWeek, { isOff: !checked })}
-                    />
-                    <span className="text-xs text-muted-foreground w-12">{day.isOff ? "Off" : "On"}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{editLinkedEmployee.name}</p>
                   </div>
-                  {!day.isOff && (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="time"
-                        value={day.startTime}
-                        onChange={(e) => updateDaySchedule(day.dayOfWeek, { startTime: e.target.value })}
-                        className="h-8 w-28 text-sm"
-                      />
-                      <span className="text-muted-foreground text-xs">to</span>
-                      <Input
-                        type="time"
-                        value={day.endTime}
-                        onChange={(e) => updateDaySchedule(day.dayOfWeek, { endTime: e.target.value })}
-                        className="h-8 w-28 text-sm"
-                      />
-                    </div>
-                  )}
-                  {day.isOff && (
-                    <span className="text-xs text-muted-foreground italic">Not available</span>
-                  )}
+                  <Button variant="ghost" size="sm" onClick={() => setShowEditEmployeePicker(!showEditEmployeePicker)}>
+                    Change
+                  </Button>
                 </div>
-              ))}
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start gap-2"
+                  onClick={() => { setShowEditEmployeePicker(!showEditEmployeePicker); setEmployeeSearch(""); }}
+                >
+                  <UserIcon className="h-4 w-4 text-muted-foreground" />
+                  Choose Team Member
+                </Button>
+              )}
+              {showEditEmployeePicker && (
+                <div className="border rounded-lg p-2 bg-background shadow-sm">
+                  <Input
+                    placeholder="Search employees..."
+                    value={employeeSearch}
+                    onChange={(e) => setEmployeeSearch(e.target.value)}
+                    className="mb-2 h-8"
+                    autoFocus
+                  />
+                  <ScrollArea className="h-40">
+                    <div className="space-y-1">
+                      {employees
+                        .filter(emp => (emp.user?.fullName || emp.user?.username || "").toLowerCase().includes(employeeSearch.toLowerCase()))
+                        .map(emp => (
+                          <button
+                            key={emp.id}
+                            type="button"
+                            className="w-full flex items-center gap-3 p-2 rounded hover:bg-muted text-left transition-colors"
+                            onClick={() => {
+                              const name = emp.user?.fullName || emp.user?.username || "";
+                              const photo = emp.user?.profilePicture || null;
+                              setEditLinkedEmployee({ id: emp.id, name, photo });
+                              setBookingStaffForm({ ...bookingStaffForm, name });
+                              setShowEditEmployeePicker(false);
+                            }}
+                          >
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                              {emp.user?.profilePicture ? (
+                                <img src={emp.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <UserIcon className="h-4 w-4 text-primary" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium">{emp.user?.fullName || emp.user?.username}</p>
+                              <p className="text-xs text-muted-foreground">{emp.position}</p>
+                            </div>
+                          </button>
+                        ))}
+                      {employees.filter(emp => (emp.user?.fullName || emp.user?.username || "").toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">No employees found</p>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </div>
+              )}
+            </div>
+
+            {/* Basic info */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Display Name</Label>
+                <Input
+                  value={bookingStaffForm.name}
+                  onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Phone</Label>
+                <Input
+                  value={bookingStaffForm.phone}
+                  onChange={(e) => setBookingStaffForm({ ...bookingStaffForm, phone: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* Services multi-select */}
+            {businessServicesList.length > 0 && (
+              <div className="space-y-2">
+                <Label>Services Offered</Label>
+                <div className="flex flex-wrap gap-2">
+                  {businessServicesList.map(svc => (
+                    <button
+                      key={svc.id}
+                      type="button"
+                      onClick={() => toggleService(svc.id, editServices, setEditServices)}
+                      className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                        editServices.includes(svc.id)
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      {svc.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
+            {/* Weekly schedule grid */}
+            <div className="space-y-3">
+              <p className="text-sm font-medium">Weekly Availability</p>
+              <div className="space-y-2">
+                {editingSchedule.map((day) => (
+                  <div key={day.dayOfWeek} className="flex items-center gap-3 py-1">
+                    <div className="w-24 shrink-0">
+                      <span className="text-sm font-medium">{DAYS_OF_WEEK[day.dayOfWeek]}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={!day.isOff}
+                        onCheckedChange={(checked) => updateDaySchedule(day.dayOfWeek, { isOff: !checked })}
+                      />
+                      <span className="text-xs text-muted-foreground w-12">{day.isOff ? "Off" : "On"}</span>
+                    </div>
+                    {!day.isOff && (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          value={day.startTime}
+                          onChange={(e) => updateDaySchedule(day.dayOfWeek, { startTime: e.target.value })}
+                          className="h-8 w-28 text-sm"
+                        />
+                        <span className="text-muted-foreground text-xs">to</span>
+                        <Input
+                          type="time"
+                          value={day.endTime}
+                          onChange={(e) => updateDaySchedule(day.dayOfWeek, { endTime: e.target.value })}
+                          className="h-8 w-28 text-sm"
+                        />
+                      </div>
+                    )}
+                    {day.isOff && (
+                      <span className="text-xs text-muted-foreground italic">Not available</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1097,28 +1391,21 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             <Button
               onClick={() => {
                 if (!editingBookingStaff) return;
-                updateScheduleMutationForBookingStaff.mutate({
+                updateBookingStaffMutation.mutate({
                   id: editingBookingStaff.id,
-                  weeklySchedule: editingSchedule,
+                  data: {
+                    name: bookingStaffForm.name,
+                    phone: bookingStaffForm.phone || null,
+                    linkedEmployeeId: editLinkedEmployee?.id ?? null,
+                    profilePhoto: editLinkedEmployee?.photo ?? null,
+                    services: editServices,
+                    weeklySchedule: editingSchedule,
+                  } as any,
                 });
-                if (
-                  bookingStaffForm.name !== editingBookingStaff.name ||
-                  bookingStaffForm.email !== (editingBookingStaff.email ?? "") ||
-                  bookingStaffForm.phone !== (editingBookingStaff.phone ?? "")
-                ) {
-                  updateBookingStaffMutation.mutate({
-                    id: editingBookingStaff.id,
-                    data: {
-                      name: bookingStaffForm.name,
-                      email: bookingStaffForm.email || null,
-                      phone: bookingStaffForm.phone || null,
-                    },
-                  });
-                }
               }}
-              disabled={updateScheduleMutationForBookingStaff.isPending || updateBookingStaffMutation.isPending}
+              disabled={updateBookingStaffMutation.isPending || updateScheduleMutationForBookingStaff.isPending}
             >
-              {updateScheduleMutationForBookingStaff.isPending ? "Saving..." : "Save Schedule"}
+              {updateBookingStaffMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

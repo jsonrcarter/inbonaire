@@ -6294,17 +6294,35 @@ export default function ProfilePage() {
                   </div>
                 )}
 
+                {/* Staff member info */}
+                {selectedBookingDetail.staffName && (
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+                      {selectedBookingDetail.staffPhoto ? (
+                        <img src={selectedBookingDetail.staffPhoto} alt={selectedBookingDetail.staffName} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-lg">👤</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Your service provider</p>
+                      <p className="text-sm font-medium">{selectedBookingDetail.staffName}</p>
+                    </div>
+                  </div>
+                )}
+
                 {/* QR Code for booking check-in */}
-                <div className="text-center p-4 border rounded-lg bg-muted/30">
-                  <p className="text-xs text-muted-foreground mb-2 font-medium">{t('profile.bookingQrLabel', 'Show at check-in')}</p>
-                  <div className="inline-block p-3 bg-white rounded-lg shadow">
+                <div className="text-center p-4 border-2 border-primary/20 rounded-xl bg-primary/5">
+                  <p className="text-sm font-semibold mb-3 text-primary">Show this to your service provider on arrival</p>
+                  <div className="inline-block p-4 bg-white rounded-xl shadow-md">
                     <QRCodeSVG
                       value={selectedBookingDetail.confirmationCode || `booking:${selectedBookingDetail.id}`}
-                      size={120}
+                      size={160}
+                      level="H"
                     />
                   </div>
                   {selectedBookingDetail.confirmationCode && (
-                    <p className="text-xs text-muted-foreground mt-2 font-mono">{selectedBookingDetail.confirmationCode}</p>
+                    <p className="text-xs text-muted-foreground mt-3 font-mono">{selectedBookingDetail.confirmationCode}</p>
                   )}
                 </div>
 

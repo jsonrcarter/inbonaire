@@ -12595,6 +12595,103 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Get upcoming bookings for a specific booking staff member
+  app.get("/api/staff/:staffId/bookings", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const staffId = parseInt(req.params.staffId);
+      if (isNaN(staffId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const staffMember = await storage.getBusinessStaffMember(staffId);
+      if (!staffMember) return res.status(404).json({ message: "Staff member not found" });
+
+      const user = req.user!;
+      const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      if (!isAdmin) {
+        const business = await storage.getBusiness(staffMember.businessId);
+        const isOwner = business && business.ownerId === user.id;
+        if (!isOwner) {
+          // Check if the requesting user is the linked employee
+          const employee = await storage.getEmployeeByUserId(user.id);
+          const linkedStaff = employee ? await storage.getStaffMemberByLinkedEmployee(employee.id) : null;
+          if (!linkedStaff || linkedStaff.id !== staffId) {
+            return res.status(403).json({ message: "Forbidden" });
+          }
+        }
+      }
+
+      const rows = await storage.getBookingsByStaffMember(staffId);
+      const enriched = await Promise.all(rows.map(async (b) => {
+        const service = await storage.getBusinessService(b.serviceId).catch(() => null);
+        return {
+          id: b.id,
+          startTime: b.startTime,
+          endTime: b.endTime,
+          status: b.status,
+          notes: b.notes,
+          fullName: b.fullName,
+          phone: b.phone,
+          email: b.email,
+          serviceName: service?.name || null,
+          serviceId: b.serviceId,
+          businessId: b.businessId,
+        };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      logRouteError('Error fetching staff bookings', error, req);
+      res.status(500).json({ message: "Failed to fetch bookings" });
+    }
+  });
+
+  // Confirm arrival for a booking (staff-side QR scan)
+  app.patch("/api/bookings/:id/confirm-arrival", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const bookingId = parseInt(req.params.id);
+      if (isNaN(bookingId)) return res.status(400).json({ message: "Invalid ID" });
+
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+      const user = req.user!;
+      const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      if (!isAdmin) {
+        const business = await storage.getBusiness(booking.businessId);
+        const isOwner = business && business.ownerId === user.id;
+        if (!isOwner) {
+          const employee = await storage.getEmployeeByUserId(user.id);
+          const linkedStaff = employee ? await storage.getStaffMemberByLinkedEmployee(employee.id) : null;
+          const isLinkedStaff = linkedStaff && booking.staffId && linkedStaff.id === booking.staffId;
+          if (!isLinkedStaff) {
+            return res.status(403).json({ message: "Forbidden" });
+          }
+        }
+      }
+
+      const updated = await storage.updateBooking(bookingId, { status: 'CONFIRMED' as any });
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error confirming arrival', error, req);
+      res.status(500).json({ message: "Failed to confirm arrival" });
+    }
+  });
+
+  // Get the booking staff record linked to the current authenticated user (employee)
+  app.get("/api/teams/my-staff-record", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
+    try {
+      const employee = await storage.getEmployeeByUserId(req.user!.id);
+      if (!employee) return res.json(null);
+
+      const staffRecord = await storage.getStaffMemberByLinkedEmployee(employee.id);
+      res.json(staffRecord || null);
+    } catch (error) {
+      logRouteError('Error fetching my staff record', error, req);
+      res.status(500).json({ message: "Failed to fetch staff record" });
+    }
+  });
+
   // =====================================================
   // BUSINESS BOOKING SETTINGS API ROUTES
   // =====================================================

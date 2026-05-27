@@ -936,9 +936,12 @@ export const insertBusinessServiceSchema = createInsertSchema(businessServices).
 export const businessStaff = pgTable("business_staff", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
+  linkedEmployeeId: integer("linked_employee_id"),
   name: text("name").notNull(),
   email: text("email"),
   phone: text("phone"),
+  profilePhoto: text("profile_photo"),
+  services: jsonb("services").$type<number[]>(),
   isActive: boolean("is_active").default(true),
   weeklySchedule: jsonb("weekly_schedule").$type<Array<{
     dayOfWeek: number;
