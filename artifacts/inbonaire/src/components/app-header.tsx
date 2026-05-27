@@ -240,6 +240,15 @@ export function AppHeader({
   const handleQrScanSuccess = useCallback(async (rawData: string) => {
     if (!rawData) return;
 
+    // Recognise HTTPS pool share URLs (from QR codes) as well as inbonaire:// deep links
+    const poolUrlMatch = rawData.match(/^https?:\/\/[^\/]+\/pool\/(.+)$/);
+    if (poolUrlMatch) {
+      const code = poolUrlMatch[1];
+      setQrScanOpen(false);
+      navigate(`/pool/${encodeURIComponent(code)}`);
+      return;
+    }
+
     if (rawData.startsWith('inbonaire://pool/')) {
       const code = rawData.replace('inbonaire://pool/', '');
       setQrScanOpen(false);

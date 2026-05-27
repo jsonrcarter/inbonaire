@@ -9640,6 +9640,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Intentionally open to any authenticated user — no friendship check required.
+  // The explicit invite flow (POST /api/pool-shares/:id/invite) is the friend-only path.
   app.post("/api/pool-shares/:id/join", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to join a pool" });

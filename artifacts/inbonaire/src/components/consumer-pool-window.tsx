@@ -95,7 +95,7 @@ export function ConsumerPoolWindow({
   // Generate QR code when pool is available
   useEffect(() => {
     if (pool?.poolCode && !poolQRCode) {
-      const joinUrl = `${window.location.origin}/join-pool/${pool.poolCode}`;
+      const joinUrl = `${window.location.origin}/pool/${pool.poolCode}`;
       QRCode.toDataURL(joinUrl, {
         width: 200,
         margin: 2,
