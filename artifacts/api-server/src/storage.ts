@@ -8305,13 +8305,25 @@ export class DatabaseStorage {
     }
 
     // Sync album cover: most-liked non-hidden photo with >= 3 likes becomes the cover
+    await this.syncAlbumCover(updatedPhoto.albumId, 'like toggle');
+
+    return { liked: existingLike.length === 0, likeCount: updatedPhoto.likeCount };
+  }
+
+  /**
+   * Recomputes and persists the cover photo for an album.
+   * The most-liked non-hidden photo with >= 3 likes wins.
+   * If no qualifying photo exists, coverPhotoUrl is cleared to null
+   * (frontend falls back to the event banner image).
+   */
+  private async syncAlbumCover(albumId: number, context: string): Promise<void> {
     try {
       const [topPhoto] = await db
         .select({ storageKey: eventPhotos.storageKey })
         .from(eventPhotos)
         .where(
           and(
-            eq(eventPhotos.albumId, updatedPhoto.albumId),
+            eq(eventPhotos.albumId, albumId),
             eq(eventPhotos.isHidden, false),
             sql`${eventPhotos.likeCount} >= 3`
           )
@@ -8322,12 +8334,10 @@ export class DatabaseStorage {
       await db
         .update(eventAlbums)
         .set({ coverPhotoUrl: topPhoto ? topPhoto.storageKey : null })
-        .where(eq(eventAlbums.id, updatedPhoto.albumId));
+        .where(eq(eventAlbums.id, albumId));
     } catch (err) {
-      logger.warn({ err, albumId: updatedPhoto.albumId }, '[vibes] Failed to sync album cover after like toggle');
+      logger.warn({ err, albumId }, `[vibes] Failed to sync album cover after ${context}`);
     }
-
-    return { liked: existingLike.length === 0, likeCount: updatedPhoto.likeCount };
   }
 
   async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
@@ -8347,6 +8357,9 @@ export class DatabaseStorage {
           hiddenReason: 'FLAGGED'
         })
         .where(eq(eventPhotos.id, flag.photoId));
+
+      // Photo was auto-hidden — recompute album cover in case it was the cover
+      await this.syncAlbumCover(photo.albumId, 'photo auto-hidden by flags');
     }
 
     return newFlag;
@@ -8385,6 +8398,9 @@ export class DatabaseStorage {
       .update(eventAlbums)
       .set({ photoCount: sql`GREATEST(COALESCE(${eventAlbums.photoCount}, 0) - 1, 0)` })
       .where(eq(eventAlbums.id, photo.albumId));
+
+    // Recompute album cover in case the deleted photo was the cover
+    await this.syncAlbumCover(photo.albumId, 'photo deleted');
   }
 
   async getEventsNeedingAlbum(): Promise<Event[]> {
