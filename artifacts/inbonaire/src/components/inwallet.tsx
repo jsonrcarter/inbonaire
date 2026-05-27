@@ -122,6 +122,10 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     setActiveTab(tab);
     onTabChange?.(tab);
   };
+
+  useEffect(() => {
+    onTabChange?.(activeTab);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
   const [showAddPaymentMethodDialog, setShowAddPaymentMethodDialog] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
@@ -594,7 +598,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
                       </p>
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setActiveTab('my_bank')}>
+                  <Button variant="ghost" size="sm" onClick={() => handleTabChange('my_bank')}>
                     Edit
                   </Button>
                 </div>
