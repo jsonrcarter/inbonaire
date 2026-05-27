@@ -28169,17 +28169,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const { employeeId, dayOfWeek, startTime, endTime, isOff, password } = req.body;
-
-      // Verify password if set
-      const settings = await storage.getBusinessStaffSettings(business.id);
-      if (settings?.staffEditPassword) {
-        
-        const isValid = await comparePasswords(password || '', settings.staffEditPassword);
-        if (!isValid) {
-          return res.status(403).json({ error: 'Invalid password' });
-        }
-      }
+      const { employeeId, dayOfWeek, startTime, endTime, isOff } = req.body;
 
       // Verify employee belongs to business
       const employee = await storage.getBusinessEmployee(employeeId);

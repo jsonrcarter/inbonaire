@@ -548,6 +548,13 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
 export function RetailDashboard({ businessAccount, business, initialTab = "overview" }: RetailDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (initialTab && initialTab !== activeTab) {
+      setActiveTab(initialTab);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTab]);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -690,13 +697,13 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
 
   const verifyPasswordMutation = useMutation({
     mutationFn: async (password: string) => {
-      return apiRequest("POST", "/api/verify-password", { password });
+      return apiRequest("POST", "/api/user/verify-password", { password });
     },
     onSuccess: () => {
       setIsSettingsUnlocked(true);
       setIsPasswordDialogOpen(false);
       setPasswordInput("");
-      navigate("/my-business?tab=settings");
+      setActiveTab("settings");
     },
     onError: () => {
       toast({ title: "Incorrect password", variant: "destructive" });
@@ -739,7 +746,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     if (value === "settings" || value === "export") {
       const tabMap: Record<string, string> = { settings: "settings", export: "export" };
       navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
-      return;
     }
     setActiveTab(value);
   };

@@ -261,7 +261,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   const queryClient = useQueryClient();
   
   // Tab state - Clock-In/Out is now the first tab
-  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling" | "timeoff" | "payroll">("clock");
+  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling" | "tips" | "timeoff" | "payroll">("clock");
   
   // Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
@@ -1327,137 +1327,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
 
         {/* Tips Tab */}
         <TabsContent value="tips" className="space-y-6 mt-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <DollarSign className="h-4 w-4" />
-                    {t('staff.tipPoolManagement', 'Tip Pool Management')}
-                  </CardTitle>
-                  <CardDescription>{t('staff.trackAndDistributeTips', 'Track and distribute tips among staff')}</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Tip Distribution Method */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <Card className="border-2">
-                  <CardContent className="pt-4">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 bg-green-100 rounded-lg">
-                        <Users className="h-5 w-5 text-green-600" />
-                      </div>
-                      <div>
-                        <h4 className="font-medium">{t('staff.tipPoolEqual', 'Tip Pool (Equal)')}</h4>
-                        <p className="text-xs text-muted-foreground">{t('staff.splitTipsEqually', 'Split tips equally among all staff')}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">{t('staff.todaysPool', "Today's Pool")}</span>
-                        <span className="font-medium">${((employees.length * 15) + 45).toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">{t('staff.perEmployee', 'Per Employee')}</span>
-                        <span className="font-medium text-green-600">${employees.length > 0 ? (((employees.length * 15) + 45) / employees.length).toFixed(2) : '0.00'}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="border-2">
-                  <CardContent className="pt-4">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 bg-blue-100 rounded-lg">
-                        <Clock className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <h4 className="font-medium">{t('staff.tipPoolHours', 'Tip Pool (Hours)')}</h4>
-                        <p className="text-xs text-muted-foreground">{t('staff.splitTipsByHours', 'Split tips based on hours worked')}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">{t('staff.totalHoursToday', 'Total Hours Today')}</span>
-                        <span className="font-medium">{employees.length * 6}h</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">{t('staff.ratePerHour', 'Rate per Hour')}</span>
-                        <span className="font-medium text-blue-600">${employees.length > 0 ? (((employees.length * 15) + 45) / (employees.length * 6)).toFixed(2) : '0.00'}/h</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Individual Staff Tips */}
-              <div className="space-y-3">
-                <h4 className="font-medium text-sm">{t('staff.individualTipTracking', 'Individual Tip Tracking')}</h4>
-                <div className="rounded-lg border overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/50">
-                      <tr>
-                        <th className="text-left p-3 font-medium">{t('staff.employee', 'Employee')}</th>
-                        <th className="text-left p-3 font-medium">{t('staff.position', 'Position')}</th>
-                        <th className="text-right p-3 font-medium">{t('staff.directTips', 'Direct Tips')}</th>
-                        <th className="text-right p-3 font-medium">{t('staff.poolShare', 'Pool Share')}</th>
-                        <th className="text-right p-3 font-medium">{t('staff.total', 'Total')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {employees.slice(0, 5).map((emp, idx) => {
-                        const directTips = (idx + 1) * 12.50;
-                        const poolShare = employees.length > 0 ? ((employees.length * 15) + 45) / employees.length : 0;
-                        return (
-                          <tr key={emp.id} className="hover:bg-muted/30">
-                            <td className="p-3">
-                              <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                                  <UserIcon className="h-4 w-4 text-primary" />
-                                </div>
-                                <span>{emp.user?.fullName || emp.user?.username || 'Staff'}</span>
-                              </div>
-                            </td>
-                            <td className="p-3 text-muted-foreground">{emp.position}</td>
-                            <td className="p-3 text-right">${directTips.toFixed(2)}</td>
-                            <td className="p-3 text-right">${poolShare.toFixed(2)}</td>
-                            <td className="p-3 text-right font-medium text-green-600">${(directTips + poolShare).toFixed(2)}</td>
-                          </tr>
-                        );
-                      })}
-                      {employees.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                            {t('staff.noEmployeesFoundTips', 'No employees found. Add staff to track tips.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Period Summary */}
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="p-3 bg-muted/50 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-green-600">${((employees.length * 15) + 45).toFixed(0)}</p>
-                  <p className="text-xs text-muted-foreground">{t('staff.today', 'Today')}</p>
-                </div>
-                <div className="p-3 bg-muted/50 rounded-lg text-center">
-                  <p className="text-2xl font-bold">${((employees.length * 15) + 45) * 7}</p>
-                  <p className="text-xs text-muted-foreground">{t('staff.thisWeek', 'This Week')}</p>
-                </div>
-                <div className="p-3 bg-muted/50 rounded-lg text-center">
-                  <p className="text-2xl font-bold">${((employees.length * 15) + 45) * 30}</p>
-                  <p className="text-xs text-muted-foreground">{t('staff.thisMonth', 'This Month')}</p>
-                </div>
-                <div className="p-3 bg-muted/50 rounded-lg text-center">
-                  <p className="text-2xl font-bold">{employees.length}</p>
-                  <p className="text-xs text-muted-foreground">{t('staff.staffSharing', 'Staff Sharing')}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <TipsSummaryCard />
         </TabsContent>
 
         <TabsContent value="timeoff" className="space-y-6 mt-6">

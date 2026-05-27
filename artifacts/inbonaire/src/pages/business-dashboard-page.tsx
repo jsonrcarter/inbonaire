@@ -1035,11 +1035,11 @@ export default function BusinessDashboardPage() {
       )}
 
       {businessType === 'SERVICE' ? (
-        <ServiceDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <ServiceDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : businessType === 'RESTAURANT' ? (
-        <RestaurantDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <RestaurantDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : businessType === 'SHOP' ? (
-        <RetailDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <RetailDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : (
         <div className="min-h-screen">
           {/* Header Section */}
