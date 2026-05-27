@@ -2576,12 +2576,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const showEvents = profile.shareConfirmedEvents !== false;
 
       // Fetch real data from database
-      const favorites = showFavorites || isOwner 
-        ? await storage.getFavoritesByUser(userId) 
+      const favorites = showFavorites || isOwner
+        ? await storage.getFavoriteBusinessesByUser(userId)
         : [];
-      const wishlist = showWishlist || isOwner 
-        ? await storage.getWishlistsByUser(userId) 
+      const wishlist = showWishlist || isOwner
+        ? await storage.getWishlistsByUser(userId)
         : [];
+
+      // Fetch confirmed events (tickets the user has purchased / is attending)
+      let confirmedEvents: any[] = [];
+      if (showEvents || isOwner) {
+        confirmedEvents = await db
+          .select({
+            ticketId: tickets.id,
+            eventId: tickets.eventId,
+            ticketStatus: tickets.status,
+            title: events.title,
+            imageUrl: events.imageUrl,
+            startDate: events.startDate,
+            location: events.location,
+          })
+          .from(tickets)
+          .innerJoin(events, eq(tickets.eventId, events.id))
+          .where(and(
+            eq(tickets.userId, userId),
+            inArray(tickets.status, ['ACTIVE', 'USED'])
+          ))
+          .orderBy(desc(events.startDate));
+      }
 
       // Fetch events and challenges hosted BY this user (shown publicly)
       const hostedEventsRows = await db
@@ -2653,6 +2675,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         showWishlist: showWishlist,
         showChallenges: showChallenges,
         showEvents: showEvents,
+        confirmedEvents,
         hostedEvents: hostedEventsRows,
         hostedChallenges: hostedChallenges,
         joinedChallenges,

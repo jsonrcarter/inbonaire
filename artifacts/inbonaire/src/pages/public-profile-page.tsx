@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useFriends } from "@/hooks/use-friends";
@@ -30,12 +31,14 @@ import {
   Check,
   Loader2,
   X,
+  Zap,
+  MapPin,
+  ChevronRight,
 } from "lucide-react";
 
 interface PublicProfileData {
   id: number;
   displayName: string;
-  challenges?: any[];
   username: string;
   profilePicture: string | null;
   bannerImage: string | null;
@@ -49,6 +52,7 @@ interface PublicProfileData {
   showWishlist: boolean;
   showChallenges: boolean;
   showEvents: boolean;
+  confirmedEvents: any[];
   hostedEvents: any[];
   hostedChallenges: any[];
   joinedChallenges: any[];
@@ -64,6 +68,7 @@ export default function PublicProfilePage() {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
+  const [selectedChallenge, setSelectedChallenge] = React.useState<any>(null);
   const {
     sendFriendRequest,
     acceptFriendRequest,
@@ -258,8 +263,8 @@ export default function PublicProfilePage() {
                   const rating = fav.avgRating ?? fav.rating;
                   const category = fav.categories?.[0] || fav.category;
                   return (
-                    <div 
-                      key={idx} 
+                    <div
+                      key={idx}
                       className={cn(
                         "flex items-center gap-3 p-3 bg-muted/50 rounded-lg transition-colors",
                         bizId && "hover:bg-muted/70 cursor-pointer"
@@ -267,7 +272,7 @@ export default function PublicProfilePage() {
                       data-testid={`favorite-item-${idx}`}
                       onClick={() => bizId && navigate(`/business/${bizId}`)}
                     >
-                      <div className="w-10 h-10 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                      <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 border">
                         {bizImage ? (
                           <img
                             src={bizImage}
@@ -280,15 +285,18 @@ export default function PublicProfilePage() {
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm truncate">{bizName}</p>
+                        <p className="font-semibold text-sm truncate">{bizName}</p>
                         {category && <p className="text-xs text-muted-foreground">{category}</p>}
                       </div>
-                      {rating != null && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500" />
-                          <span className="text-xs font-medium">{Number(rating).toFixed(1)}</span>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {rating != null && (
+                          <div className="flex items-center gap-1">
+                            <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500" />
+                            <span className="text-xs font-medium">{Number(rating).toFixed(1)}</span>
+                          </div>
+                        )}
+                        <ChevronRight className="h-4 w-4 text-muted-foreground/40" />
+                      </div>
                     </div>
                   );
                 })}
@@ -349,76 +357,78 @@ export default function PublicProfilePage() {
             </>
           )}
 
-          {/* Challenges Section */}
-          {!isInBonairePage && profile.showChallenges && (
-            <>
-              <Separator />
-              <div className="p-4" data-testid="section-challenges">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Trophy className="h-5 w-5 text-amber-500" />
-                    <h3 className="font-semibold">{t('events.challenges')}</h3>
-                  </div>
-                  {profile.challenges && profile.challenges.length > 0 && (
-                    <Badge variant="secondary">{profile.challenges.length}</Badge>
-                  )}
-                </div>
-                {!profile.challenges || profile.challenges.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t('profile.noChallenges')}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {profile.challenges.slice(0, 4).map((challenge: any, idx: number) => {
-                      const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
-                      const isCompleted = progress >= 100 || challenge.participationStatus === 'COMPLETED';
-                      return (
-                        <div
-                          key={challenge.id || idx}
-                          className={cn(
-                            "p-3 rounded-lg",
-                            isCompleted
-                              ? "bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800"
-                              : "bg-muted/50"
-                          )}
-                          data-testid={`challenge-item-${idx}`}
-                        >
-                          <div className="flex items-center justify-between mb-1.5">
-                            <p className="font-medium text-sm">{challenge.title}</p>
-                            <Badge
-                              className={cn("text-xs", isCompleted ? "bg-green-500 text-white" : "")}
-                              variant={isCompleted ? "default" : "secondary"}
-                            >
-                              {isCompleted ? t('profile.completed', 'Completed') : `${progress}%`}
-                            </Badge>
-                          </div>
-                          {!isCompleted && (
-                            <Progress value={progress} className="h-1.5" />
-                          )}
-                          {challenge.businessName && (
-                            <p className="text-xs text-muted-foreground mt-1">{challenge.businessName}</p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
 
           {/* Confirmed Events Section */}
           {!isInBonairePage && profile.showEvents && (
             <>
               <Separator />
               <div className="p-4" data-testid="section-events">
-                <div className="flex items-center gap-2 mb-3">
-                  <Calendar className="h-5 w-5 text-blue-500" />
-                  <h3 className="font-semibold">{t('profile.confirmedEvents')}</h3>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-blue-500" />
+                    <h3 className="font-semibold">{t('profile.confirmedEvents')}</h3>
+                  </div>
+                  {profile.confirmedEvents && profile.confirmedEvents.length > 0 && (
+                    <Badge variant="secondary">{profile.confirmedEvents.length}</Badge>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {t('profile.noConfirmedEvents')}
-                </p>
+                {!profile.confirmedEvents || profile.confirmedEvents.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('profile.noConfirmedEvents')}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {profile.confirmedEvents.map((ev: any, idx: number) => {
+                      const isPast = ev.startDate ? new Date(ev.startDate) < new Date() : false;
+                      return (
+                        <div
+                          key={idx}
+                          className="rounded-xl overflow-hidden border bg-card cursor-pointer hover:shadow-md transition-shadow flex flex-col"
+                          onClick={() => navigate(`/events/${ev.eventId}`)}
+                          data-testid={`confirmed-event-${idx}`}
+                        >
+                          {ev.imageUrl ? (
+                            <img
+                              src={ev.imageUrl}
+                              alt={ev.title}
+                              className="w-full aspect-square object-cover"
+                              onError={(e) => {
+                                const el = e.currentTarget as HTMLImageElement;
+                                el.style.display = 'none';
+                                (el.nextElementSibling as HTMLElement | null)?.classList.remove('hidden');
+                              }}
+                            />
+                          ) : null}
+                          <div className={`w-full aspect-square bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center${ev.imageUrl ? ' hidden' : ''}`}>
+                            <Calendar className="h-8 w-8 text-blue-300" />
+                          </div>
+                          <div className="p-2 flex flex-col gap-1 flex-1">
+                            <p className="font-semibold text-xs leading-tight line-clamp-2">{ev.title}</p>
+                            {ev.startDate && (
+                              <p className="text-[11px] text-muted-foreground">
+                                {new Date(ev.startDate).toLocaleDateString()}
+                              </p>
+                            )}
+                            {ev.location && (
+                              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                                <MapPin className="h-2.5 w-2.5" />
+                                {ev.location}
+                              </p>
+                            )}
+                            <div className="mt-auto pt-1 flex items-center gap-1.5">
+                              {isPast && (
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0">Past</Badge>
+                              )}
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 capitalize">
+                                {(ev.ticketStatus || 'active').toLowerCase()}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -548,7 +558,14 @@ export default function PublicProfilePage() {
                   <Badge variant="secondary">{profile.joinedChallenges.length}</Badge>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {profile.joinedChallenges.map((c: any, idx: number) => {
+                  {[...profile.joinedChallenges].sort((a: any, b: any) => {
+                    const score = (c: any) => {
+                      if (c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED') return 2;
+                      if (c.challengeStatus === 'UPCOMING') return 1;
+                      return 0;
+                    };
+                    return score(a) - score(b);
+                  }).map((c: any, idx: number) => {
                     const isCompleted = c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED';
                     const isUpcoming = c.challengeStatus === 'UPCOMING';
                     const daysLeft = c.endDate
@@ -557,8 +574,9 @@ export default function PublicProfilePage() {
                     return (
                       <div
                         key={idx}
-                        className="rounded-xl overflow-hidden border bg-card flex flex-col"
+                        className="rounded-xl overflow-hidden border bg-card flex flex-col cursor-pointer hover:shadow-md transition-shadow"
                         data-testid={`joined-challenge-${idx}`}
+                        onClick={() => setSelectedChallenge(c)}
                       >
                         {c.imageUrl ? (
                           <img
@@ -753,6 +771,91 @@ export default function PublicProfilePage() {
           );
         })()}
       </div>
+
+      {/* Challenge Detail Dialog */}
+      {selectedChallenge && (
+        <Dialog open onOpenChange={() => setSelectedChallenge(null)}>
+          <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-lg">{selectedChallenge.title}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {selectedChallenge.imageUrl && (
+                <div className="rounded-lg overflow-hidden border">
+                  <img
+                    src={selectedChallenge.imageUrl}
+                    alt={selectedChallenge.title}
+                    className="w-full aspect-video object-cover"
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant={selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED' ? 'default' : selectedChallenge.challengeStatus === 'UPCOMING' ? 'outline' : 'secondary'}
+                  className={cn(
+                    "text-[10px]",
+                    (selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED') && "bg-green-500 hover:bg-green-500"
+                  )}
+                >
+                  {selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED'
+                    ? 'Completed'
+                    : selectedChallenge.challengeStatus === 'UPCOMING'
+                    ? 'Upcoming'
+                    : 'Active'}
+                </Badge>
+                {selectedChallenge.prizeDescription && (
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Trophy className="h-3 w-3 text-yellow-500" />
+                    {selectedChallenge.prizeDescription}
+                  </span>
+                )}
+              </div>
+
+              {typeof selectedChallenge.progress === 'number' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium">Progress</span>
+                    <span className="text-muted-foreground">
+                      {selectedChallenge.completedSteps ?? 0} / {selectedChallenge.totalSteps ?? 0} steps
+                    </span>
+                  </div>
+                  <Progress value={selectedChallenge.progress} className="h-2" />
+                  <p className="text-xs text-muted-foreground">{selectedChallenge.progress}% complete</p>
+                </div>
+              )}
+
+              {(selectedChallenge.startDate || selectedChallenge.endDate) && (
+                <div className="space-y-1 text-sm">
+                  {selectedChallenge.startDate && (
+                    <p className="text-muted-foreground flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Starts {new Date(selectedChallenge.startDate).toLocaleDateString()}
+                    </p>
+                  )}
+                  {selectedChallenge.endDate && (
+                    <p className="text-muted-foreground flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      Ends {new Date(selectedChallenge.endDate).toLocaleDateString()}
+                      {(() => {
+                        const days = Math.max(0, Math.ceil((new Date(selectedChallenge.endDate).getTime() - Date.now()) / 86400000));
+                        if (selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED') return ' · Completed';
+                        if (days === 0) return ' · Ends today';
+                        if (days > 0) return ` · ${days}d left`;
+                        return ' · Expired';
+                      })()}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {selectedChallenge.currentParticipants != null && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedChallenge.currentParticipants} participant{selectedChallenge.currentParticipants !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
