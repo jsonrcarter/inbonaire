@@ -830,6 +830,7 @@ export default function ProfilePage() {
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   const [showQrScannerDialog, setShowQrScannerDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
+  const [walletSubTab, setWalletSubTab] = React.useState('overview');
   const [showProfileEditor, setShowProfileEditor] = React.useState(false);
   const [showBioEditor, setShowBioEditor] = React.useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
@@ -4689,8 +4690,8 @@ export default function ProfilePage() {
 
           {!isInBonaireUser && (
           <TabsContent value="wallet" className="space-y-6">
-            <InWallet />
-            <GiftCardWallet />
+            <InWallet onTabChange={setWalletSubTab} />
+            {walletSubTab === 'overview' && <GiftCardWallet />}
           </TabsContent>
           )}
 

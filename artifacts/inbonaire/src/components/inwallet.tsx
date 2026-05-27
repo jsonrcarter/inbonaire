@@ -110,9 +110,18 @@ interface APITransaction {
   balanceAfter?: number;
 }
 
-export default function InWallet() {
+interface InWalletProps {
+  onTabChange?: (tab: string) => void;
+}
+
+export default function InWallet({ onTabChange }: InWalletProps = {}) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
   const [showAddPaymentMethodDialog, setShowAddPaymentMethodDialog] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
@@ -516,7 +525,7 @@ export default function InWallet() {
         </Button>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
