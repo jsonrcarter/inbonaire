@@ -50,6 +50,13 @@
       "when": 1748361600000,
       "tag": "0009_annual_leave_and_timeoff_cancelled",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1748448000000,
+      "tag": "0010_timeoff_leave_type",
+      "breakpoints": true
     }
   ]
 }

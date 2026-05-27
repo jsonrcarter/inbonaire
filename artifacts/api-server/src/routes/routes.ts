@@ -30103,9 +30103,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
-        const used = approvedRequests.reduce((sum, r) => {
-          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
-        }, 0);
+        const paidUsed = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const unpaidUsed = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         return {
           employeeId: emp.id,
           businessId: emp.businessId,
@@ -30113,8 +30112,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           position: emp.position || null,
           annualLeaveAllowance: allowance,
           leaveYearStart: yearStart,
-          leaveUsed: used,
-          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
+          leaveUsed: paidUsed,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsed,
+          unpaidUsed,
+          paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
         };
       }));
       res.json(enriched);
@@ -30127,7 +30129,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const { startDate, endDate, reason, businessId: bodyBusinessId } = req.body;
+      const { startDate, endDate, reason, leaveType, businessId: bodyBusinessId } = req.body;
 
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start date and end date are required' });
@@ -30182,6 +30184,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         startDate,
         endDate,
         reason: reason || null,
+        leaveType: leaveType === 'UNPAID' ? 'UNPAID' : 'PAID',
       });
 
       res.json(request);
@@ -30221,15 +30224,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
-        const used = approved.reduce((sum, r) => {
-          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
-        }, 0);
+        const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         return {
           employeeId: emp.id,
           annualLeaveAllowance: allowance,
           leaveYearStart: yearStart,
-          leaveUsed: used,
-          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
+          leaveUsed: paidUsed,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsed,
+          unpaidUsed,
+          paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
         };
       }));
 
@@ -30265,9 +30270,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
-        const used = approved.reduce((sum, r) => {
-          return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
-        }, 0);
+        const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
+        const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const user = await storage.getUser(emp.userId);
         return {
           employeeId: emp.id,
@@ -30275,8 +30279,11 @@ The image must be print-ready and commercially polished. Do not include any spel
           position: emp.position,
           annualLeaveAllowance: allowance,
           leaveYearStart: yearStart,
-          leaveUsed: used,
-          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
+          leaveUsed: paidUsed,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
+          paidUsed,
+          unpaidUsed,
+          paidRemaining: allowance !== null ? Math.max(0, allowance - paidUsed) : null,
         };
       }));
 

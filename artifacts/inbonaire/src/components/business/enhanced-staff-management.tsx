@@ -1371,31 +1371,37 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                   {employeeSummaries.map((summary: any) => {
                     const hasAllowance = summary.annualLeaveAllowance !== null;
                     return (
-                      <div key={summary.employeeId} className="flex items-center justify-between border rounded-lg p-3">
-                        <div className="flex-1">
-                          <p className="font-medium">{summary.employeeName || `Employee #${summary.employeeId}`}</p>
-                          <p className="text-xs text-muted-foreground">{summary.position}</p>
-                        </div>
-                        <div className="flex items-center gap-4">
+                      <div key={summary.employeeId} className="border rounded-lg p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium">{summary.employeeName || `Employee #${summary.employeeId}`}</p>
+                            <p className="text-xs text-muted-foreground">{summary.position}</p>
+                          </div>
                           {hasAllowance ? (
-                            <>
+                            <div className="flex items-center gap-3">
                               <div className="text-center">
                                 <p className="text-sm font-bold">{summary.annualLeaveAllowance}</p>
-                                <p className="text-xs text-muted-foreground">Allowance</p>
+                                <p className="text-xs text-muted-foreground">Allowed</p>
                               </div>
                               <div className="text-center">
-                                <p className="text-sm font-bold text-blue-600">{summary.leaveUsed}</p>
-                                <p className="text-xs text-muted-foreground">Used</p>
+                                <p className="text-sm font-bold text-blue-600">{summary.paidUsed ?? summary.leaveUsed}</p>
+                                <p className="text-xs text-muted-foreground">Paid used</p>
                               </div>
                               <div className="text-center">
-                                <p className={`text-sm font-bold ${(summary.leaveRemaining ?? 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                  {summary.leaveRemaining}
+                                <p className={`text-sm font-bold ${(summary.paidRemaining ?? summary.leaveRemaining ?? 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                  {summary.paidRemaining ?? summary.leaveRemaining}
                                 </p>
                                 <p className="text-xs text-muted-foreground">Remaining</p>
                               </div>
-                            </>
+                              {(summary.unpaidUsed ?? 0) > 0 && (
+                                <div className="text-center">
+                                  <p className="text-sm font-bold text-orange-500">{summary.unpaidUsed}</p>
+                                  <p className="text-xs text-muted-foreground">Unpaid</p>
+                                </div>
+                              )}
+                            </div>
                           ) : (
-                            <p className="text-xs text-muted-foreground">No allowance set</p>
+                            <p className="text-xs text-muted-foreground italic">No allowance set</p>
                           )}
                         </div>
                       </div>
@@ -1433,6 +1439,11 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                             <Badge variant={req.status === 'PENDING' ? 'outline' : req.status === 'APPROVED' ? 'default' : req.status === 'CANCELLED' ? 'secondary' : 'destructive'}>
                               {req.status}
                             </Badge>
+                            {req.leaveType === 'UNPAID' ? (
+                              <Badge variant="outline" className="text-xs text-orange-600 border-orange-300">Unpaid</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs text-green-700 border-green-300">Paid</Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {req.startDate} — {req.endDate}
