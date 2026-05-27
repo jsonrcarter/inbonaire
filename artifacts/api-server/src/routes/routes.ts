@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -7520,6 +7520,19 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const photos = await storage.listEventPhotos(albumId);
+
+      // Build a set of photo IDs the current user has liked (single query, avoids N+1)
+      let likedPhotoIds: Set<number> = new Set();
+      if (req.isAuthenticated() && (photos || []).length > 0) {
+        try {
+          const photoIds = (photos || []).map((p: any) => p.id);
+          const likedRows = await db
+            .select({ photoId: photoLikes.photoId })
+            .from(photoLikes)
+            .where(and(inArray(photoLikes.photoId, photoIds), eq(photoLikes.userId, req.user!.id)));
+          likedPhotoIds = new Set(likedRows.map(r => r.photoId));
+        } catch { /* non-fatal */ }
+      }
       
       const photosWithUploader = await Promise.all(
         (photos || []).map(async (photo: any) => {
@@ -7527,6 +7540,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             const user = await storage.getUser(photo.userId);
             return {
               ...photo,
+              liked: likedPhotoIds.has(photo.id),
               uploader: user ? {
                 id: user.id,
                 username: user.username,
@@ -7535,7 +7549,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               } : null,
             };
           } catch {
-            return { ...photo, uploader: null };
+            return { ...photo, liked: likedPhotoIds.has(photo.id), uploader: null };
           }
         })
       );

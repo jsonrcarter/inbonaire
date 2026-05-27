@@ -59,6 +59,7 @@ interface Photo {
   likeCount: number;
   viewCount: number;
   flaggedCount: number;
+  liked?: boolean;
   isEdited?: boolean;
   lastEditedAt?: string;
   createdAt: string;
@@ -476,11 +477,39 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const likeMutation = useMutation({
     mutationFn: async (photoId: number) => {
-      return await apiRequest('POST', `/api/vibes/photos/${photoId}/like`);
+      const res = await apiRequest('POST', `/api/vibes/photos/${photoId}/like`);
+      return res.json() as Promise<{ liked: boolean; likeCount: number }>;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
-    }
+    onMutate: async (photoId: number) => {
+      const queryKey = ['/api/vibes', albumId];
+      await queryClient.cancelQueries({ queryKey });
+      const prev = queryClient.getQueryData<AlbumDetails>(queryKey);
+      if (prev) {
+        queryClient.setQueryData<AlbumDetails>(queryKey, {
+          ...prev,
+          photos: prev.photos.map(p => {
+            if (p.id !== photoId) return p;
+            const newLiked = !p.liked;
+            return { ...p, liked: newLiked, likeCount: newLiked ? p.likeCount + 1 : Math.max(0, p.likeCount - 1) };
+          }),
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _photoId, context) => {
+      if (context?.prev) queryClient.setQueryData(['/api/vibes', albumId], context.prev);
+    },
+    onSuccess: (data, photoId) => {
+      queryClient.setQueryData<AlbumDetails>(['/api/vibes', albumId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          photos: old.photos.map(p =>
+            p.id === photoId ? { ...p, liked: data.liked, likeCount: data.likeCount } : p
+          ),
+        };
+      });
+    },
   });
 
   const captionEditMutation = useMutation({
@@ -538,6 +567,10 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const totalLikes = album?.photos.reduce((sum, p) => sum + p.likeCount, 0) || 0;
   const totalViews = album?.photos.reduce((sum, p) => sum + p.viewCount, 0) || 0;
+
+  const VIDEO_EXT_RE = /\.(mp4|webm|mov|avi|mkv|ogg)($|\?)/i;
+
+  const isVideoUrl = (url: string) => VIDEO_EXT_RE.test(url);
 
   const getPhotoSrc = (photo: Photo) => {
     if (photo.thumbnailKey) {
@@ -613,8 +646,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                     {(() => {
                       const fullSrc = getFullPhotoSrc(selectedPhoto);
                       if (fullSrc) {
-                        const isVideoFile = /\.(mp4|webm|mov|avi|mkv|ogg)$/i.test(fullSrc) ||
-                          !!selectedPhoto.storageKey?.match(/\.(mp4|webm|mov|avi|mkv|ogg)$/i);
+                        const isVideoFile = isVideoUrl(fullSrc) ||
+                          (!!selectedPhoto.storageKey && isVideoUrl(selectedPhoto.storageKey));
                         if (isVideoFile) {
                           return (
                             <video
@@ -737,7 +770,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
                       <div className="flex items-center justify-center gap-6 text-white text-sm font-medium">
                         <div className="flex items-center gap-1.5">
-                          <Heart className="h-4 w-4 text-pink-400" />
+                          <Heart className={`h-4 w-4 ${selectedPhoto.liked ? 'fill-pink-400 text-pink-400' : 'text-pink-400'}`} />
                           <span>{selectedPhoto.likeCount} likes</span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -757,11 +790,14 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                             size="sm"
                             onClick={() => likeMutation.mutate(selectedPhoto.id)}
                             disabled={likeMutation.isPending}
-                            className="bg-pink-500 hover:bg-pink-600 text-white border-0 shadow-md"
+                            className={selectedPhoto.liked
+                              ? "bg-pink-700 hover:bg-pink-800 text-white border-0 shadow-md"
+                              : "bg-pink-500 hover:bg-pink-600 text-white border-0 shadow-md"
+                            }
                             data-testid={`button-like-photo-${selectedPhoto.id}`}
                           >
-                            <Heart className="h-4 w-4 mr-1.5" />
-                            Like
+                            <Heart className={`h-4 w-4 mr-1.5 ${selectedPhoto.liked ? 'fill-white' : ''}`} />
+                            {selectedPhoto.liked ? 'Liked' : 'Like'}
                           </Button>
                         )}
                         {user && selectedPhoto.userId !== user.id && (
@@ -1120,7 +1156,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                       {album.photos.map((photo, index) => {
                         const photoSrc = getPhotoSrc(photo);
                         const gradient = PHOTO_GRADIENTS[index % PHOTO_GRADIENTS.length];
-                        const isVideoThumb = photoSrc && /\.(mp4|webm|mov|avi|mkv|ogg)$/i.test(photoSrc);
+                        const isVideoThumb = photoSrc ? isVideoUrl(photoSrc) : false;
                         return (
                           <div
                             key={photo.id}
@@ -1166,11 +1202,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                                     {photo.uploader.fullName || photo.uploader.username}
                                   </p>
                                 )}
-                                <div className="flex gap-3 text-white text-xs">
-                                  <div className="flex items-center gap-1">
-                                    <Heart className="h-3 w-3" />
+                                <div className="flex items-center gap-3 text-white text-xs">
+                                  <button
+                                    className="flex items-center gap-1 hover:scale-110 transition-transform"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (user) likeMutation.mutate(photo.id);
+                                    }}
+                                    title={user ? (photo.liked ? 'Unlike' : 'Like') : 'Log in to like'}
+                                  >
+                                    <Heart className={`h-3.5 w-3.5 ${photo.liked ? 'fill-pink-400 text-pink-400' : 'text-white'}`} />
                                     {photo.likeCount}
-                                  </div>
+                                  </button>
                                   <div className="flex items-center gap-1">
                                     <Eye className="h-3 w-3" />
                                     {photo.viewCount}
