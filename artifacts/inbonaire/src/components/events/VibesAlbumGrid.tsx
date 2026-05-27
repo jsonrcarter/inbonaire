@@ -21,6 +21,7 @@ interface VibesAlbum {
     startDate: string;
     location: string;
     category: string;
+    imageUrl?: string | null;
   } | null;
 }
 
@@ -72,6 +73,12 @@ export function VibesAlbumGrid() {
                     src={album.coverPhotoUrl}
                     alt={album.event?.title || 'Event album'}
                     className="w-full h-full object-cover"
+                  />
+                ) : album.event?.imageUrl ? (
+                  <img
+                    src={album.event.imageUrl}
+                    alt={album.event.title}
+                    className="w-full h-full object-cover opacity-70"
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center">

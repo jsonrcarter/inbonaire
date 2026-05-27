@@ -8270,6 +8270,8 @@ export class DatabaseStorage {
       .where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId)))
       .limit(1);
 
+    let updatedPhoto: typeof eventPhotos.$inferSelect;
+
     if (existingLike.length > 0) {
       await db.delete(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId)));
       
@@ -8279,7 +8281,7 @@ export class DatabaseStorage {
         .where(eq(eventPhotos.id, photoId))
         .returning();
 
-      return { liked: false, likeCount: photo.likeCount };
+      updatedPhoto = photo;
     } else {
       await db.insert(photoLikes).values({ photoId, userId });
       
@@ -8289,8 +8291,33 @@ export class DatabaseStorage {
         .where(eq(eventPhotos.id, photoId))
         .returning();
 
-      return { liked: true, likeCount: photo.likeCount };
+      updatedPhoto = photo;
     }
+
+    // Sync album cover: most-liked non-hidden photo with >= 3 likes becomes the cover
+    try {
+      const [topPhoto] = await db
+        .select({ storageKey: eventPhotos.storageKey })
+        .from(eventPhotos)
+        .where(
+          and(
+            eq(eventPhotos.albumId, updatedPhoto.albumId),
+            eq(eventPhotos.isHidden, false),
+            sql`${eventPhotos.likeCount} >= 3`
+          )
+        )
+        .orderBy(desc(eventPhotos.likeCount))
+        .limit(1);
+
+      await db
+        .update(eventAlbums)
+        .set({ coverPhotoUrl: topPhoto ? topPhoto.storageKey : null })
+        .where(eq(eventAlbums.id, updatedPhoto.albumId));
+    } catch {
+      // non-fatal — like toggle result is still returned
+    }
+
+    return { liked: existingLike.length === 0, likeCount: updatedPhoto.likeCount };
   }
 
   async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
