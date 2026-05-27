@@ -46,7 +46,7 @@ const serviceSchema = z.object({
   name: z.string().min(1, "Name is required"),
   description: z.string().min(1, "Description is required"),
   price: z.coerce.number().min(0, "Price must be a positive number"),
-  category: z.string().min(1, "Category is required"),
+  category: z.string().optional(),
   duration: z.coerce.number().int().min(1, "Duration must be at least 1 minute"),
   isAvailable: z.boolean().default(true),
   staffMembers: z.array(z.string()).default([]),

@@ -97,6 +97,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
+import { ServiceUploadForm } from "@/components/business/service-upload-form";
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
 
 interface ServiceDashboardProps {
@@ -643,9 +644,15 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="services">
           <Card>
-            <CardHeader>
-              <CardTitle>Service Catalog</CardTitle>
-              <CardDescription>Manage your service offerings</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Service Catalog</CardTitle>
+                <CardDescription>Manage your service offerings</CardDescription>
+              </div>
+              <Button size="sm" onClick={() => setIsAddListingOpen(true)}>
+                <Plus className="h-4 w-4 mr-1" />
+                Add Service
+              </Button>
             </CardHeader>
             <CardContent>
               {services.length === 0 ? (
@@ -879,6 +886,21 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               {verifyPasswordMutation.isPending ? "Verifying..." : "Verify"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAddListingOpen} onOpenChange={setIsAddListingOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add Service</DialogTitle>
+            <DialogDescription>Create a new service for your catalog</DialogDescription>
+          </DialogHeader>
+          {business?.id && (
+            <ServiceUploadForm
+              businessId={business.id}
+              onSuccess={() => setIsAddListingOpen(false)}
+            />
+          )}
         </DialogContent>
       </Dialog>
 

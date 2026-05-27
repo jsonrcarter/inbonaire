@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState, useEffect, useCallback } from "react";
+import { UserSearchInput, SearchUser } from "@/components/business/user-search-input";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useWebSocket } from "@/hooks/use-websocket";
@@ -341,6 +342,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     annualLeaveAllowanceHours: "",
     leaveYearStart: "",
   });
+  const [selectedEmployee, setSelectedEmployee] = useState<SearchUser | null>(null);
 
 
   // Queries
@@ -449,6 +451,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
       setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", annualLeaveAllowanceHours: "", leaveYearStart: "" });
+      setSelectedEmployee(null);
       toast({ title: t('staff.employeeAddedSuccessfully', 'Employee added successfully') });
     },
     onError: (error: any) => toast({ title: error.message || t('staff.failedToAddEmployee', 'Failed to add employee'), variant: "destructive" })
@@ -1876,7 +1879,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
       </Dialog>
 
       {/* Add Employee Dialog */}
-      <Dialog open={showAddEmployee} onOpenChange={setShowAddEmployee}>
+      <Dialog open={showAddEmployee} onOpenChange={(open) => { setShowAddEmployee(open); if (!open) setSelectedEmployee(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('staff.addNewEmployee', 'Add New Employee')}</DialogTitle>
@@ -1884,8 +1887,19 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{t('staff.userId', 'User ID')} *</Label>
-              <Input placeholder={t('staff.enterUserIdPlaceholder', 'Enter user ID')} value={newEmployeeData.userId} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, userId: e.target.value })} />
+              <Label>{t('staff.findEmployee', 'Find Employee')} *</Label>
+              <UserSearchInput
+                selectedUser={selectedEmployee}
+                onSelect={(user) => {
+                  setSelectedEmployee(user);
+                  setNewEmployeeData({ ...newEmployeeData, userId: String(user.id) });
+                }}
+                onClear={() => {
+                  setSelectedEmployee(null);
+                  setNewEmployeeData({ ...newEmployeeData, userId: "" });
+                }}
+                placeholder={t('staff.searchByNameOrId', 'Search by name, username, or account number')}
+              />
             </div>
             <div className="space-y-2">
               <Label>{t('staff.positionRequired', 'Position')} *</Label>
