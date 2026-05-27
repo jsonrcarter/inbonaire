@@ -25,6 +25,7 @@ import {
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
+import { CountdownTimer } from "@/components/countdown-timer";
 
 interface Challenge {
   id: number;
@@ -97,17 +98,6 @@ export default function ChallengesGrid({
       case 'UPCOMING': return 'bg-blue-500';
       default: return 'bg-gray-500';
     }
-  };
-
-  const formatTimeRemaining = (endDate: Date) => {
-    const now = new Date();
-    const diff = endDate.getTime() - now.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    
-    if (days > 0) return `${days}d ${hours}h left`;
-    if (hours > 0) return `${hours}h left`;
-    return 'Ending soon';
   };
 
   const handleBusinessClick = (businessId: number, e: React.MouseEvent) => {
@@ -237,7 +227,7 @@ export default function ChallengesGrid({
                         <div className="flex items-center gap-1 text-orange-600">
                           <Clock className="h-3 w-3" />
                           <span className="font-medium">
-                            {formatTimeRemaining(challenge.endDate)}
+                            <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
                           </span>
                         </div>
                       )}
@@ -322,7 +312,7 @@ export default function ChallengesGrid({
                             {challenge.businessName}
                           </span>
                           <span className="text-orange-600 font-medium">
-                            {formatTimeRemaining(challenge.endDate)}
+                            <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
                           </span>
                         </div>
                         

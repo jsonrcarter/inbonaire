@@ -17,6 +17,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useFriends } from "@/hooks/use-friends";
 import { cn } from "@/lib/utils";
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia } from "@/components/inbonaire-profile";
+import { CountdownTimer } from "@/components/countdown-timer";
 import {
   Heart,
   Calendar,
@@ -432,6 +433,9 @@ export default function PublicProfilePage() {
                                 {ev.location}
                               </p>
                             )}
+                            {!isPast && ev.startDate && (
+                              <CountdownTimer targetDate={ev.startDate} prefix="Starts in" />
+                            )}
                             <div className="mt-auto pt-1 flex items-center gap-1.5">
                               {isPast && (
                                 <Badge variant="outline" className="text-[10px] px-1.5 py-0">Past</Badge>
@@ -491,6 +495,9 @@ export default function PublicProfilePage() {
                         {event.location && (
                           <p className="text-[11px] text-muted-foreground truncate">{event.location}</p>
                         )}
+                        {event.startDate && new Date(event.startDate) > new Date() && (
+                          <CountdownTimer targetDate={event.startDate} prefix="Starts in" />
+                        )}
                         <div className="mt-auto pt-1">
                           {event.price && parseFloat(event.price) > 0 ? (
                             <span className="text-xs font-semibold text-primary">${parseFloat(event.price).toFixed(2)}</span>
@@ -544,9 +551,7 @@ export default function PublicProfilePage() {
                           {challenge.currentParticipants ?? 0} participants
                         </p>
                         {challenge.endDate && (
-                          <p className="text-[11px] text-muted-foreground">
-                            Ends {new Date(challenge.endDate).toLocaleDateString()}
-                          </p>
+                          <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
                         )}
                         <div className="mt-auto pt-1">
                           <Badge
@@ -591,9 +596,6 @@ export default function PublicProfilePage() {
                           {items.map((c: any, idx: number) => {
                             const isCompleted = c.participationStatus === 'COMPLETED' || c.challengeStatus === 'COMPLETED';
                             const isUpcoming = c.challengeStatus === 'UPCOMING';
-                            const daysLeft = c.endDate
-                              ? Math.max(0, Math.ceil((new Date(c.endDate).getTime() - Date.now()) / 86400000))
-                              : null;
                             return (
                               <div
                                 key={idx}
@@ -633,11 +635,8 @@ export default function PublicProfilePage() {
                                       {c.prizeDescription}
                                     </p>
                                   )}
-                                  {daysLeft !== null && !isCompleted && (
-                                    <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                                      <Clock className="h-2.5 w-2.5" />
-                                      {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
-                                    </p>
+                                  {c.endDate && !isCompleted && (
+                                    <CountdownTimer targetDate={c.endDate} prefix="Ends in" />
                                   )}
                                   <div className="mt-auto pt-1">
                                     <Badge
@@ -878,13 +877,9 @@ export default function PublicProfilePage() {
                     <p className="text-muted-foreground flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5" />
                       Ends {new Date(selectedChallenge.endDate).toLocaleDateString()}
-                      {(() => {
-                        const days = Math.max(0, Math.ceil((new Date(selectedChallenge.endDate).getTime() - Date.now()) / 86400000));
-                        if (selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED') return ' · Completed';
-                        if (days === 0) return ' · Ends today';
-                        if (days > 0) return ` · ${days}d left`;
-                        return ' · Expired';
-                      })()}
+                      {selectedChallenge.participationStatus !== 'COMPLETED' && selectedChallenge.challengeStatus !== 'COMPLETED' && (
+                        <CountdownTimer targetDate={selectedChallenge.endDate} prefix="·" className="inline" />
+                      )}
                     </p>
                   )}
                 </div>

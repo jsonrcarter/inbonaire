@@ -2932,9 +2932,6 @@ export default function ProfilePage() {
                           const progress = challenge.progress ?? 0;
                           const isCompleted = challenge.participationStatus === 'COMPLETED' || challenge.challengeStatus === 'COMPLETED';
                           const isUpcoming = challenge.challengeStatus === 'UPCOMING';
-                          const daysLeft = challenge.endDate
-                            ? Math.max(0, Math.ceil((new Date(challenge.endDate).getTime() - Date.now()) / 86400000))
-                            : null;
                           return (
                             <div
                               key={challenge.id || idx}
@@ -2979,11 +2976,8 @@ export default function ProfilePage() {
                                     {challenge.prizeDescription}
                                   </span>
                                 )}
-                                {daysLeft !== null && !isCompleted && (
-                                  <span className="flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    {daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
-                                  </span>
+                                {challenge.endDate && !isCompleted && (
+                                  <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
                                 )}
                                 {(challenge.currentParticipants ?? 0) > 0 && (
                                   <span className="flex items-center gap-1">
@@ -4928,9 +4922,6 @@ export default function ProfilePage() {
             const isCompleted = selectedChallenge.participationStatus === 'COMPLETED' || selectedChallenge.challengeStatus === 'COMPLETED';
             const isUpcoming = selectedChallenge.challengeStatus === 'UPCOMING';
             const progress = selectedChallenge.progress ?? 0;
-            const daysLeft = selectedChallenge.endDate
-              ? Math.max(0, Math.ceil((new Date(selectedChallenge.endDate).getTime() - Date.now()) / 86400000))
-              : null;
             const prize = selectedChallenge.prizeDescription || selectedChallenge.reward;
             return (
               <>
@@ -5054,12 +5045,12 @@ export default function ProfilePage() {
                         </div>
                       </div>
                     )}
-                    {daysLeft !== null && !isCompleted && (
+                    {selectedChallenge.endDate && !isCompleted && (
                       <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
                         <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                         <div>
                           <p className="text-xs text-muted-foreground">Time left</p>
-                          <p className="font-medium text-xs">{daysLeft === 0 ? 'Ends today' : `${daysLeft} days`}</p>
+                          <CountdownTimer targetDate={selectedChallenge.endDate} className="font-medium text-xs" />
                         </div>
                       </div>
                     )}
