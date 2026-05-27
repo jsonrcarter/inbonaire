@@ -968,6 +968,7 @@ export const businessServices = pgTable("business_services", {
   isVirtual: boolean("is_virtual").default(false),
   maxCapacity: integer("max_capacity").default(1),
   imageUrl: text("image_url"),
+  category: varchar("category", { length: 100 }),
   requestCount: integer("request_count").default(0), // Tracks total times this service has been requested (for automatic Popular tag)
   isPopular: boolean("is_popular").default(false), // System-controlled Popular indicator
   createdAt: timestamp("created_at").defaultNow(),

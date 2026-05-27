@@ -681,7 +681,12 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                         {service.description && (
                           <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{service.description}</p>
                         )}
-                        <div className="flex gap-2 mt-4">
+                        <div className="flex flex-wrap gap-2 mt-4">
+                          {service.category && (
+                            <Badge variant="secondary" className="text-xs">
+                              {(service.category as string).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase())}
+                            </Badge>
+                          )}
                           <Badge variant="outline" className="text-xs">
                             <Users className="h-3 w-3 mr-1" />
                             Max {service.maxCapacity}
