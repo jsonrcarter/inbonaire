@@ -351,12 +351,20 @@ export function NotificationProvider({
     <NotificationContext.Provider value={{ enqueue, clearAll }}>
       {children}
       {state.activeNotification && (
-        <SlideInPopup
-          notification={state.activeNotification}
-          isAnimatingOut={state.isAnimatingOut}
-          onAnimationEnd={handleAnimationEnd}
-          onClick={handleClick}
-        />
+        <>
+          {/* Backdrop: tapping anywhere outside the popup dismisses it */}
+          <div
+            className="fixed inset-0 z-[9998]"
+            aria-hidden="true"
+            onClick={handleClick}
+          />
+          <SlideInPopup
+            notification={state.activeNotification}
+            isAnimatingOut={state.isAnimatingOut}
+            onAnimationEnd={handleAnimationEnd}
+            onClick={handleClick}
+          />
+        </>
       )}
     </NotificationContext.Provider>
   );
