@@ -73,6 +73,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { calculateOnlineFee } from "@shared/pricing";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
+import { InbonaireRating } from "@/components/inbonaire-rating";
 import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import LoadingFallback from "@/components/loading-fallback";
@@ -333,6 +334,19 @@ function EventCard({
                 {event.businessName}
               </span>
             </div>
+
+            {event.ratingCount > 0 && (
+              <div className="flex items-center gap-1">
+                <InbonaireRating
+                  rating={Math.round(event.averageRating ?? 0)}
+                  size="sm"
+                  readOnly
+                />
+                <span className="text-xs text-muted-foreground">
+                  {Number(event.averageRating ?? 0).toFixed(1)} ({event.ratingCount})
+                </span>
+              </div>
+            )}
 
             {event.price !== undefined && event.price !== null && (
               <div className="text-xs text-green-600 font-medium">
@@ -635,6 +649,46 @@ export default function EventsPage() {
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [showEventDetails, setShowEventDetails] = useState(false);
+  const [pendingRating, setPendingRating] = useState(0);
+
+  useEffect(() => {
+    setPendingRating(0);
+  }, [selectedEvent?.id]);
+
+  const { data: myRatingData, refetch: refetchMyRating } = useQuery<{ rating: number | null }>({
+    queryKey: ["/api/events", selectedEvent?.id, "my-rating"],
+    queryFn: async () => {
+      if (!selectedEvent?.id) return { rating: null };
+      const res = await apiRequest("GET", `/api/events/${selectedEvent.id}/my-rating`);
+      return res.json();
+    },
+    enabled: showEventDetails && !!selectedEvent?.id && !!user,
+    staleTime: 30000,
+  });
+
+  const rateEventMutation = useMutation({
+    mutationFn: async (rating: number) => {
+      const res = await apiRequest("POST", `/api/events/${selectedEvent!.id}/rate`, { rating });
+      return res.json() as Promise<{ rating: number; averageRating: number; ratingCount: number }>;
+    },
+    onSuccess: (data) => {
+      toast({ title: "Rating submitted!", description: `You rated this event ${data.rating}/5 flamingos.` });
+      setPendingRating(0);
+      refetchMyRating();
+      queryClient.setQueryData(["/api/events"], (old: any[]) => {
+        if (!old || !selectedEvent) return old;
+        return old.map(e => e.id === selectedEvent.id
+          ? { ...e, averageRating: data.averageRating, ratingCount: data.ratingCount }
+          : e
+        );
+      });
+      setSelectedEvent((prev: any) => prev ? { ...prev, averageRating: data.averageRating, ratingCount: data.ratingCount } : prev);
+    },
+    onError: (err: any) => {
+      toast({ title: "Rating failed", description: getUserFriendlyErrorMessage(err) || "Could not submit your rating.", variant: "destructive" });
+    },
+  });
+
   const { data: liveTicketTiers } = useQuery<Array<{ id: number; ticketType: string; price: string; totalAvailable: number; soldCount: number; availableTickets: number; isSoldOut: boolean }>>({
     queryKey: ["/api/events", selectedEvent?.id, "ticket-types"],
     queryFn: async () => {
@@ -2987,6 +3041,58 @@ export default function EventsPage() {
                             </div>
                           );
                         })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Average rating display */}
+                  {(selectedEvent.ratingCount > 0) && (
+                    <div className="flex items-center gap-2 py-2">
+                      <InbonaireRating
+                        rating={Math.round(selectedEvent.averageRating ?? 0)}
+                        size="md"
+                        readOnly
+                        showCount
+                        count={selectedEvent.ratingCount}
+                      />
+                      <span className="text-sm text-muted-foreground">
+                        {Number(selectedEvent.averageRating ?? 0).toFixed(1)} avg
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Rate this event section */}
+                  {user &&
+                    selectedEvent.createdBy !== user.id &&
+                    selectedEvent.endDate &&
+                    new Date(selectedEvent.endDate) < new Date() && (
+                    <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+                      <h4 className="font-medium text-sm text-foreground">Rate This Event</h4>
+                      {myRatingData?.rating != null && (
+                        <p className="text-xs text-muted-foreground">
+                          Your current rating: {myRatingData.rating}/5 — click to update
+                        </p>
+                      )}
+                      <div className="flex items-center gap-3">
+                        <InbonaireRating
+                          rating={pendingRating || myRatingData?.rating || 0}
+                          readOnly={false}
+                          onChange={setPendingRating}
+                          size="lg"
+                        />
+                        {pendingRating > 0 && (
+                          <Button
+                            size="sm"
+                            onClick={() => rateEventMutation.mutate(pendingRating)}
+                            disabled={rateEventMutation.isPending}
+                            className="bg-pink-500 hover:bg-pink-600 text-white"
+                          >
+                            {rateEventMutation.isPending ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                            ) : null}
+                            {rateEventMutation.isPending ? 'Submitting...' : (myRatingData?.rating != null ? 'Update Rating' : 'Submit Rating')}
+                          </Button>
+                        )}
                       </div>
                     </div>
                   )}

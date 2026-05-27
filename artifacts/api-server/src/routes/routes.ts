@@ -5885,30 +5885,55 @@ The image must be print-ready and commercially polished. Do not include any spel
           attendingIds.add(t.eventId);
         }
         const eventIds = filteredEvents.map(e => e.id);
-        const attendeeCounts = eventIds.length > 0
-          ? await db.select({ eventId: eventAttendees.eventId, count: count() })
-              .from(eventAttendees)
-              .where(inArray(eventAttendees.eventId, eventIds))
-              .groupBy(eventAttendees.eventId)
-          : [];
+        const [attendeeCounts, ratingAggsAuth] = await Promise.all([
+          eventIds.length > 0
+            ? db.select({ eventId: eventAttendees.eventId, count: count() })
+                .from(eventAttendees)
+                .where(inArray(eventAttendees.eventId, eventIds))
+                .groupBy(eventAttendees.eventId)
+            : Promise.resolve([]),
+          eventIds.length > 0
+            ? db.select({
+                eventId: eventRatings.eventId,
+                avg: sql<number>`coalesce(avg(${eventRatings.rating}), 0)`,
+                cnt: count()
+              }).from(eventRatings)
+                .where(inArray(eventRatings.eventId, eventIds))
+                .groupBy(eventRatings.eventId)
+            : Promise.resolve([]),
+        ]);
         const attendeeCountMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
+        const ratingMapAuth = new Map(ratingAggsAuth.map(r => [r.eventId, { averageRating: Number(r.avg) || 0, ratingCount: Number(r.cnt) || 0 }]));
         const eventsWithAttendance = filteredEvents.map(e => ({
           ...e,
           isAttending: attendingIds.has(e.id),
           attendeeCount: attendeeCountMap.get(e.id) ?? 0,
+          ...(ratingMapAuth.get(e.id) ?? { averageRating: 0, ratingCount: 0 }),
         }));
         return res.json(eventsWithAttendance);
       }
 
       const eventIds = filteredEvents.map(e => e.id);
-      const attendeeCounts = eventIds.length > 0
-        ? await db.select({ eventId: eventAttendees.eventId, count: count() })
-            .from(eventAttendees)
-            .where(inArray(eventAttendees.eventId, eventIds))
-            .groupBy(eventAttendees.eventId)
-        : [];
+      const [attendeeCounts, ratingAggs] = await Promise.all([
+        eventIds.length > 0
+          ? db.select({ eventId: eventAttendees.eventId, count: count() })
+              .from(eventAttendees)
+              .where(inArray(eventAttendees.eventId, eventIds))
+              .groupBy(eventAttendees.eventId)
+          : Promise.resolve([]),
+        eventIds.length > 0
+          ? db.select({
+              eventId: eventRatings.eventId,
+              avg: sql<number>`coalesce(avg(${eventRatings.rating}), 0)`,
+              cnt: count()
+            }).from(eventRatings)
+              .where(inArray(eventRatings.eventId, eventIds))
+              .groupBy(eventRatings.eventId)
+          : Promise.resolve([]),
+      ]);
       const attendeeCountMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
-      res.json(filteredEvents.map(e => ({ ...e, attendeeCount: attendeeCountMap.get(e.id) ?? 0 })));
+      const ratingMap = new Map(ratingAggs.map(r => [r.eventId, { averageRating: Number(r.avg) || 0, ratingCount: Number(r.cnt) || 0 }]));
+      res.json(filteredEvents.map(e => ({ ...e, attendeeCount: attendeeCountMap.get(e.id) ?? 0, ...(ratingMap.get(e.id) ?? { averageRating: 0, ratingCount: 0 }) })));
     } catch (error) {
       logRouteError('Error fetching events', error, req);
       res.status(500).json({ message: "Failed to fetch events" });
@@ -6074,6 +6099,98 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error deleting event', error, req);
       res.status(500).json({ message: "Failed to delete event" });
+    }
+  });
+
+  // Get current user's rating for a specific event
+  app.get("/api/events/:eventId/my-rating", authMiddleware, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+      const [existing] = await db
+        .select({ rating: eventRatings.rating })
+        .from(eventRatings)
+        .where(and(eq(eventRatings.eventId, eventId), eq(eventRatings.userId, req.user!.id)))
+        .limit(1);
+      res.json({ rating: existing?.rating ?? null });
+    } catch (error) {
+      logRouteError('Error fetching my event rating', error, req);
+      res.status(500).json({ message: "Failed to fetch rating" });
+    }
+  });
+
+  // Submit or update a star rating for an event (1–5)
+  app.post("/api/events/:eventId/rate", authMiddleware, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
+
+      const ratingVal = parseInt(req.body.rating);
+      if (isNaN(ratingVal) || ratingVal < 1 || ratingVal > 5) {
+        return res.status(400).json({ message: "Rating must be between 1 and 5" });
+      }
+
+      const event = await storage.getEvent(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const user = req.user!;
+      const isAdminOrSupport = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(user.role ?? '');
+
+      // Hosts and business owners cannot rate their own events
+      if (!isAdminOrSupport) {
+        if (event.createdBy === user.id) {
+          return res.status(403).json({ message: "You cannot rate your own event" });
+        }
+        if (event.businessId) {
+          const biz = await storage.getBusiness(event.businessId);
+          if (biz && biz.ownerId === user.id) {
+            return res.status(403).json({ message: "You cannot rate your own event" });
+          }
+        }
+      }
+
+      // Event must have ended
+      const endDate = event.endDate ? new Date(event.endDate) : null;
+      if (endDate && endDate > new Date()) {
+        return res.status(400).json({ message: "You can only rate events after they have ended" });
+      }
+
+      // User must have a confirmed ticket or be an attendee
+      const [ticket] = await db.select({ id: tickets.id })
+        .from(tickets)
+        .where(and(eq(tickets.userId, user.id), eq(tickets.eventId, eventId), inArray(tickets.status, ['ACTIVE', 'USED'])))
+        .limit(1);
+      const [attendee] = await db.select({ userId: eventAttendees.userId })
+        .from(eventAttendees)
+        .where(and(eq(eventAttendees.userId, user.id), eq(eventAttendees.eventId, eventId)))
+        .limit(1);
+
+      if (!ticket && !attendee && !isAdminOrSupport) {
+        return res.status(403).json({ message: "You must have attended this event to rate it" });
+      }
+
+      // Upsert: one rating per user per event
+      await db.insert(eventRatings)
+        .values({ eventId, userId: user.id, rating: ratingVal })
+        .onConflictDoUpdate({
+          target: [eventRatings.eventId, eventRatings.userId],
+          set: { rating: ratingVal }
+        });
+
+      // Recompute aggregate
+      const [agg] = await db.select({
+        avg: sql<number>`coalesce(avg(${eventRatings.rating}), 0)`,
+        cnt: count()
+      }).from(eventRatings).where(eq(eventRatings.eventId, eventId));
+
+      res.json({
+        rating: ratingVal,
+        averageRating: Number(agg.avg) || 0,
+        ratingCount: Number(agg.cnt) || 0
+      });
+    } catch (error) {
+      logRouteError('Error rating event', error, req);
+      res.status(500).json({ message: "Failed to submit rating" });
     }
   });
 
