@@ -3502,6 +3502,7 @@ export const businessStaffSettings = pgTable("business_staff_settings", {
   staffEditPassword: text("staff_edit_password"), // Hashed password for schedule editing
   regularHoursPerWeek: integer("regular_hours_per_week").default(40), // Regular work hours for overtime tracking
   overtimeMultiplier: decimal("overtime_multiplier", { precision: 3, scale: 2 }).default('1.50'), // Overtime pay multiplier
+  maxConcurrentTimeOff: integer("max_concurrent_time_off"), // Max staff allowed off at the same time (null = no limit)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

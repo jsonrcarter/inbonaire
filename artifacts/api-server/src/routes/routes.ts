@@ -28604,7 +28604,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const settings = await storage.getBusinessStaffSettings(business.id);
       res.json({
         regularHoursPerWeek: settings?.regularHoursPerWeek ?? 40,
-        overtimeMultiplier: settings?.overtimeMultiplier ?? '1.50'
+        overtimeMultiplier: settings?.overtimeMultiplier ?? '1.50',
+        maxConcurrentTimeOff: settings?.maxConcurrentTimeOff ?? null,
       });
     } catch (error: any) {
       logRouteError('Error fetching staff settings', error, req);
@@ -28620,10 +28621,26 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const { regularHoursPerWeek, overtimeMultiplier } = req.body;
+      const { regularHoursPerWeek, overtimeMultiplier, maxConcurrentTimeOff } = req.body;
+
+      // Validate maxConcurrentTimeOff: must be null (no limit) or a positive integer
+      let parsedMaxConcurrent: number | null | undefined = undefined;
+      if (maxConcurrentTimeOff !== undefined) {
+        if (maxConcurrentTimeOff === null || maxConcurrentTimeOff === '') {
+          parsedMaxConcurrent = null;
+        } else {
+          const parsed = parseInt(String(maxConcurrentTimeOff), 10);
+          if (isNaN(parsed) || parsed < 1) {
+            return res.status(400).json({ error: 'maxConcurrentTimeOff must be a positive integer or null (no limit)' });
+          }
+          parsedMaxConcurrent = parsed;
+        }
+      }
+
       await storage.updateBusinessStaffWorkHoursSettings(business.id, {
         regularHoursPerWeek: regularHoursPerWeek ?? 40,
-        overtimeMultiplier: overtimeMultiplier ?? '1.50'
+        overtimeMultiplier: overtimeMultiplier ?? '1.50',
+        maxConcurrentTimeOff: parsedMaxConcurrent,
       });
       
       res.json({ success: true });
@@ -30583,14 +30600,42 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       let scheduleConflicts: string[] = [];
+      let concurrentTimeOffWarning: string | null = null;
       if (status === 'APPROVED') {
         const schedules = await storage.getEmployeeSchedulesByEmployee(existing.employeeId);
         const startDt = new Date(existing.startDate);
         const endDt = new Date(existing.endDate);
+
+        // Check schedule conflicts
         for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
           const daySchedule = schedules.find(s => s.dayOfWeek === d.getDay() && !s.isOff);
           if (daySchedule) {
             scheduleConflicts.push(`${d.toISOString().split('T')[0]} (${daySchedule.startTime}-${daySchedule.endTime})`);
+          }
+        }
+
+        // Check max concurrent time off limit
+        const staffSettings = await storage.getBusinessStaffSettings(business.id);
+        const maxConcurrent = staffSettings?.maxConcurrentTimeOff ?? null;
+        if (maxConcurrent !== null) {
+          let maxConcurrentOnDay = 0;
+          let worstDate = '';
+          for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+            const dateStr = d.toISOString().split('T')[0];
+            const approvedOnDay = await storage.getApprovedTimeOffForDate(business.id, dateStr);
+            // Exclude the current request being approved (in case it was already approved)
+            const othersOff = approvedOnDay.filter(r => r.id !== requestId).length;
+            if (othersOff >= maxConcurrent) {
+              // Surface in scheduleConflicts so all conflicts appear in one place
+              scheduleConflicts.push(`${dateStr} (concurrent time-off limit: ${maxConcurrent} — ${othersOff + 1} staff off)`);
+              if (othersOff > maxConcurrentOnDay) {
+                maxConcurrentOnDay = othersOff;
+                worstDate = dateStr;
+              }
+            }
+          }
+          if (worstDate) {
+            concurrentTimeOffWarning = `Approving this request exceeds the limit of ${maxConcurrent} staff member${maxConcurrent === 1 ? '' : 's'} off at the same time. On ${worstDate}, ${maxConcurrentOnDay + 1} staff would be off simultaneously.`;
           }
         }
       }
@@ -30609,7 +30654,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create time-off notification', { error: String(notifError) });
       }
 
-      res.json({ ...updated, scheduleConflicts });
+      res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
     } catch (error: any) {
       logRouteError('Error updating time-off request', error, req);
       res.status(500).json({ error: 'Failed to update time-off request' });

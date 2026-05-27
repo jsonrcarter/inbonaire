@@ -387,6 +387,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   interface StaffSettings {
     regularHoursPerWeek: number;
     overtimeMultiplier: string;
+    maxConcurrentTimeOff: number | null;
   }
   const { data: staffSettings } = useQuery<StaffSettings>({
     queryKey: ["/api/business/staff/settings"],
@@ -394,6 +395,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   const [editingWorkHours, setEditingWorkHours] = useState(false);
   const [workHoursInput, setWorkHoursInput] = useState(40);
   const [overtimeMultiplierInput, setOvertimeMultiplierInput] = useState("1.50");
+  const [maxConcurrentTimeOffInput, setMaxConcurrentTimeOffInput] = useState<string>("");
 
   const employees = apiEmployees;
   const timeRecords = apiTimeRecords;
@@ -516,7 +518,13 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/time-off"] });
-      if (data?.scheduleConflicts?.length > 0) {
+      if (data?.concurrentTimeOffWarning) {
+        toast({
+          title: t('staff.timeOffApprovedConcurrentWarning', 'Time-off approved — staffing limit exceeded'),
+          description: data.concurrentTimeOffWarning,
+          variant: 'destructive',
+        });
+      } else if (data?.scheduleConflicts?.length > 0) {
         toast({
           title: t('staff.timeOffApprovedWithConflicts', 'Time-off approved — schedule conflicts detected'),
           description: `Conflicting shifts: ${data.scheduleConflicts.join(', ')}. Please update the schedule.`,
@@ -565,7 +573,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   });
 
   const updateStaffSettingsMutation = useMutation({
-    mutationFn: async (data: { regularHoursPerWeek: number; overtimeMultiplier: string }) => {
+    mutationFn: async (data: { regularHoursPerWeek: number; overtimeMultiplier: string; maxConcurrentTimeOff: number | null }) => {
       const res = await apiRequest("POST", "/api/business/staff/settings", data);
       return res.json();
     },
@@ -742,6 +750,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                   <Button variant="outline" size="sm" onClick={() => {
                     setWorkHoursInput(staffSettings?.regularHoursPerWeek || 40);
                     setOvertimeMultiplierInput(staffSettings?.overtimeMultiplier || "1.50");
+                    setMaxConcurrentTimeOffInput(staffSettings?.maxConcurrentTimeOff != null ? String(staffSettings.maxConcurrentTimeOff) : "");
                     setEditingWorkHours(true);
                   }}>
                     <Edit className="h-3 w-3 mr-1" />
@@ -776,12 +785,25 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                       max={5}
                     />
                   </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm">{t('staff.maxConcurrentTimeOff', 'Max Staff Off at Once')}</Label>
+                    <Input
+                      type="number"
+                      value={maxConcurrentTimeOffInput}
+                      onChange={(e) => setMaxConcurrentTimeOffInput(e.target.value)}
+                      className="w-28"
+                      min={1}
+                      max={100}
+                      placeholder={t('staff.noLimit', 'No limit')}
+                    />
+                  </div>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
                       onClick={() => updateStaffSettingsMutation.mutate({
                         regularHoursPerWeek: workHoursInput,
-                        overtimeMultiplier: overtimeMultiplierInput
+                        overtimeMultiplier: overtimeMultiplierInput,
+                        maxConcurrentTimeOff: maxConcurrentTimeOffInput === '' ? null : parseInt(maxConcurrentTimeOffInput),
                       })}
                       disabled={updateStaffSettingsMutation.isPending}
                     >
@@ -802,6 +824,12 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                   <div>
                     <p className="text-sm text-muted-foreground">{t('staff.overtimeRate', 'Overtime Rate')}</p>
                     <p className="text-2xl font-bold text-orange-600">{staffSettings?.overtimeMultiplier || "1.50"}x</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">{t('staff.maxConcurrentTimeOff', 'Max Staff Off at Once')}</p>
+                    <p className="text-2xl font-bold text-purple-600">
+                      {staffSettings?.maxConcurrentTimeOff != null ? staffSettings.maxConcurrentTimeOff : <span className="text-base font-medium text-muted-foreground">{t('staff.noLimit', 'No limit')}</span>}
+                    </p>
                   </div>
                   <div className="text-xs text-muted-foreground mt-auto">
                     {t('staff.hoursExceedingOvertime', 'Hours exceeding {{hours}}/week are flagged as overtime').replace('{{hours}}', String(staffSettings?.regularHoursPerWeek || 40))}

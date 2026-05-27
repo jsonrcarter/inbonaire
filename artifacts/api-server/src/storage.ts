@@ -11198,7 +11198,7 @@ export class DatabaseStorage {
     }
   }
 
-  async updateBusinessStaffWorkHoursSettings(businessId: number, data: { regularHoursPerWeek: number; overtimeMultiplier: string }): Promise<BusinessStaffSettings> {
+  async updateBusinessStaffWorkHoursSettings(businessId: number, data: { regularHoursPerWeek: number; overtimeMultiplier: string; maxConcurrentTimeOff?: number | null }): Promise<BusinessStaffSettings> {
     const existing = await this.getBusinessStaffSettings(businessId);
     
     if (existing) {
@@ -11206,6 +11206,7 @@ export class DatabaseStorage {
         .set({ 
           regularHoursPerWeek: data.regularHoursPerWeek,
           overtimeMultiplier: data.overtimeMultiplier,
+          maxConcurrentTimeOff: data.maxConcurrentTimeOff ?? existing.maxConcurrentTimeOff,
           updatedAt: new Date() 
         })
         .where(eq(businessStaffSettings.businessId, businessId))
@@ -11216,6 +11217,7 @@ export class DatabaseStorage {
         businessId,
         regularHoursPerWeek: data.regularHoursPerWeek,
         overtimeMultiplier: data.overtimeMultiplier,
+        maxConcurrentTimeOff: data.maxConcurrentTimeOff ?? null,
         createdAt: new Date(),
         updatedAt: new Date()
       }).returning();
