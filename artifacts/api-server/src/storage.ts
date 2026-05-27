@@ -1086,6 +1086,7 @@ export interface IStorage {
   }>>;
   createTipAllocation(data: InsertTipAllocation): Promise<TipAllocation>;
   getTipAllocations(businessId: number): Promise<TipAllocation[]>;
+  attributeOrderTip(orderId: number): Promise<void>;
 
   // Employee Clock Session methods
   getActiveClockSession(userId: number): Promise<EmployeeClockSession | undefined>;
@@ -7810,6 +7811,13 @@ export class DatabaseStorage {
       .where(eq(orders.id, id))
       .returning();
     if (!updated) throw new Error("Order not found");
+    if (updated.status === 'COMPLETED') {
+      try {
+        await this.attributeOrderTip(updated.id);
+      } catch (tipErr) {
+        logger.warn(`Failed to attribute tip for order ${updated.id}:`, tipErr);
+      }
+    }
     return updated;
   }
 
@@ -11227,6 +11235,7 @@ export class DatabaseStorage {
     }).from(orders).where(
       and(
         eq(orders.businessId, businessId),
+        eq(orders.status, 'COMPLETED'),
         gte(orders.createdAt, startOfMonth)
       )
     );
@@ -11268,6 +11277,35 @@ export class DatabaseStorage {
       .leftJoin(users, eq(businessEmployees.userId, users.id))
       .where(eq(businessEmployees.businessId, businessId));
 
+    const completedOrders = await db.select({ id: orders.id })
+      .from(orders)
+      .where(and(
+        eq(orders.businessId, businessId),
+        eq(orders.status, 'COMPLETED'),
+        gte(orders.createdAt, startOfMonth),
+        sql`CAST(${orders.tipAmount} AS DECIMAL) > 0`
+      ));
+
+    if (completedOrders.length > 0) {
+      const orderIds = completedOrders.map(o => o.id);
+      const existing = await db.select({ orderId: tipAllocations.orderId })
+        .from(tipAllocations)
+        .where(and(
+          eq(tipAllocations.businessId, businessId),
+          inArray(tipAllocations.orderId, orderIds)
+        ));
+      const attributed = new Set(existing.map(e => e.orderId));
+      for (const o of completedOrders) {
+        if (!attributed.has(o.id)) {
+          try {
+            await this.attributeOrderTip(o.id);
+          } catch (err) {
+            logger.warn(`Backfill: failed to attribute tip for order ${o.id}:`, err);
+          }
+        }
+      }
+    }
+
     const allocations = await db.select().from(tipAllocations)
       .where(
         and(
@@ -11284,10 +11322,12 @@ export class DatabaseStorage {
         employeeTips[empId] = { today: 0, thisWeek: 0, thisMonth: 0 };
       }
       const amount = parseFloat(alloc.amount || '0');
-      const allocDate = alloc.createdAt ? new Date(alloc.createdAt) : new Date();
-      
-      if (allocDate >= startOfToday) employeeTips[empId].today += amount;
-      if (allocDate >= startOfWeek) employeeTips[empId].thisWeek += amount;
+      const bucketDate = alloc.periodStart
+        ? new Date(alloc.periodStart)
+        : (alloc.createdAt ? new Date(alloc.createdAt) : new Date());
+
+      if (bucketDate >= startOfToday) employeeTips[empId].today += amount;
+      if (bucketDate >= startOfWeek) employeeTips[empId].thisWeek += amount;
       employeeTips[empId].thisMonth += amount;
     }
 
@@ -11308,6 +11348,82 @@ export class DatabaseStorage {
 
   async getTipAllocations(businessId: number): Promise<TipAllocation[]> {
     return db.select().from(tipAllocations).where(eq(tipAllocations.businessId, businessId));
+  }
+
+  async attributeOrderTip(orderId: number): Promise<void> {
+    await db.transaction(async (tx) => {
+      const [order] = await tx.select().from(orders)
+        .where(eq(orders.id, orderId))
+        .for('update')
+        .limit(1);
+      if (!order) return;
+      if (order.status !== 'COMPLETED') return;
+
+      const tipTotal = parseFloat(String((order as any).tipAmount || '0'));
+      if (!(tipTotal > 0)) return;
+      if (!order.businessId) return;
+
+      const existing = await tx.select({ id: tipAllocations.id })
+        .from(tipAllocations)
+        .where(eq(tipAllocations.orderId, orderId))
+        .limit(1);
+      if (existing.length > 0) return;
+
+      const periodStart = order.createdAt ? new Date(order.createdAt) : new Date();
+      const periodEnd = (order as any).updatedAt ? new Date((order as any).updatedAt) : new Date();
+      const serverId = (order as any).serverId as number | null | undefined;
+
+      if (serverId) {
+        const [emp] = await tx.select().from(businessEmployees)
+          .where(and(
+            eq(businessEmployees.businessId, order.businessId),
+            eq(businessEmployees.userId, serverId)
+          ))
+          .limit(1);
+        if (emp) {
+          await tx.insert(tipAllocations).values({
+            businessId: order.businessId,
+            employeeId: emp.id,
+            orderId: order.id,
+            amount: tipTotal.toFixed(2),
+            method: 'INDIVIDUAL',
+            periodStart,
+            periodEnd,
+            notes: `Auto-attributed from order #${(order as any).orderNumber || order.id}`,
+            allocatedBy: null,
+          });
+          return;
+        }
+      }
+
+      const activeEmployees = await tx.select().from(businessEmployees)
+        .where(and(
+          eq(businessEmployees.businessId, order.businessId),
+          eq(businessEmployees.status, 'ACTIVE')
+        ));
+
+      if (activeEmployees.length === 0) return;
+
+      const perShareCents = Math.floor((tipTotal * 100) / activeEmployees.length);
+      let remainderCents = Math.round(tipTotal * 100) - perShareCents * activeEmployees.length;
+
+      for (const emp of activeEmployees) {
+        const cents = perShareCents + (remainderCents > 0 ? 1 : 0);
+        if (remainderCents > 0) remainderCents--;
+        if (cents <= 0) continue;
+        await tx.insert(tipAllocations).values({
+          businessId: order.businessId,
+          employeeId: emp.id,
+          orderId: order.id,
+          amount: (cents / 100).toFixed(2),
+          method: 'POOL_EQUAL',
+          periodStart,
+          periodEnd,
+          notes: `Auto pool-split from order #${(order as any).orderNumber || order.id}`,
+          allocatedBy: null,
+        });
+      }
+    });
   }
 
   // ============================================================================
@@ -12921,6 +13037,13 @@ export class DatabaseStorage {
 
   async updateOrderStatus(orderId: number, status: string): Promise<void> {
     await db.update(newOrders).set({ status } as any).where(eq(newOrders.id, orderId));
+    if (status === 'COMPLETED') {
+      try {
+        await this.attributeOrderTip(orderId);
+      } catch (tipErr) {
+        logger.warn(`Failed to attribute tip for order ${orderId}:`, tipErr);
+      }
+    }
   }
 
   async updatePayment(id: number, data: any): Promise<any> {
