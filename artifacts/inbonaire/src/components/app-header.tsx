@@ -55,6 +55,7 @@ function getNotificationIcon(type: string) {
     case 'alert': return <AlertCircle className="h-4 w-4 text-red-500" />;
     case 'success': return <CheckCircle className="h-4 w-4 text-green-500" />;
     case 'info': return <Info className="h-4 w-4 text-blue-400" />;
+    case 'pool_invite': return <Wallet className="h-4 w-4 text-purple-500" />;
     default: return <Bell className="h-4 w-4 text-muted-foreground" />;
   }
 }
@@ -145,9 +146,15 @@ export function AppHeader({
   });
   const giftRequests: any[] = Array.isArray(pendingGifts) ? pendingGifts : [];
 
-  // Track per-item loading states for friend/gift actions
+  // Track per-item loading states for friend/gift/pool-invite actions
   const [friendActionLoading, setFriendActionLoading] = useState<Record<number, 'accept' | 'decline'>>({});
   const [giftActionLoading, setGiftActionLoading] = useState<Record<number, 'accept' | 'decline'>>({});
+  const [poolInviteActionLoading, setPoolInviteActionLoading] = useState<Record<number, 'accept' | 'decline'>>({});
+
+  // Unread pool_invite notifications (source of the pending-requests UI)
+  const pendingPoolInviteNotifs = notifications.filter(
+    (n: any) => n.type === 'pool_invite' && !n.isRead
+  );
 
   const handleFriendAction = useCallback(async (requestId: number, action: 'accept' | 'decline') => {
     setFriendActionLoading(prev => ({ ...prev, [requestId]: action }));
@@ -180,6 +187,20 @@ export function AppHeader({
       setGiftActionLoading(prev => {
         const next = { ...prev };
         delete next[giftId];
+        return next;
+      });
+    }
+  }, [queryClient]);
+
+  const handlePoolInviteAction = useCallback(async (notifId: number, inviteId: number, action: 'accept' | 'decline') => {
+    setPoolInviteActionLoading(prev => ({ ...prev, [notifId]: action }));
+    try {
+      await apiRequest('POST', `/api/pool-invites/${inviteId}/${action}`);
+      queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
+    } finally {
+      setPoolInviteActionLoading(prev => {
+        const next = { ...prev };
+        delete next[notifId];
         return next;
       });
     }
@@ -358,8 +379,8 @@ export function AppHeader({
                   )}
                 </div>
 
-                {/* Pending Requests section — friend requests + gift requests */}
-                {(friendRequests.length > 0 || giftRequests.length > 0) && (
+                {/* Pending Requests section — friend requests + gift requests + pool invites */}
+                {(friendRequests.length > 0 || giftRequests.length > 0 || pendingPoolInviteNotifs.length > 0) && (
                   <div className="border-b">
                     <div className="px-4 py-2 bg-muted/30">
                       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Requests</p>
@@ -450,6 +471,58 @@ export function AppHeader({
                                 disabled={!!loading}
                                 onClick={() => handleGiftAction(gift.id, 'decline')}
                                 data-testid={`notif-bell-decline-gift-${gift.id}`}
+                              >
+                                {loading === 'decline' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {pendingPoolInviteNotifs.map((notif: any) => {
+                        const inviteId = notif.deepLink
+                          ? parseInt(notif.deepLink.replace('/pool-invite/', ''))
+                          : NaN;
+                        const loading = poolInviteActionLoading[notif.id];
+                        return (
+                          <div key={`pool-invite-${notif.id}`} className="flex items-center gap-3 px-4 py-3 bg-primary/5">
+                            <div className="flex-shrink-0 h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                              {notif.senderPhoto ? (
+                                <img src={notif.senderPhoto} className="h-8 w-8 rounded-full object-cover" alt="" />
+                              ) : (
+                                <Wallet className="h-4 w-4 text-purple-500" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium leading-snug truncate">
+                                {notif.senderName}
+                              </p>
+                              <p className="text-xs text-muted-foreground">Pool Share invite</p>
+                            </div>
+                            <div className="flex gap-1.5 flex-shrink-0">
+                              <Button
+                                size="sm"
+                                className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"
+                                disabled={!!loading || isNaN(inviteId)}
+                                onClick={() => handlePoolInviteAction(notif.id, inviteId, 'accept')}
+                                data-testid={`notif-bell-accept-pool-invite-${notif.id}`}
+                              >
+                                {loading === 'accept' ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <CheckCircle className="h-3 w-3" />
+                                )}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 text-xs"
+                                disabled={!!loading || isNaN(inviteId)}
+                                onClick={() => handlePoolInviteAction(notif.id, inviteId, 'decline')}
+                                data-testid={`notif-bell-decline-pool-invite-${notif.id}`}
                               >
                                 {loading === 'decline' ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />

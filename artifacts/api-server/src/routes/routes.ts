@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -9493,6 +9493,209 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error joining pool', error, req);
       res.status(500).json({ message: "Failed to join pool" });
+    }
+  });
+
+  // Invite a friend to a pool
+  app.post("/api/pool-shares/:id/invite", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
+
+      const { inviteeId } = req.body;
+      if (!inviteeId || isNaN(parseInt(inviteeId))) {
+        return res.status(400).json({ message: "inviteeId is required" });
+      }
+      const inviteeIdNum = parseInt(inviteeId);
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) return res.status(404).json({ message: "Pool not found" });
+      if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
+        return res.status(400).json({ message: "Pool is not accepting invitations" });
+      }
+
+      // Requester must be a participant
+      const requesterParticipant = await storage.getPoolParticipant(poolId, req.user!.id);
+      if (!requesterParticipant) {
+        return res.status(403).json({ message: "You must be in the pool to invite others" });
+      }
+
+      // Invitee must be a friend
+      const [friendship] = await db.select().from(friendships).where(
+        and(
+          or(
+            and(eq(friendships.requesterId, req.user!.id), eq(friendships.addresseeId, inviteeIdNum)),
+            and(eq(friendships.requesterId, inviteeIdNum), eq(friendships.addresseeId, req.user!.id))
+          ),
+          eq(friendships.status, 'ACCEPTED')
+        )
+      );
+      if (!friendship) {
+        return res.status(400).json({ message: "You can only invite friends" });
+      }
+
+      // Invitee must not already be a participant
+      const existingParticipant = await storage.getPoolParticipant(poolId, inviteeIdNum);
+      if (existingParticipant) {
+        return res.status(400).json({ message: "This person is already in the pool" });
+      }
+
+      // No duplicate pending invite
+      const [existingInvite] = await db.select().from(poolInvites).where(
+        and(
+          eq(poolInvites.poolId, poolId),
+          eq(poolInvites.inviteeId, inviteeIdNum),
+          eq(poolInvites.status, 'PENDING')
+        )
+      );
+      if (existingInvite) {
+        return res.status(400).json({ message: "An invitation has already been sent to this person" });
+      }
+
+      // Check pool capacity
+      const participants = await storage.getPoolParticipants(poolId);
+      if (participants.length >= (pool.maxParticipants || 10)) {
+        return res.status(400).json({ message: "Pool is full" });
+      }
+
+      // Create invite record
+      const [invite] = await db.insert(poolInvites).values({
+        poolId,
+        inviterId: req.user!.id,
+        inviteeId: inviteeIdNum,
+        status: 'PENDING',
+      }).returning();
+
+      // Create notification for invitee
+      const inviter = await storage.getUser(req.user!.id);
+      const inviterName = inviter?.displayName || inviter?.fullName || inviter?.username || 'Someone';
+      await db.insert(userNotifications).values({
+        userId: inviteeIdNum,
+        senderName: inviterName,
+        senderPhoto: inviter?.profilePicture || null,
+        type: 'pool_invite',
+        details: `invited you to join their Pool Share (${pool.poolCode})!`,
+        icon: 'payment',
+        deepLink: `/pool-invite/${invite.id}`,
+        isRead: false,
+      });
+
+      // Real-time push to invitee if connected
+      broadcastToUser(inviteeIdNum, {
+        type: 'POOL_INVITE',
+        inviteId: invite.id,
+        poolId,
+        poolCode: pool.poolCode,
+        inviterName,
+      });
+
+      res.json({ success: true, inviteId: invite.id });
+    } catch (error) {
+      logRouteError('Error inviting to pool', error, req);
+      res.status(500).json({ message: "Failed to send invitation" });
+    }
+  });
+
+  // Accept a pool invite
+  app.post("/api/pool-invites/:inviteId/accept", authMiddleware, async (req, res) => {
+    try {
+      const inviteId = parseInt(req.params.inviteId);
+      if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
+
+      const [invite] = await db.select().from(poolInvites).where(
+        and(
+          eq(poolInvites.id, inviteId),
+          eq(poolInvites.inviteeId, req.user!.id),
+          eq(poolInvites.status, 'PENDING')
+        )
+      );
+      if (!invite) {
+        return res.status(404).json({ message: "Invitation not found or already responded" });
+      }
+
+      const pool = await storage.getPoolShare(invite.poolId);
+      if (!pool) return res.status(404).json({ message: "Pool not found" });
+      if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
+        return res.status(400).json({ message: "Pool is no longer accepting participants" });
+      }
+
+      // Already a participant — just mark accepted
+      const existing = await storage.getPoolParticipant(invite.poolId, req.user!.id);
+      if (existing) {
+        await db.update(poolInvites).set({ status: 'ACCEPTED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
+        await db.update(userNotifications).set({ isRead: true }).where(
+          and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
+        );
+        return res.json({ success: true, message: "Already in pool" });
+      }
+
+      // Check participation limit
+      const activePoolCount = await storage.countActivePoolParticipation(req.user!.id);
+      if (activePoolCount >= 2) {
+        return res.status(400).json({
+          message: "You can only be in up to 2 pools at a time. Complete or leave a pool to join a new one.",
+          code: "POOL_PARTICIPATION_LIMIT_REACHED",
+        });
+      }
+
+      // Check max participants
+      const participants = await storage.getPoolParticipants(invite.poolId);
+      if (participants.length >= (pool.maxParticipants || 10)) {
+        return res.status(400).json({ message: "Pool is full" });
+      }
+
+      const participant = await storage.addPoolParticipant({
+        poolId: invite.poolId,
+        userId: req.user!.id,
+        amountContributed: '0',
+        isPaid: false,
+      });
+
+      await db.update(poolInvites).set({ status: 'ACCEPTED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
+      await db.update(userNotifications).set({ isRead: true }).where(
+        and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
+      );
+
+      const joinUser = await storage.getUser(req.user!.id);
+      broadcastPoolUpdate(invite.poolId, pool.poolCode, 'PARTICIPANT_JOINED', {
+        userId: req.user!.id,
+        userName: joinUser?.displayName || joinUser?.fullName || 'Someone',
+        participantCount: participants.length + 1,
+      });
+
+      res.json({ success: true, participant });
+    } catch (error) {
+      logRouteError('Error accepting pool invite', error, req);
+      res.status(500).json({ message: "Failed to accept invitation" });
+    }
+  });
+
+  // Decline a pool invite
+  app.post("/api/pool-invites/:inviteId/decline", authMiddleware, async (req, res) => {
+    try {
+      const inviteId = parseInt(req.params.inviteId);
+      if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
+
+      const [invite] = await db.select().from(poolInvites).where(
+        and(
+          eq(poolInvites.id, inviteId),
+          eq(poolInvites.inviteeId, req.user!.id),
+          eq(poolInvites.status, 'PENDING')
+        )
+      );
+      if (!invite) {
+        return res.status(404).json({ message: "Invitation not found or already responded" });
+      }
+
+      await db.update(poolInvites).set({ status: 'DECLINED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
+      await db.update(userNotifications).set({ isRead: true }).where(
+        and(eq(userNotifications.userId, req.user!.id), eq(userNotifications.deepLink, `/pool-invite/${inviteId}`))
+      );
+
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error declining pool invite', error, req);
+      res.status(500).json({ message: "Failed to decline invitation" });
     }
   });
 

@@ -33,7 +33,9 @@ import {
   ShoppingBag,
   Crown,
   Lock,
-  Loader2
+  Loader2,
+  Send,
+  X
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -41,7 +43,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePoolPayments } from "@/hooks/use-pool-payments";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveRole } from "@/hooks/use-effective-role";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
@@ -73,6 +75,8 @@ export function ConsumerPoolWindow({
   const [payAmount, setPayAmount] = useState("");
   const [customAmountMethod, setCustomAmountMethod] = useState<string>('wallet');
   const [menuPickerOpen, setMenuPickerOpen] = useState(false);
+  const [inviteFriendOpen, setInviteFriendOpen] = useState(false);
+  const [invitedIds, setInvitedIds] = useState<Set<number>>(new Set());
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
@@ -319,39 +323,32 @@ export function ConsumerPoolWindow({
     }
   };
 
-  const handleInviteFriend = async () => {
-    if (!pool) return;
-    
-    const joinUrl = `${window.location.origin}/join-pool/${pool.poolCode}`;
-    const shareText = `Join my Pool Share at ${pool.business?.name || 'the restaurant'}!\n\nPool Code: ${pool.poolCode}\nOr scan the QR code to join instantly.`;
-    
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Pool Share Invite',
-          text: shareText,
-          url: joinUrl
-        });
-        toast({ title: "Invite sent!" });
-      } catch (err: any) {
-        if (err?.name !== 'AbortError') {
-          try {
-            await navigator.clipboard.writeText(`${shareText}\n${joinUrl}`);
-            toast({ title: "Invite copied!", description: "Share it with your friends" });
-          } catch {
-            toast({ title: "Share failed", description: "Please copy the pool code manually", variant: "destructive" });
-          }
-        }
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(`${shareText}\n${joinUrl}`);
-        toast({ title: "Invite copied!", description: "Share it with your friends" });
-      } catch {
-        toast({ title: "Pool Code", description: pool.poolCode });
-      }
-    }
-  };
+  // Fetch friends list (only when invite dialog is open)
+  const { data: friendsData } = useQuery<any[]>({
+    queryKey: ['/api/friends'],
+    enabled: !!user && inviteFriendOpen,
+  });
+  const friendsList: any[] = Array.isArray(friendsData) ? friendsData : [];
+
+  // Friends not already in the pool
+  const participantUserIds = new Set((pool?.participants || []).map((p: any) => p.userId));
+  const invitableFriends = friendsList.filter((f: any) => !participantUserIds.has(f.id));
+
+  const inviteMutation = useMutation({
+    mutationFn: async (inviteeId: number) => {
+      const res = await apiRequest('POST', `/api/pool-shares/${pool.id}/invite`, { inviteeId });
+      return res.json();
+    },
+    onSuccess: (_data, inviteeId) => {
+      setInvitedIds(prev => new Set(prev).add(inviteeId));
+      toast({ title: "Invitation sent!" });
+    },
+    onError: (error: Error) => {
+      let msg = error.message;
+      try { const parsed = JSON.parse(msg); if (parsed.message) msg = parsed.message; } catch {}
+      toast({ title: "Could not send invite", description: msg, variant: "destructive" });
+    },
+  });
 
   const handleAddToOrder = () => {
     if (!pool?.businessId) {
@@ -1076,12 +1073,11 @@ export function ConsumerPoolWindow({
 
                 {!isReadOnly && (
                   <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={handleInviteFriend}
+                    className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0 text-white"
+                    onClick={() => setInviteFriendOpen(true)}
                   >
                     <UserPlus className="h-4 w-4 mr-2" />
-                    Share Invite Link
+                    Invite a Friend
                   </Button>
                 )}
               </div>
@@ -1248,6 +1244,86 @@ export function ConsumerPoolWindow({
           onItemAdded={handleMenuItemAdded}
         />
       )}
+
+      {/* Friend Picker Dialog */}
+      <Dialog open={inviteFriendOpen} onOpenChange={setInviteFriendOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-purple-500" />
+              Invite a Friend
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {!friendsData ? (
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : invitableFriends.length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground text-sm">
+                <Users className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                {friendsList.length === 0
+                  ? "You haven't added any friends yet."
+                  : "All your friends are already in this pool!"}
+              </div>
+            ) : (
+              <ScrollArea className="max-h-64">
+                <div className="space-y-2 pr-1">
+                  {invitableFriends.map((friend: any) => {
+                    const alreadyInvited = invitedIds.has(friend.id);
+                    const isLoading = inviteMutation.isPending && inviteMutation.variables === friend.id;
+                    const displayFriendName = friend.fullName || friend.username || 'Friend';
+                    return (
+                      <div key={friend.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                        <Avatar className="h-9 w-9">
+                          {friend.profilePicture ? (
+                            <AvatarImage src={friend.profilePicture} alt={displayFriendName} />
+                          ) : null}
+                          <AvatarFallback className="bg-gradient-to-br from-purple-400 to-pink-400 text-white text-sm font-semibold">
+                            {displayFriendName.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{displayFriendName}</p>
+                          {friend.username && friend.fullName && (
+                            <p className="text-xs text-muted-foreground truncate">@{friend.username}</p>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          disabled={alreadyInvited || isLoading}
+                          onClick={() => inviteMutation.mutate(friend.id)}
+                          className={alreadyInvited
+                            ? "h-8 px-3 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 cursor-default"
+                            : "h-8 px-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white border-0"}
+                        >
+                          {isLoading ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : alreadyInvited ? (
+                            <>
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Sent
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-3 w-3 mr-1" />
+                              Invite
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
+            )}
+            <Button variant="outline" className="w-full" onClick={() => setInviteFriendOpen(false)}>
+              <X className="h-4 w-4 mr-2" />
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
