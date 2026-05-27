@@ -12,12 +12,17 @@ const inventoryItemSchema = z.object({
   category: z.enum(['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'OFFICE', 'INGREDIENTS', 'EQUIPMENT', 'PACKAGING', 'OTHER']).optional().default('OTHER'),
   currentStock: z.number().int().optional().default(0),
   minStockThreshold: z.number().int().optional().default(5),
+  unit: z.string().optional().nullable(),
   supplier: z.string().optional().nullable(),
   supplierId: z.number().int().optional().nullable(),
   sku: z.string().optional().nullable(),
   barcode: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
   sellable: z.boolean().optional().default(false),
+  ageRestricted: z.boolean().optional().default(false),
+  minimumAge: z.number().int().optional().default(18),
+  costPrice: z.string().optional().nullable(),
+  sellPrice: z.string().optional().nullable(),
   price: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   lastRestockDate: z.coerce.date().optional().nullable()
@@ -102,10 +107,14 @@ export const createInventoryItem = async (req: Request, res: Response): Promise<
     }
     
     const newItem = await storage.createInventoryItem(itemData);
-    
+
     // Log the event
     logger.info(`New inventory item created: ${newItem.name} for business ID ${newItem.businessId}`);
-    
+
+    // Broadcast real-time sync update
+    const { syncManager } = await import('../sync-manager');
+    syncManager.syncInventoryUpdated(newItem.businessId, { action: 'created', item: newItem });
+
     res.status(201).json(newItem);
   } catch (error) {
     logger.error('Error creating inventory item:', error);
@@ -148,7 +157,23 @@ export const updateInventoryItem = async (req: Request, res: Response): Promise<
     
     // Update the item
     const updatedItem = await storage.updateInventoryItem(itemId, updateData);
-    
+
+    // Sync linked product's inStock status based on inventory quantity
+    // (Run BEFORE restock transaction so retry won't duplicate transactions)
+    if (newStock !== undefined) {
+      try {
+        await storage.syncProductStockFromInventory(itemId, newStock);
+      } catch (syncError) {
+        logger.error(`Failed to sync product stock from inventory item ${itemId}: ${syncError}`);
+        res.status(500).json({
+          error: 'Inventory updated but product stock sync failed. Please retry the update.',
+          item: updatedItem,
+          syncError: syncError instanceof Error ? syncError.message : String(syncError)
+        });
+        return;
+      }
+    }
+
     // If stock increased, create a restock transaction
     if (newStock && oldStock && newStock > oldStock) {
       const stockDifference = newStock - oldStock;
@@ -161,16 +186,11 @@ export const updateInventoryItem = async (req: Request, res: Response): Promise<
         performedBy: req.user?.id
       });
     }
-    
-    // Sync linked product's inStock status based on inventory quantity
-    if (newStock !== undefined) {
-      try {
-        await storage.syncProductStockFromInventory(itemId, newStock);
-      } catch (syncError) {
-        logger.warn(`Failed to sync product stock from inventory item ${itemId}: ${syncError}`);
-      }
-    }
-    
+
+    // Broadcast real-time sync update
+    const { syncManager } = await import('../sync-manager');
+    syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
+
     res.status(200).json(updatedItem);
   } catch (error) {
     logger.error('Error updating inventory item:', error);
@@ -192,12 +212,16 @@ export const deleteInventoryItem = async (req: Request, res: Response): Promise<
     }
     
     const success = await storage.deleteInventoryItem(businessId, itemId);
-    
+
     if (!success) {
       res.status(404).json({ error: 'Inventory item not found' });
       return;
     }
-    
+
+    // Broadcast real-time sync update
+    const { syncManager } = await import('../sync-manager');
+    syncManager.syncInventoryUpdated(businessId, { action: 'deleted', itemId });
+
     res.status(204).send();
   } catch (error) {
     logger.error('Error deleting inventory item:', error);

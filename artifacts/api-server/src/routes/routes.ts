@@ -11606,6 +11606,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         ...req.body,
         businessId: requestedBusinessId,
       });
+      // Broadcast real-time sync update
+      syncManager.syncInventoryUpdated(requestedBusinessId, { action: 'created', item });
       res.status(201).json(item);
     } catch (error) {
       logRouteError('Error creating inventory item via shortcut', error, req);
@@ -11632,6 +11634,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const item = await storage.updateInventoryItem(itemId, req.body);
+      const businessId = item.businessId || 0;
+      // Sync linked product stock based on inventory quantity
+      if (typeof req.body.currentStock === 'number') {
+        try {
+          await storage.syncProductStockFromInventory(itemId, req.body.currentStock);
+        } catch (syncError) {
+          logRouteError('Product stock sync failed during inventory shortcut update', syncError, req);
+          return res.status(500).json({
+            error: 'Inventory updated but product stock sync failed. Please retry the update.',
+            item,
+            syncError: syncError instanceof Error ? syncError.message : String(syncError)
+          });
+        }
+      }
+      // Broadcast real-time sync update (authoritative businessId from persisted item)
+      syncManager.syncInventoryUpdated(businessId, { action: 'updated', item });
       res.json(item);
     } catch (error) {
       logRouteError('Error updating inventory item via shortcut', error, req);
@@ -11650,6 +11668,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'No business account found' });
       }
       await storage.deleteInventoryItem(businessAccount.businessId, itemId);
+      // Broadcast real-time sync update
+      syncManager.syncInventoryUpdated(businessAccount.businessId, { action: 'deleted', itemId });
       res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting inventory item via shortcut', error, req);
@@ -18150,7 +18170,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         const currentStock = item.currentStock || 0;
         const newStock = Math.max(0, currentStock - quantity);
-        await storage.updateInventoryItem(itemId, { currentStock: newStock });
+        const updatedItem = await storage.updateInventoryItem(itemId, { currentStock: newStock });
+        // Broadcast real-time sync update
+        syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
         res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
       } catch (error) {
         logRouteError('Error decrementing stock', error, req);
@@ -18174,6 +18196,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (!item) {
           return res.status(404).json({ error: 'Inventory item not found' });
         }
+        if (!isFirebaseStorageAvailable()) {
+          return res.status(503).json({
+            error: 'Image storage is temporarily unavailable. Please try again later or contact support.',
+            code: 'STORAGE_UNAVAILABLE'
+          });
+        }
         if (!req.files || !(req.files as any).photo) {
           return res.status(400).json({ error: 'No photo file provided' });
         }
@@ -18189,7 +18217,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         const filePath = `inventory/${businessId}/${itemId}-${Date.now()}-${photoFile.name}`;
         const fileUrl = await uploadToFirebaseStorage(filePath, photoFile.data, photoFile.mimetype);
-        await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
+        const updatedItem = await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
+        // Broadcast real-time sync update
+        syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
         res.json({ imageUrl: fileUrl });
       } catch (error) {
         logRouteError('Error uploading inventory photo', error, req);

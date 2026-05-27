@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -216,45 +217,48 @@ export function CSVColumnMapper({
       const file = e.target.files?.[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        const lines = text.split(/\r?\n/).filter((l) => l.trim());
-        if (lines.length < 2) {
-          toast({ title: "Invalid CSV", description: "File must have a header row and at least one data row", variant: "destructive" });
-          return;
-        }
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          const rows = results.data as Record<string, string>[];
+          if (rows.length < 1 || !results.meta.fields || results.meta.fields.length === 0) {
+            toast({ title: "Invalid CSV", description: "File must have a header row and at least one data row", variant: "destructive" });
+            return;
+          }
 
-        const headers = parseCSVLine(lines[0]);
-        const rows: Record<string, string>[] = [];
-        for (let i = 1; i < lines.length; i++) {
-          const vals = parseCSVLine(lines[i]);
-          const row: Record<string, string> = {};
-          headers.forEach((h, idx) => {
-            row[h] = vals[idx] ?? "";
+          const headers = results.meta.fields;
+          // Ensure every row has all header keys
+          const normalizedRows: Record<string, string>[] = rows.map((row) => {
+            const normalized: Record<string, string> = {};
+            headers.forEach((h) => {
+              normalized[h] = row[h] ?? "";
+            });
+            return normalized;
           });
-          rows.push(row);
-        }
 
-        setCsvHeaders(headers);
-        setCsvRows(rows);
+          setCsvHeaders(headers);
+          setCsvRows(normalizedRows);
 
-        const { systemName, mappings: posMappings } = detectPOSSystem(headers);
-        const autoMappings = autoGuessMapping(headers, targetFields);
-        const finalMappings = { ...autoMappings, ...posMappings };
+          const { systemName, mappings: posMappings } = detectPOSSystem(headers);
+          const autoMappings = autoGuessMapping(headers, targetFields);
+          const finalMappings = { ...autoMappings, ...posMappings };
 
-        setColumnMapping(finalMappings);
-        setDetectedPOS(systemName);
-        setStep("map");
+          setColumnMapping(finalMappings);
+          setDetectedPOS(systemName);
+          setStep("map");
 
-        toast({
-          title: `CSV loaded — ${rows.length} rows`,
-          description: systemName
-            ? `Detected ${systemName} export — columns pre-mapped`
-            : "Please review the column mapping below",
-        });
-      };
-      reader.readAsText(file);
+          toast({
+            title: `CSV loaded — ${normalizedRows.length} rows`,
+            description: systemName
+              ? `Detected ${systemName} export — columns pre-mapped`
+              : "Please review the column mapping below",
+          });
+        },
+        error: (error) => {
+          toast({ title: "CSV Error", description: error.message, variant: "destructive" });
+        },
+      });
     },
     [targetFields, toast]
   );

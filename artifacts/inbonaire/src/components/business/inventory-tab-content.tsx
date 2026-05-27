@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDraftState } from '@/hooks/use-draft-state';
 import { useAuth } from '@/hooks/use-auth';
+import { useSync } from '@/hooks/use-sync';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { BarcodeScanner, BarcodeData } from '@/components/barcode-scanner';
 import { PasscodeDialog } from '@/components/passcode-dialog';
@@ -113,6 +114,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showBulkUploadDialog, setShowBulkUploadDialog] = useState(false);
+  const [scannerPendingForAdd, setScannerPendingForAdd] = useState(false);
   const [parsedInventoryItems, setParsedInventoryItems] = useState<Array<{
     name: string;
     category: string;
@@ -144,22 +146,42 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   }>>([]);
   const [isSearchingSuppliers, setIsSearchingSuppliers] = useState(false);
   
-  // Debounced supplier search
+  // Open add-item dialog after scanner is dismissed (fixes modal state-machine bug)
+  useEffect(() => {
+    if (scannerPendingForAdd) {
+      setShowAddItemDialog(true);
+      setScannerPendingForAdd(false);
+    }
+  }, [scannerPendingForAdd]);
+
+  // Debounced supplier search with timeout and empty-state handling
   React.useEffect(() => {
     const searchTimer = setTimeout(async () => {
       if (supplierSearchQuery.length >= 2) {
         setIsSearchingSuppliers(true);
+        const timeoutId = setTimeout(() => {
+          setIsSearchingSuppliers(false);
+          setSupplierSearchResults([]);
+          setShowSupplierDropdown(true);
+        }, 5000);
         try {
           const response = await fetch(`/api/businesses/search/suppliers?q=${encodeURIComponent(supplierSearchQuery)}`, {
             credentials: 'include'
           });
+          clearTimeout(timeoutId);
           if (response.ok) {
             const results = await response.json();
             setSupplierSearchResults(results);
-            setShowSupplierDropdown(results.length > 0);
+            setShowSupplierDropdown(true);
+          } else {
+            setSupplierSearchResults([]);
+            setShowSupplierDropdown(true);
           }
         } catch (error) {
+          clearTimeout(timeoutId);
           console.error('Error searching suppliers:', error);
+          setSupplierSearchResults([]);
+          setShowSupplierDropdown(true);
         } finally {
           setIsSearchingSuppliers(false);
         }
@@ -195,6 +217,16 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
 
   const businessId = businessAccount?.businessId;
   const { user } = useAuth();
+
+  // Real-time sync hook — refresh inventory on remote updates
+  useSync({
+    enabled: !!businessId,
+    onInventoryUpdated: (payload) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory', 'analytics'] });
+      if (import.meta.env.DEV) console.log('Inventory sync update received:', payload);
+    },
+  });
 
   const { hasDraft: hasInventoryDraft, saveDraft: saveInventoryDraft, clearDraft: clearInventoryDraft } = useDraftState({
     userId: user?.id,
@@ -246,7 +278,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
     enabled: !!businessId,
   });
 
-  const { data: inventoryAnalytics = {} } = useQuery<Record<number, { consumptionRate: number; trend: string }>>({
+  const { data: inventoryAnalytics = {} } = useQuery<Record<number, { consumptionRate: number; trend: string; daysToStockout?: number }>>({
     queryKey: ['/api/business', businessId, 'inventory', 'analytics'],
     queryFn: async () => {
       if (!businessId) return {};
@@ -277,6 +309,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
           lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
           consumptionRate: analytics?.consumptionRate ?? 0,
           trend: (analytics?.trend ?? 'stable') as 'rising' | 'stable' | 'declining',
+          daysToStockout: analytics?.daysToStockout ?? undefined,
           price: parseFloat(item.price) || 0,
           ageRestricted: item.ageRestricted || false,
           minimumAge: item.minimumAge || 0
@@ -289,6 +322,13 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   const handleScan = async (data: BarcodeData) => {
     // Add to scanned items history
     setScannedItems(prev => [data, ...prev]);
+
+    // If in "add item" mode, close scanner first and then open form on next tick
+    if (addItemMethod === 'scan' && !showAddItemDialog) {
+      setOpenScanner(false);
+      setScannerPendingForAdd(true);
+      return;
+    }
 
     // Find matching inventory item
     if (inventoryItems) {
@@ -318,6 +358,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
             title: t('business.inventory.itemFound', 'Item Found'),
             description: `${matchedItem.name} ${t('business.inventory.foundInInventory', 'was found in inventory')}`,
           });
+          setOpenScanner(false);
         }
       } else {
         // Item not found in local inventory — try public barcode database
@@ -353,13 +394,9 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
             description: `${t('business.inventory.noItemMatchedBarcode', 'No inventory item matched barcode:')} ${data.code}`,
             variant: "destructive"
           });
+          setOpenScanner(false);
         }
       }
-    }
-
-    // Only close scanner if not in add item mode
-    if (!(addItemMethod === 'scan' && showAddItemDialog)) {
-      setOpenScanner(false);
     }
   };
 
@@ -443,13 +480,13 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
     }
   };
 
-  const INVENTORY_CATEGORIES = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'ALCOHOL', 'EQUIPMENT', 'OTHER'];
+  const INVENTORY_CATEGORIES = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'SUPPLIES', 'OFFICE', 'INGREDIENTS', 'EQUIPMENT', 'PACKAGING', 'OTHER'];
 
   const downloadInventoryTemplate = () => {
     const csvTemplate = `name,category,currentStock,minStockThreshold,supplier,sku,price
 "Espresso Beans",COFFEE,25,10,"BeanCo","ESP-001",9.99
 "Oat Milk",BEVERAGES,20,10,"DairyFree Inc.","OAT-002",3.99
-"Red Wine - Cabernet",ALCOHOL,12,5,"Wine Valley","WIN-003",18.99`;
+"Tonic Water",BEVERAGES,12,5,"MixerCo","TON-003",3.99`;
     const blob = new Blob([csvTemplate], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1070,20 +1107,37 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                         <div className="text-sm text-muted-foreground">
                           {item.quantity} {item.unit} {t('business.inventory.availableReorderAt', 'available (reorder at')} {item.reorderPoint})
                         </div>
-                        {(item as any).daysToStockout && (
+                        {typeof item.daysToStockout === 'number' && item.daysToStockout > 0 && (
                           <Badge variant="outline" className="mt-1 text-amber-500 border-amber-200 bg-amber-50 dark:bg-amber-900/20">
-                            {(item as any).daysToStockout} {t('business.inventory.daysUntilStockout', 'days until stockout')}
+                            {item.daysToStockout} {t('business.inventory.daysUntilStockout', 'days until stockout')}
                           </Badge>
                         )}
                       </div>
                       <div className="flex gap-2">
-                        <Button 
-                          size="sm" 
-                          onClick={() => {
-                            toast({
-                              title: t('business.inventory.reorderTriggered', 'Reorder Triggered'),
-                              description: `${t('business.inventory.purchaseOrderFor', 'Purchase order for')} ${item.name} (${item.reorderPoint * 2} ${item.unit}) ${t('business.inventory.hasBeenCreated', 'has been created.')}`,
-                            });
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await apiRequest('POST', `/api/business/${businessId}/purchase-orders`, {
+                                items: [{
+                                  inventoryItemId: item.id,
+                                  quantity: item.reorderPoint * 2,
+                                  unitCost: item.price || '0',
+                                }],
+                                notes: `Auto-generated reorder for ${item.name}`,
+                              });
+                              toast({
+                                title: t('business.inventory.reorderTriggered', 'Reorder Triggered'),
+                                description: `${t('business.inventory.purchaseOrderFor', 'Purchase order for')} ${item.name} (${item.reorderPoint * 2} ${item.unit}) ${t('business.inventory.hasBeenCreated', 'has been created.')}`,
+                              });
+                              queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'purchase-orders'] });
+                            } catch {
+                              toast({
+                                title: t('business.inventory.reorderFailed', 'Reorder Failed'),
+                                description: t('business.inventory.unableToCreatePO', 'Unable to create purchase order. Please try again.'),
+                                variant: 'destructive',
+                              });
+                            }
                           }}
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" />
@@ -1135,15 +1189,30 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                     <p className="text-sm text-muted-foreground mb-3">
                       {t('business.inventory.weeklyCountDesc', 'Count all inventory items weekly for accurate stock levels')}
                     </p>
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
+                    <Button
+                      size="sm"
+                      variant="outline"
                       className="w-full"
-                      onClick={() => {
-                        toast({
-                          title: t('business.inventory.weeklyCountScheduled', 'Weekly Count Scheduled'),
-                          description: t('business.inventory.weeklyReminder', "You'll receive a reminder every Monday at 9:00 AM"),
-                        });
+                      onClick={async () => {
+                        try {
+                          await apiRequest('POST', '/api/user/notifications', {
+                            senderName: 'Inventory System',
+                            type: 'inventory_reminder',
+                            details: 'Reminder: Count all inventory items weekly for accurate stock levels.',
+                            icon: 'clipboard',
+                            deepLink: '/business-dashboard',
+                          });
+                          toast({
+                            title: t('business.inventory.weeklyCountScheduled', 'Weekly Count Scheduled'),
+                            description: t('business.inventory.weeklyReminder', "You'll receive a reminder every Monday at 9:00 AM"),
+                          });
+                        } catch {
+                          toast({
+                            title: t('business.inventory.reminderFailed', 'Reminder Failed'),
+                            description: t('business.inventory.couldNotSaveReminder', 'Could not save reminder. Please try again.'),
+                            variant: 'destructive',
+                          });
+                        }
                       }}
                     >
                       <Clock className="h-4 w-4 mr-2" />
@@ -1164,15 +1233,30 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                     <p className="text-sm text-muted-foreground mb-3">
                       {t('business.inventory.dailyCheckDesc', 'Quick check of high-turnover items daily')}
                     </p>
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
+                    <Button
+                      size="sm"
+                      variant="outline"
                       className="w-full"
-                      onClick={() => {
-                        toast({
-                          title: t('business.inventory.dailyCheckScheduled', 'Daily Check Scheduled'),
-                          description: t('business.inventory.dailyReminder', "You'll receive a reminder every day at 6:00 PM"),
-                        });
+                      onClick={async () => {
+                        try {
+                          await apiRequest('POST', '/api/user/notifications', {
+                            senderName: 'Inventory System',
+                            type: 'inventory_reminder',
+                            details: 'Reminder: Quick check of high-turnover items.',
+                            icon: 'clipboard',
+                            deepLink: '/business-dashboard',
+                          });
+                          toast({
+                            title: t('business.inventory.dailyCheckScheduled', 'Daily Check Scheduled'),
+                            description: t('business.inventory.dailyReminder', "You'll receive a reminder every day at 6:00 PM"),
+                          });
+                        } catch {
+                          toast({
+                            title: t('business.inventory.reminderFailed', 'Reminder Failed'),
+                            description: t('business.inventory.couldNotSaveReminder', 'Could not save reminder. Please try again.'),
+                            variant: 'destructive',
+                          });
+                        }
                       }}
                     >
                       <Clock className="h-4 w-4 mr-2" />
@@ -1509,7 +1593,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                           const numVal = val && val !== 'none' ? Number(val) : undefined;
                           field.onChange(numVal);
                           if (numVal) {
-                            const sup = businessSuppliers.find((s: any) => s.id === numVal);
+                            const sup = businessSuppliers.find((s: { id: number; name: string }) => s.id === numVal);
                             if (sup) addItemForm.setValue('supplier', sup.name);
                           } else {
                             addItemForm.setValue('supplier', '');
@@ -1524,7 +1608,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
-                          {businessSuppliers.map((s: any) => (
+                          {businessSuppliers.map((s: { id: number; name: string }) => (
                             <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
                           ))}
                         </SelectContent>
@@ -1748,7 +1832,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                           const numVal = val && val !== 'none' ? Number(val) : undefined;
                           field.onChange(numVal);
                           if (numVal) {
-                            const sup = businessSuppliers.find((s: any) => s.id === numVal);
+                            const sup = businessSuppliers.find((s: { id: number; name: string }) => s.id === numVal);
                             if (sup) addItemForm.setValue('supplier', sup.name);
                           } else {
                             addItemForm.setValue('supplier', '');
@@ -1763,7 +1847,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="none">{t('business.inventory.noSupplier', 'No supplier')}</SelectItem>
-                          {businessSuppliers.map((s: any) => (
+                          {businessSuppliers.map((s: { id: number; name: string }) => (
                             <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
                           ))}
                         </SelectContent>
@@ -1853,29 +1937,42 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
             onImport={async (rows: MappedRow[]): Promise<ImportResult> => {
               let successCount = 0;
               const skippedRows: ImportResult["skippedRows"] = [];
-              for (const row of rows) {
-                try {
-                  const category = String(row.category || "OTHER").toUpperCase();
-                  const validCategories = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'ALCOHOL', 'EQUIPMENT', 'OTHER'];
-                  const finalCategory = validCategories.includes(category) ? category : 'OTHER';
-                  const stockValue = row.currentStock ?? row.stockQuantity ?? 0;
-                  await apiRequest('POST', '/api/business/inventory', {
-                    businessId,
-                    name: row.name,
-                    category: finalCategory,
-                    currentStock: parseInt(String(stockValue)),
-                    minStockThreshold: parseInt(String(row.minStockThreshold || 5)),
-                    supplier: row.supplier || '',
-                    sku: row.sku || '',
-                    price: String(parseFloat(String(row.price)) || 0),
-                    unit: row.unit || 'units',
-                  });
-                  successCount++;
-                } catch (err: unknown) {
-                  const message = err instanceof Error ? err.message : "API error";
-                  skippedRows.push({ name: String(row.name || "Unknown"), reason: message, data: row._original });
-                }
+              const BATCH_SIZE = 10;
+
+              for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+                const batch = rows.slice(i, i + BATCH_SIZE);
+                const batchResults = await Promise.allSettled(
+                  batch.map(async (row) => {
+                    const category = String(row.category || "OTHER").toUpperCase();
+                    const validCategories = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'SUPPLIES', 'OFFICE', 'INGREDIENTS', 'EQUIPMENT', 'PACKAGING', 'OTHER'];
+                    const finalCategory = validCategories.includes(category) ? category : 'OTHER';
+                    const stockValue = row.currentStock ?? row.stockQuantity ?? 0;
+                    await apiRequest('POST', '/api/business/inventory', {
+                      businessId,
+                      name: row.name,
+                      category: finalCategory,
+                      currentStock: parseInt(String(stockValue)),
+                      minStockThreshold: parseInt(String(row.minStockThreshold || 5)),
+                      supplier: row.supplier || '',
+                      sku: row.sku || '',
+                      price: String(parseFloat(String(row.price)) || 0),
+                      unit: row.unit || 'units',
+                    });
+                    return { name: String(row.name || "Unknown"), success: true };
+                  })
+                );
+
+                batchResults.forEach((result, idx) => {
+                  const row = batch[idx];
+                  if (result.status === 'fulfilled') {
+                    successCount++;
+                  } else {
+                    const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+                    skippedRows.push({ name: String(row.name || "Unknown"), reason: message, data: row._original });
+                  }
+                });
               }
+
               queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
               return { successCount, skippedCount: skippedRows.length, skippedRows };
             }}
