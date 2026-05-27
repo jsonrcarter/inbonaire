@@ -30055,7 +30055,25 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // List the businesses (employments) for the current user, so staff can choose
   // which employer to file a time-off request against from their own profile.
-  // Helper: count calendar days between two inclusive date strings that fall within a leave year window.
+  // Helper: compute the current leave-year start from a recurring anchor (month/day).
+  // If the anchor hasn't occurred yet this calendar year, the leave year began last year.
+  function currentLeaveYearStart(anchor: string): string {
+    const anchorDate = new Date(anchor + 'T00:00:00');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (isNaN(anchorDate.getTime())) {
+      // Fallback to calendar year when anchor is missing/invalid
+      return `${today.getFullYear()}-01-01`;
+    }
+    const currentYearAnchor = new Date(today.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
+    if (currentYearAnchor <= today) {
+      return `${today.getFullYear()}-${String(anchorDate.getMonth() + 1).padStart(2, '0')}-${String(anchorDate.getDate()).padStart(2, '0')}`;
+    }
+    const prevYearAnchor = new Date(today.getFullYear() - 1, anchorDate.getMonth(), anchorDate.getDate());
+    return `${prevYearAnchor.getFullYear()}-${String(prevYearAnchor.getMonth() + 1).padStart(2, '0')}-${String(prevYearAnchor.getDate()).padStart(2, '0')}`;
+  }
+
+  // Helper: count calendar days between two inclusive date strings that fall within the current leave year window.
   function countLeaveDaysInYear(startDate: string, endDate: string, yearStart: string): number {
     const start = new Date(startDate + 'T00:00:00');
     const end = new Date(endDate + 'T00:00:00');
@@ -30083,7 +30101,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const enriched = await Promise.all(employments.map(async (emp) => {
         const business = await storage.getBusiness(emp.businessId);
         const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
-        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approvedRequests.reduce((sum, r) => {
           return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
@@ -30201,7 +30219,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Attach leave balance summary per employment
       const balances = await Promise.all(employments.map(async (emp) => {
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
-        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approved.reduce((sum, r) => {
           return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
@@ -30245,7 +30263,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Build per-employee leave summary for the current leave year
       const employeeSummaries = await Promise.all(employees.map(async (emp) => {
         const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
-        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
         const allowance = emp.annualLeaveAllowance ?? null;
         const used = approved.reduce((sum, r) => {
           return sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart);
