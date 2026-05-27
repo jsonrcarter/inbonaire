@@ -1240,7 +1240,7 @@ export default function ProfilePage() {
     refetchInterval: 60000,
   });
 
-  // Fetch pool share history (settled/closed)
+  // Fetch pool share history (settled/closed/cancelled/ordering)
   const { data: poolHistory = [], isLoading: loadingPoolHistory } = useQuery<any[]>({
     queryKey: ["/api/pool-shares/history"],
     enabled: !!user && showPoolSharePopup && poolPopupTab === 'history',
@@ -5935,7 +5935,7 @@ export default function ProfilePage() {
                   <div className="text-center py-8 text-muted-foreground">
                     <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
                     <p>{t('profile.noCompletedPools', 'No completed pools yet')}</p>
-                    <p className="text-sm mt-1">{t('profile.completedPoolsHint', 'Pools you settled or closed will appear here.')}</p>
+                    <p className="text-sm mt-1">{t('profile.completedPoolsHint', 'Pools you settled, cancelled, or placed will appear here.')}</p>
                   </div>
                 ) : (
                   poolHistory.map((pool: any) => {
@@ -5971,8 +5971,19 @@ export default function ProfilePage() {
                               </p>
                             </div>
                           </div>
-                          <Badge variant="secondary">
-                            {pool.status === 'SETTLED' ? 'Settled' : 'Closed'}
+                          <Badge
+                            variant={
+                              pool.status === 'SETTLED' ? 'default' :
+                              pool.status === 'ORDERING' ? 'outline' :
+                              pool.status === 'CANCELLED' ? 'destructive' :
+                              'secondary'
+                            }
+                            className={pool.status === 'SETTLED' ? 'bg-green-600 text-white border-0' : ''}
+                          >
+                            {pool.status === 'SETTLED' ? 'Settled' :
+                             pool.status === 'ORDERING' ? 'Ordering' :
+                             pool.status === 'CANCELLED' ? 'Cancelled' :
+                             'Closed'}
                           </Badge>
                         </div>
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -5980,7 +5991,9 @@ export default function ProfilePage() {
                           <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
                         </div>
                         {closedDate && (
-                          <p className="text-xs text-muted-foreground">{t('profile.closedOn', 'Closed')}: {closedDate}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {pool.status === 'CANCELLED' ? t('profile.cancelledOn', 'Cancelled') : t('profile.closedOn', 'Closed')}: {closedDate}
+                          </p>
                         )}
                       </div>
                     );

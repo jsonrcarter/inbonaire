@@ -8887,7 +8887,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
       const allPools = await storage.getPoolSharesByUser(userId);
       const historyPools = allPools
-        .filter(pool => pool.status === 'SETTLED' || pool.status === 'CLOSED')
+        .filter(pool => pool.status === 'SETTLED' || pool.status === 'CLOSED' || pool.status === 'CANCELLED' || pool.status === 'ORDERING')
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
         .slice(0, 50);
 

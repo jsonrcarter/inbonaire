@@ -35,7 +35,8 @@ import {
   Lock,
   Loader2,
   Send,
-  X
+  X,
+  XCircle
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -692,6 +693,13 @@ export function ConsumerPoolWindow({
           <div className="mx-3 mb-0 rounded-lg p-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white flex items-center gap-2 text-sm">
             <Send className="h-4 w-4" />
             <span>Order sent to kitchen — no further changes allowed.</span>
+          </div>
+        )}
+        {/* Cancelled status banner */}
+        {pool.status === 'CANCELLED' && (
+          <div className="mx-3 mb-0 rounded-lg p-3 bg-gradient-to-r from-red-500 to-rose-600 text-white flex items-center gap-2 text-sm">
+            <XCircle className="h-4 w-4" />
+            <span>This pool was cancelled — view-only mode.</span>
           </div>
         )}
 
