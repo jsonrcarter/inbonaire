@@ -30046,17 +30046,39 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // List the businesses (employments) for the current user, so staff can choose
   // which employer to file a time-off request against from their own profile.
+  // Helper: count calendar days between two inclusive date strings
+  function countLeaveDays(startDate: string, endDate: string): number {
+    const start = new Date(startDate + 'T00:00:00');
+    const end = new Date(endDate + 'T00:00:00');
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
+    const diffMs = end.getTime() - start.getTime();
+    return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
+  }
+
   app.get('/api/teams/my-employments', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
       const employments = await storage.getEmployeesByUserId(userId);
       const enriched = await Promise.all(employments.map(async (emp) => {
         const business = await storage.getBusiness(emp.businessId);
+        const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const allowance = emp.annualLeaveAllowance ?? null;
+        const used = approvedRequests.reduce((sum, r) => {
+          if (r.startDate >= yearStart) {
+            return sum + countLeaveDays(r.startDate, r.endDate);
+          }
+          return sum;
+        }, 0);
         return {
           employeeId: emp.id,
           businessId: emp.businessId,
           businessName: business?.name || `Business #${emp.businessId}`,
           position: emp.position || null,
+          annualLeaveAllowance: allowance,
+          leaveYearStart: yearStart,
+          leaveUsed: used,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
         };
       }));
       res.json(enriched);
@@ -30157,7 +30179,28 @@ The image must be print-ready and commercially polished. Do not include any spel
         const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return bTime - aTime;
       });
-      res.json(flattened);
+
+      // Attach leave balance summary per employment
+      const balances = await Promise.all(employments.map(async (emp) => {
+        const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const allowance = emp.annualLeaveAllowance ?? null;
+        const used = approved.reduce((sum, r) => {
+          if (r.startDate >= yearStart) {
+            return sum + countLeaveDays(r.startDate, r.endDate);
+          }
+          return sum;
+        }, 0);
+        return {
+          employeeId: emp.id,
+          annualLeaveAllowance: allowance,
+          leaveYearStart: yearStart,
+          leaveUsed: used,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
+        };
+      }));
+
+      res.json({ requests: flattened, balances });
     } catch (error: any) {
       logRouteError('Error fetching time-off requests', error, req);
       res.status(500).json({ error: 'Failed to fetch time-off requests' });
@@ -30173,6 +30216,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const requests = await storage.getTimeOffRequests(business.id);
+      const employees = await storage.getBusinessEmployees(business.id);
       const enriched = await Promise.all(requests.map(async (r) => {
         const emp = await storage.getBusinessEmployee(r.employeeId);
         const user = emp ? await storage.getUser(emp.userId) : null;
@@ -30183,7 +30227,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enriched);
+      // Build per-employee leave summary for the current leave year
+      const employeeSummaries = await Promise.all(employees.map(async (emp) => {
+        const approved = await storage.getApprovedTimeOffForEmployee(emp.id);
+        const yearStart = emp.leaveYearStart || '2025-01-01';
+        const allowance = emp.annualLeaveAllowance ?? null;
+        const used = approved.reduce((sum, r) => {
+          if (r.startDate >= yearStart) {
+            return sum + countLeaveDays(r.startDate, r.endDate);
+          }
+          return sum;
+        }, 0);
+        const user = await storage.getUser(emp.userId);
+        return {
+          employeeId: emp.id,
+          employeeName: user?.fullName || user?.username || `Employee #${emp.id}`,
+          position: emp.position,
+          annualLeaveAllowance: allowance,
+          leaveYearStart: yearStart,
+          leaveUsed: used,
+          leaveRemaining: allowance !== null ? Math.max(0, allowance - used) : null,
+        };
+      }));
+
+      res.json({ requests: enriched, employeeSummaries });
     } catch (error: any) {
       logRouteError('Error fetching staff time-off requests', error, req);
       res.status(500).json({ error: 'Failed to fetch time-off requests' });

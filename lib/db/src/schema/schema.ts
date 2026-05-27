@@ -3430,6 +3430,8 @@ export const businessEmployees = pgTable("business_employees", {
   hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
   notes: text("notes"),
   staffPin: text("staff_pin"), // Hashed PIN for manager override; only set for SUPERVISOR/MANAGER/OWNER roles
+  annualLeaveAllowance: integer("annual_leave_allowance"),
+  leaveYearStart: date("leave_year_start").default('2025-01-01'),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -3597,7 +3599,7 @@ export type InsertEmployeeClockSession = z.infer<typeof insertEmployeeClockSessi
 
 // ==================== TIME-OFF REQUESTS ====================
 
-export const timeOffStatusEnum = pgEnum('time_off_status', ['PENDING', 'APPROVED', 'DENIED']);
+export const timeOffStatusEnum = pgEnum('time_off_status', ['PENDING', 'APPROVED', 'DENIED', 'CANCELLED']);
 
 export const timeOffRequests = pgTable("time_off_requests", {
   id: serial("id").primaryKey(),

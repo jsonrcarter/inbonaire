@@ -49,7 +49,8 @@ import {
   FileDown,
   DollarSign,
   Wallet,
-  Split
+  Split,
+  Sun
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -62,6 +63,8 @@ interface Employee {
   status: string;
   notes: string | null;
   hireDate: string;
+  annualLeaveAllowance: number | null;
+  leaveYearStart: string | null;
   createdAt: string;
   user: {
     id: number;
@@ -311,7 +314,9 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     userId: "",
     position: "",
     hourlyRate: "",
-    notes: ""
+    notes: "",
+    annualLeaveAllowance: "",
+    leaveYearStart: "",
   });
 
 
@@ -333,10 +338,12 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
     enabled: activeTab === "clock",
   });
 
-  const { data: timeOffRequests = [], isLoading: timeOffLoading } = useQuery<any[]>({
+  const { data: timeOffData, isLoading: timeOffLoading } = useQuery<{ requests: any[]; employeeSummaries: any[] }>({
     queryKey: ["/api/business/staff/time-off"],
     enabled: activeTab === "timeoff",
   });
+  const timeOffRequests = timeOffData?.requests ?? [];
+  const employeeSummaries = timeOffData?.employeeSummaries ?? [];
 
   const { data: payrollData, isLoading: payrollLoading } = useQuery<any>({
     queryKey: [businessId ? `/api/business/${businessId}/payroll-summary` : "/api/business/staff/payroll-summary", payrollStartDate, payrollEndDate, payrollPeriod],
@@ -401,13 +408,21 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
   // Mutations
   const addEmployeeMutation = useMutation({
     mutationFn: async (data: typeof newEmployeeData) => {
-      const res = await apiRequest("POST", "/api/business/staff", data);
+      const payload: Record<string, unknown> = {
+        userId: data.userId,
+        position: data.position,
+        hourlyRate: data.hourlyRate || undefined,
+        notes: data.notes || undefined,
+      };
+      if (data.annualLeaveAllowance) payload.annualLeaveAllowance = parseInt(data.annualLeaveAllowance, 10);
+      if (data.leaveYearStart) payload.leaveYearStart = data.leaveYearStart;
+      const res = await apiRequest("POST", "/api/business/staff", payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "" });
+      setNewEmployeeData({ userId: "", position: "", hourlyRate: "", notes: "", annualLeaveAllowance: "", leaveYearStart: "" });
       toast({ title: t('staff.employeeAddedSuccessfully', 'Employee added successfully') });
     },
     onError: (error: any) => toast({ title: error.message || t('staff.failedToAddEmployee', 'Failed to add employee'), variant: "destructive" })
@@ -1334,6 +1349,63 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
         </TabsContent>
 
         <TabsContent value="timeoff" className="space-y-6 mt-6">
+          {/* Leave Balance Overview */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sun className="h-5 w-5 text-amber-500" />
+                {t('staff.leaveBalances', 'Leave Balances')}
+              </CardTitle>
+              <CardDescription>{t('staff.leaveBalancesDesc', 'Days used and remaining per employee for the current leave year')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {timeOffLoading ? (
+                <p className="text-muted-foreground text-center py-8">{t('common.loading', 'Loading...')}</p>
+              ) : employeeSummaries.length === 0 ? (
+                <div className="text-center py-12">
+                  <Sun className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-muted-foreground">{t('staff.noEmployeesForLeave', 'No employees to show leave balances')}</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {employeeSummaries.map((summary: any) => {
+                    const hasAllowance = summary.annualLeaveAllowance !== null;
+                    return (
+                      <div key={summary.employeeId} className="flex items-center justify-between border rounded-lg p-3">
+                        <div className="flex-1">
+                          <p className="font-medium">{summary.employeeName || `Employee #${summary.employeeId}`}</p>
+                          <p className="text-xs text-muted-foreground">{summary.position}</p>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          {hasAllowance ? (
+                            <>
+                              <div className="text-center">
+                                <p className="text-sm font-bold">{summary.annualLeaveAllowance}</p>
+                                <p className="text-xs text-muted-foreground">Allowance</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-sm font-bold text-blue-600">{summary.leaveUsed}</p>
+                                <p className="text-xs text-muted-foreground">Used</p>
+                              </div>
+                              <div className="text-center">
+                                <p className={`text-sm font-bold ${(summary.leaveRemaining ?? 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                  {summary.leaveRemaining}
+                                </p>
+                                <p className="text-xs text-muted-foreground">Remaining</p>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">No allowance set</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -1358,7 +1430,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <p className="font-semibold">{req.employeeName || `Employee #${req.employeeId}`}</p>
-                            <Badge variant={req.status === 'PENDING' ? 'outline' : req.status === 'APPROVED' ? 'default' : 'destructive'}>
+                            <Badge variant={req.status === 'PENDING' ? 'outline' : req.status === 'APPROVED' ? 'default' : req.status === 'CANCELLED' ? 'secondary' : 'destructive'}>
                               {req.status}
                             </Badge>
                           </div>
@@ -1722,6 +1794,16 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
             <div className="space-y-2">
               <Label>{t('staff.hourlyRateOptional', 'Hourly Rate (optional)')}</Label>
               <Input type="number" step="0.01" placeholder={t('staff.hourlyRatePlaceholder', 'e.g., 15.00')} value={newEmployeeData.hourlyRate} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, hourlyRate: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>{t('staff.annualLeaveAllowance', 'Annual Leave (days)')}</Label>
+                <Input type="number" min={0} placeholder="e.g. 20" value={newEmployeeData.annualLeaveAllowance} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, annualLeaveAllowance: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t('staff.leaveYearStart', 'Leave Year Start')}</Label>
+                <Input type="date" value={newEmployeeData.leaveYearStart} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, leaveYearStart: e.target.value })} />
+              </div>
             </div>
           </div>
           <DialogFooter>

@@ -10,13 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, Plus, Clock, CheckCircle, XCircle, AlertCircle, Building2 } from "lucide-react";
+import { Calendar, Plus, Clock, CheckCircle, XCircle, AlertCircle, Building2, Sun, AlertTriangle } from "lucide-react";
 
 type Employment = {
   employeeId: number;
   businessId: number;
   businessName: string;
   position: string | null;
+  annualLeaveAllowance: number | null;
+  leaveYearStart: string;
+  leaveUsed: number;
+  leaveRemaining: number | null;
 };
 
 type TimeOffRequest = {
@@ -26,9 +30,17 @@ type TimeOffRequest = {
   startDate: string;
   endDate: string;
   reason: string | null;
-  status: "PENDING" | "APPROVED" | "DENIED";
+  status: "PENDING" | "APPROVED" | "DENIED" | "CANCELLED";
   reviewNote: string | null;
   createdAt: string | null;
+};
+
+type LeaveBalance = {
+  employeeId: number;
+  annualLeaveAllowance: number | null;
+  leaveYearStart: string;
+  leaveUsed: number;
+  leaveRemaining: number | null;
 };
 
 function statusBadge(status: TimeOffRequest["status"]) {
@@ -44,6 +56,13 @@ function statusBadge(status: TimeOffRequest["status"]) {
       <Badge variant="destructive" className="gap-1">
         <XCircle className="h-3 w-3" />
         Denied
+      </Badge>
+    );
+  if (status === "CANCELLED")
+    return (
+      <Badge variant="secondary" className="gap-1">
+        <AlertTriangle className="h-3 w-3" />
+        Cancelled
       </Badge>
     );
   return (
@@ -86,17 +105,21 @@ export function EmployeeTimeOffSection() {
     retry: false,
   });
 
-  const { data: requests = [], isLoading: requestsLoading } = useQuery<TimeOffRequest[]>({
+  const { data: timeOffData, isLoading: requestsLoading } = useQuery<{ requests: TimeOffRequest[]; balances: LeaveBalance[] }>({
     queryKey: ["/api/teams/time-off"],
     queryFn: async () => {
       const res = await fetch("/api/teams/time-off", { credentials: "include" });
-      if (res.status === 403 || res.status === 401) return [];
-      if (!res.ok) return [];
-      return res.json();
+      if (res.status === 403 || res.status === 401) return { requests: [], balances: [] };
+      if (!res.ok) return { requests: [], balances: [] };
+      const json = await res.json();
+      if (Array.isArray(json)) return { requests: json, balances: [] };
+      return json as { requests: TimeOffRequest[]; balances: LeaveBalance[] };
     },
     enabled: employments.length > 0,
     retry: false,
   });
+  const requests = timeOffData?.requests ?? [];
+  const balances = timeOffData?.balances ?? [];
 
   const submitMutation = useMutation({
     mutationFn: async () => {
@@ -164,7 +187,46 @@ export function EmployeeTimeOffSection() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {/* Leave Balance Summary */}
+          {balances.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {balances.map((bal) => {
+                const emp = employments.find(e => e.employeeId === bal.employeeId);
+                const hasAllowance = bal.annualLeaveAllowance !== null;
+                return (
+                  <div key={bal.employeeId} className="border rounded-lg p-3 bg-muted/20">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Sun className="h-4 w-4 text-amber-500" />
+                      <span className="text-sm font-medium">{emp?.businessName || `Business #${bal.employeeId}`}</span>
+                    </div>
+                    {hasAllowance ? (
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div>
+                          <p className="text-lg font-bold">{bal.annualLeaveAllowance}</p>
+                          <p className="text-xs text-muted-foreground">Allowance</p>
+                        </div>
+                        <div>
+                          <p className="text-lg font-bold text-blue-600">{bal.leaveUsed}</p>
+                          <p className="text-xs text-muted-foreground">Used</p>
+                        </div>
+                        <div>
+                          <p className={`text-lg font-bold ${(bal.leaveRemaining ?? 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                            {bal.leaveRemaining}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Remaining</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">No annual leave allowance set yet.</p>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-1">Year starts {bal.leaveYearStart}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {requestsLoading ? (
             <p className="text-muted-foreground text-sm text-center py-6">Loading requests…</p>
           ) : requests.length === 0 ? (
