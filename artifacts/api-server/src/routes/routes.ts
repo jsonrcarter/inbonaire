@@ -9118,6 +9118,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       broadcastPoolUpdate(poolId, pool.poolCode, 'ORDERING', {
         startedBy: userId,
         startedAt: new Date().toISOString(),
+        businessId: pool.businessId,
       });
 
       // Push notification to business owner and employees

@@ -8,6 +8,7 @@ interface WebSocketMessage {
   poolId?: number;
   poolCode?: string;
   eventType?: string;
+  businessId?: number;
 }
 
 type MessageHandler = (message: WebSocketMessage) => void;

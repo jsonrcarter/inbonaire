@@ -308,7 +308,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { lastMessage } = useWebSocket();
 
   useEffect(() => {
-    if (!lastMessage || lastMessage.type !== 'POOL_UPDATE' || lastMessage.eventType !== 'ORDERING') return;
+    if (
+      !lastMessage ||
+      lastMessage.type !== 'POOL_UPDATE' ||
+      lastMessage.eventType !== 'ORDERING' ||
+      lastMessage.data?.businessId !== business?.id
+    ) return;
     toast({
       title: '🍽️ Pool Order Ready!',
       description: `Pool ${lastMessage.poolCode} — guests have locked in their order. Check the pool window to settle.`,
