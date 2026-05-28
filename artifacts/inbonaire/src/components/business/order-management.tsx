@@ -583,15 +583,15 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                             </Button>
                           )}
 
-                          {(() => {
+                          {order.serviceType === 'DELIVERY' && (() => {
                             const linked = deliveryOrders.find(d => d.orderId === order.id);
-                            if (!linked) return null;
-                            if (linked.driver) {
+                            const assignedDriver = linked?.driver;
+                            if (assignedDriver) {
                               return (
                                 <div className="flex items-center gap-1">
                                   <Badge variant="outline" className="text-xs gap-1 text-blue-600 border-blue-200">
                                     <Truck className="h-3 w-3" />
-                                    {linked.driver.name}
+                                    {assignedDriver.name}
                                   </Badge>
                                   <Button
                                     variant="ghost"
@@ -937,9 +937,9 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               </Label>
                               <Select
                                 onValueChange={(value) => {
-                                  assignDriverMutation.mutate({
+                                  assignDriverToOrderMutation.mutate({
                                     orderId: delivery.orderId,
-                                    driverId: parseInt(value)
+                                    driverUserId: parseInt(value)
                                   });
                                 }}
                               >
