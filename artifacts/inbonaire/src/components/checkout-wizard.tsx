@@ -140,6 +140,16 @@ const calculateTransactionFee = (amount: number): number => {
   return calculateConsumerServiceFee(amount);
 };
 
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 type OrderType = 'dine-in' | 'takeout' | 'pickup' | 'delivery' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
 type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool' | 'tab';
 
@@ -179,6 +189,7 @@ export function CheckoutWizard({
   const [partySize, setPartySize] = useState<string>('2');
   const [serviceAddress, setServiceAddress] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryAddressCoords, setDeliveryAddressCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<number | null>(null);
   
   // Pickup time slot state
@@ -372,11 +383,10 @@ export function CheckoutWizard({
     if (orderType !== 'delivery') return 0;
     if (business?.deliveryFee !== undefined && business?.deliveryFee !== null) {
       const parsed = parseFloat(business.deliveryFee);
-      return Number.isFinite(parsed) ? parsed : 3.50;
+      return Number.isFinite(parsed) ? parsed : 0;
     }
-    // Match backend default of $3.50 when delivery is enabled but no fee configured
-    return capabilities.enableDelivery ? 3.50 : 0;
-  }, [orderType, business?.deliveryFee, capabilities.enableDelivery]);
+    return 0;
+  }, [orderType, business?.deliveryFee]);
 
   // Delivery fee hint shown on the order type card before selection
   const businessDeliveryFeeHint = useMemo(() => {
@@ -385,8 +395,25 @@ export function CheckoutWizard({
       const parsed = parseFloat(business.deliveryFee);
       if (Number.isFinite(parsed)) return parsed;
     }
-    return 3.50; // backend default
+    return null;
   }, [capabilities.enableDelivery, business?.deliveryFee]);
+
+  // Live delivery distance (km) — only computed when a saved address with coords is selected
+  const deliveryDistanceKm = useMemo(() => {
+    if (!deliveryAddressCoords) return null;
+    const bizLat = parseFloat(business?.latitude);
+    const bizLon = parseFloat(business?.longitude);
+    if (!isFinite(bizLat) || !isFinite(bizLon)) return null;
+    return haversineKm(bizLat, bizLon, deliveryAddressCoords.lat, deliveryAddressCoords.lon);
+  }, [deliveryAddressCoords, business?.latitude, business?.longitude]);
+
+  // Out-of-range flag — only blocks when both distance and radius are available
+  const deliveryOutOfRange = useMemo(() => {
+    if (deliveryDistanceKm === null) return false;
+    const radius = Number(business?.deliveryRadius);
+    if (!radius || !isFinite(radius)) return false;
+    return deliveryDistanceKm > radius;
+  }, [deliveryDistanceKm, business?.deliveryRadius]);
 
   const mobileServiceFee = useMemo(() => {
     if (orderType !== 'mobile-service') return 0;
@@ -715,6 +742,9 @@ export function CheckoutWizard({
     if (orderType === 'delivery' && !deliveryAddress.trim()) {
       return false;
     }
+    if (orderType === 'delivery' && deliveryOutOfRange) {
+      return false;
+    }
     if (orderType === 'gift' && !giftRecipient) {
       return false;
     }
@@ -991,7 +1021,10 @@ export function CheckoutWizard({
           paymentMethod: effectivePaymentMethod,
           cardToken: effectivePaymentMethod === 'card' && cardToken ? cardToken : undefined,
           savedPaymentMethodId: effectivePaymentMethod === 'card' && selectedPaymentMethodId ? selectedPaymentMethodId : undefined,
-          deliveryAddress: orderType === 'delivery' ? { address: deliveryAddress } : undefined,
+          deliveryAddress: orderType === 'delivery' ? {
+            address: deliveryAddress,
+            ...(deliveryAddressCoords ? { latitude: deliveryAddressCoords.lat, longitude: deliveryAddressCoords.lon } : {})
+          } : undefined,
           poolMembers: showPoolMode ? poolMembers.map(m => ({
             name: m.name,
             contribution: m.contribution,
@@ -1916,7 +1949,7 @@ export function CheckoutWizard({
                             id="delivery-address"
                             placeholder="Enter your full delivery address..."
                             value={deliveryAddress}
-                            onChange={(e) => setDeliveryAddress(e.target.value)}
+                            onChange={(e) => { setDeliveryAddress(e.target.value); setDeliveryAddressCoords(null); }}
                             rows={3}
                             data-testid="input-delivery-address"
                           />
@@ -1925,27 +1958,59 @@ export function CheckoutWizard({
                           <div className="space-y-2">
                             <Label className="text-xs text-muted-foreground">Or use a saved address</Label>
                             <div className="space-y-1">
-                              {savedAddresses.map((addr) => (
-                                <Button
-                                  key={addr.id}
-                                  variant={deliveryAddress === `${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}` ? 'default' : 'outline'}
-                                  size="sm"
-                                  className="w-full justify-start text-left h-auto py-2"
-                                  onClick={() => setDeliveryAddress(`${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}`)}
-                                >
-                                  <MapPin className="h-3 w-3 mr-2 flex-shrink-0" />
-                                  <span className="text-xs truncate">
-                                    {addr.addressLine1}{addr.addressLine2 ? `, ${addr.addressLine2}` : ''}, {addr.city}
-                                  </span>
-                                  {addr.isDefault && <Badge variant="secondary" className="ml-auto text-xs">Default</Badge>}
-                                </Button>
-                              ))}
+                              {savedAddresses.map((addr) => {
+                                const addrText = `${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}`;
+                                const isSelected = deliveryAddress === addrText;
+                                return (
+                                  <Button
+                                    key={addr.id}
+                                    variant={isSelected ? 'default' : 'outline'}
+                                    size="sm"
+                                    className="w-full justify-start text-left h-auto py-2"
+                                    onClick={() => {
+                                      setDeliveryAddress(addrText);
+                                      const lat = parseFloat((addr as any).latitude ?? '');
+                                      const lon = parseFloat((addr as any).longitude ?? '');
+                                      setDeliveryAddressCoords(isFinite(lat) && isFinite(lon) ? { lat, lon } : null);
+                                    }}
+                                  >
+                                    <MapPin className="h-3 w-3 mr-2 flex-shrink-0" />
+                                    <span className="text-xs truncate">
+                                      {addr.addressLine1}{addr.addressLine2 ? `, ${addr.addressLine2}` : ''}, {addr.city}
+                                    </span>
+                                    {addr.isDefault && <Badge variant="secondary" className="ml-auto text-xs">Default</Badge>}
+                                  </Button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
-                        <p className="text-xs text-muted-foreground">
-                          Delivery times may vary based on distance and order volume
-                        </p>
+                        {/* Live delivery distance indicator */}
+                        {deliveryDistanceKm !== null && (
+                          <div className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${deliveryOutOfRange ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
+                            <MapPin className="h-4 w-4 flex-shrink-0" />
+                            <span>
+                              {deliveryOutOfRange
+                                ? `${deliveryDistanceKm.toFixed(1)} km away — outside the ${business?.deliveryRadius} km delivery range`
+                                : `${deliveryDistanceKm.toFixed(1)} km from ${businessName} — within delivery range`}
+                            </span>
+                          </div>
+                        )}
+                        {deliveryOutOfRange && (
+                          <p className="text-xs text-red-600 font-medium">
+                            This address is outside the delivery area. Please choose a closer address or contact the business directly.
+                          </p>
+                        )}
+                        {!deliveryOutOfRange && business?.deliveryRadius && (
+                          <p className="text-xs text-muted-foreground">
+                            {businessName} delivers within {business.deliveryRadius} km • Delivery times may vary
+                          </p>
+                        )}
+                        {!business?.deliveryRadius && (
+                          <p className="text-xs text-muted-foreground">
+                            Delivery times may vary based on distance and order volume
+                          </p>
+                        )}
                       </CardContent>
                     </Card>
                   )}

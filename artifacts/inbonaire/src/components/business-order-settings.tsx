@@ -48,7 +48,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     dineInEnabled: true,
     deliveryAvailable: false,
     deliveryRadius: 5,
-    deliveryFee: '3.50',
+    deliveryFee: '',
     estimatedDeliveryTime: 30,
     giftOrderingEnabled: false,
     bookingsEnabled: false,
@@ -252,7 +252,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
                   <Input
                     id="deliveryFee"
                     type="number"
-                    value={settings.deliveryFee || '3.50'}
+                    value={settings.deliveryFee ?? ''}
                     onChange={(e) => handleInputChange('deliveryFee', e.target.value)}
                     min={0}
                     step={0.50}
@@ -454,7 +454,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
                 "text-xs",
                 settings.deliveryAvailable ? "text-green-600" : "text-gray-500"
               )}>
-                {settings.deliveryAvailable ? `$${settings.deliveryFee || '3.50'} fee` : 'Disabled'}
+                {settings.deliveryAvailable ? (settings.deliveryFee ? `$${settings.deliveryFee} fee` : 'Free delivery') : 'Disabled'}
               </p>
             </div>
           </div>

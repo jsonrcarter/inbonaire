@@ -13786,9 +13786,33 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: "This business is not currently accepting orders" });
       }
 
+      // Delivery distance validation (when customer coordinates are available)
+      if (serviceType === 'DELIVERY' && business?.deliveryRadius) {
+        const deliveryAddrPayload = req.body.deliveryAddress as { address?: string; latitude?: number; longitude?: number } | undefined;
+        const custLat = typeof deliveryAddrPayload?.latitude === 'number' ? deliveryAddrPayload.latitude : NaN;
+        const custLon = typeof deliveryAddrPayload?.longitude === 'number' ? deliveryAddrPayload.longitude : NaN;
+        const bizLat = parseFloat(business.latitude ?? '');
+        const bizLon = parseFloat(business.longitude ?? '');
+        if (isFinite(custLat) && isFinite(custLon) && isFinite(bizLat) && isFinite(bizLon)) {
+          const R = 6371;
+          const dLat = ((custLat - bizLat) * Math.PI) / 180;
+          const dLon = ((custLon - bizLon) * Math.PI) / 180;
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos((bizLat * Math.PI) / 180) * Math.cos((custLat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+          const distanceKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (distanceKm > Number(business.deliveryRadius)) {
+            return res.status(400).json({
+              error: `Your address is ${distanceKm.toFixed(1)} km away, outside this business's ${business.deliveryRadius} km delivery range.`,
+              code: 'DELIVERY_OUT_OF_RANGE',
+              distanceKm: parseFloat(distanceKm.toFixed(2)),
+              deliveryRadius: business.deliveryRadius,
+            });
+          }
+        }
+      }
+
       const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
       const taxAmount = subtotal * taxRate;
-      const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '3.50')) : 0;
+      const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
       let promoDiscountAmount = 0;
       let validatedPromoCodeId: number | null = null;
