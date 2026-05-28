@@ -31173,7 +31173,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         startDate,
         endDate,
         reason: reason || null,
-        leaveType: leaveType === 'UNPAID' ? 'UNPAID' : 'PAID',
+        leaveType: (['PAID', 'UNPAID', 'ANNUAL', 'SICK', 'PERSONAL'].includes(leaveType) ? leaveType : 'ANNUAL') as 'PAID' | 'UNPAID' | 'ANNUAL' | 'SICK' | 'PERSONAL',
       });
 
       // Notify the business owner / manager in real-time

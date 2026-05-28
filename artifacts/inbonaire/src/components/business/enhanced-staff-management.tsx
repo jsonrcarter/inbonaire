@@ -1560,11 +1560,11 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
                             <Badge variant={req.status === 'PENDING' ? 'outline' : req.status === 'APPROVED' ? 'default' : req.status === 'CANCELLED' ? 'secondary' : 'destructive'}>
                               {req.status}
                             </Badge>
-                            {req.leaveType === 'UNPAID' ? (
-                              <Badge variant="outline" className="text-xs text-orange-600 border-orange-300">Unpaid</Badge>
-                            ) : (
-                              <Badge variant="outline" className="text-xs text-green-700 border-green-300">Paid</Badge>
-                            )}
+                            {req.leaveType && (() => {
+                              const leaveLabels: Record<string, string> = { ANNUAL: 'Annual Leave', SICK: 'Sick Leave', PERSONAL: 'Personal', PAID: 'Paid Leave', UNPAID: 'Unpaid Leave' };
+                              const leaveColors: Record<string, string> = { ANNUAL: 'text-blue-700 border-blue-300', SICK: 'text-red-600 border-red-300', PERSONAL: 'text-purple-600 border-purple-300', PAID: 'text-green-700 border-green-300', UNPAID: 'text-orange-600 border-orange-300' };
+                              return <Badge variant="outline" className={`text-xs ${leaveColors[req.leaveType] ?? ''}`}>{leaveLabels[req.leaveType] ?? req.leaveType}</Badge>;
+                            })()}
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {req.startDate} — {req.endDate}

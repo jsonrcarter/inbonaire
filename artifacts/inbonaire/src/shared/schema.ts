@@ -3524,7 +3524,7 @@ export type InsertEmployeeClockSession = z.infer<typeof insertEmployeeClockSessi
 // ==================== TIME-OFF REQUESTS ====================
 
 export const timeOffStatusEnum = pgEnum('time_off_status', ['PENDING', 'APPROVED', 'DENIED', 'CANCELLED']);
-export const leaveTypeEnum = pgEnum('leave_type', ['PAID', 'UNPAID']);
+export const leaveTypeEnum = pgEnum('leave_type', ['PAID', 'UNPAID', 'ANNUAL', 'SICK', 'PERSONAL']);
 
 export const timeOffRequests = pgTable("time_off_requests", {
   id: serial("id").primaryKey(),

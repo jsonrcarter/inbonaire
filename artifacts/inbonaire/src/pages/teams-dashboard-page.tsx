@@ -109,11 +109,29 @@ const QUICK_MESSAGES = [
   { id: 'onway', label: 'Driver On Way', icon: Truck, message: 'Your driver is on the way with your order!', color: 'bg-purple-600 hover:bg-purple-700' },
 ];
 
+type LeaveType = 'ANNUAL' | 'SICK' | 'PERSONAL' | 'PAID' | 'UNPAID';
+
+const LEAVE_TYPE_LABELS: Record<string, string> = {
+  ANNUAL: 'Annual Leave',
+  SICK: 'Sick Leave',
+  PERSONAL: 'Personal',
+  PAID: 'Paid Leave',
+  UNPAID: 'Unpaid Leave',
+};
+
+const LEAVE_TYPE_COLORS: Record<string, string> = {
+  ANNUAL: 'text-blue-700 border-blue-300',
+  SICK: 'text-red-600 border-red-300',
+  PERSONAL: 'text-purple-600 border-purple-300',
+  PAID: 'text-green-700 border-green-300',
+  UNPAID: 'text-orange-600 border-orange-300',
+};
+
 type TimeOffRequest = {
   id: number;
   startDate: string;
   endDate: string;
-  leaveType: 'PAID' | 'UNPAID' | null;
+  leaveType: LeaveType | null;
   reason: string | null;
   status: 'PENDING' | 'APPROVED' | 'DENIED' | 'CANCELLED';
   reviewNote: string | null;
@@ -124,7 +142,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
   const [showForm, setShowForm] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [leaveType, setLeaveType] = useState<'PAID' | 'UNPAID'>('PAID');
+  const [leaveType, setLeaveType] = useState<'ANNUAL' | 'SICK' | 'PERSONAL'>('ANNUAL');
   const [reason, setReason] = useState('');
   const { toast } = useToast();
 
@@ -163,7 +181,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
       setShowForm(false);
       setStartDate('');
       setEndDate('');
-      setLeaveType('PAID');
+      setLeaveType('ANNUAL');
       setReason('');
     },
     onError: (err: Error) => {
@@ -256,10 +274,10 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
                       >
                         {req.status}
                       </Badge>
-                      {(req.leaveType || 'PAID') === 'UNPAID' ? (
-                        <Badge variant="outline" className="text-[10px] text-orange-600 border-orange-300">Unpaid</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] text-green-700 border-green-300">Paid</Badge>
+                      {req.leaveType && (
+                        <Badge variant="outline" className={`text-[10px] ${LEAVE_TYPE_COLORS[req.leaveType] ?? 'text-muted-foreground'}`}>
+                          {LEAVE_TYPE_LABELS[req.leaveType] ?? req.leaveType}
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -318,20 +336,23 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Leave type</label>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLeaveType('PAID')}
-                  className={`flex-1 h-9 rounded-md border text-sm font-medium transition-colors ${leaveType === 'PAID' ? 'bg-green-600 text-white border-green-600' : 'bg-background border-input text-muted-foreground hover:bg-muted'}`}
-                >
-                  Paid leave
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLeaveType('UNPAID')}
-                  className={`flex-1 h-9 rounded-md border text-sm font-medium transition-colors ${leaveType === 'UNPAID' ? 'bg-orange-500 text-white border-orange-500' : 'bg-background border-input text-muted-foreground hover:bg-muted'}`}
-                >
-                  Unpaid leave
-                </button>
+                {(['ANNUAL', 'SICK', 'PERSONAL'] as const).map((type) => {
+                  const activeClass = type === 'ANNUAL'
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : type === 'SICK'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : 'bg-purple-600 text-white border-purple-600';
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setLeaveType(type)}
+                      className={`flex-1 h-9 rounded-md border text-sm font-medium transition-colors ${leaveType === type ? activeClass : 'bg-background border-input text-muted-foreground hover:bg-muted'}`}
+                    >
+                      {LEAVE_TYPE_LABELS[type]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="space-y-1.5">
