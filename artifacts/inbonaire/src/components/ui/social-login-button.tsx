@@ -2,7 +2,7 @@ import { Button } from "./button";
 import { ReactNode } from "react";
 
 interface SocialLoginButtonProps {
-  provider: 'google' | 'facebook';
+  provider: 'google';
   onClick: () => void;
   children: ReactNode;
 }

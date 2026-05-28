@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail, signInAnonymously } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, sendPasswordResetEmail, signInAnonymously } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { devLog, devWarn } from "@/lib/debug-log";
@@ -29,7 +29,6 @@ let auth: any = null;
 let db: any = null;
 let storage: any = null;
 let googleProvider: GoogleAuthProvider | null = null;
-let facebookProvider: FacebookAuthProvider | null = null;
 
 try {
   if (isFirebaseConfigured) {
@@ -41,11 +40,6 @@ try {
     
     // Initialize Google provider
     googleProvider = new GoogleAuthProvider();
-    
-    // Initialize Facebook provider with proper scopes
-    facebookProvider = new FacebookAuthProvider();
-    facebookProvider.addScope('email');
-    facebookProvider.addScope('public_profile');
     
     devLog("Firebase initialized successfully");
   } else {
@@ -146,7 +140,7 @@ export async function deleteFromFirebase(urlOrPath: string): Promise<void> {
   }
 }
 
-export { auth, db, storage, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment, ref, uploadBytes, getDownloadURL, deleteObject };
+export { auth, db, storage, googleProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment, ref, uploadBytes, getDownloadURL, deleteObject };
 
 // Password reset function
 export const resetPassword = async (email: string): Promise<void> => {

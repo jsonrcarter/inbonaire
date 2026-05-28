@@ -590,7 +590,7 @@ export function setupAuth(app: Express) {
     }
   });
 
-  // Consumer social login verification (Google/Facebook)
+  // Consumer social login verification (Google only)
   app.post("/api/auth/social-verify", async (req, res) => {
     try {
       const { idToken, provider } = req.body;
@@ -624,9 +624,8 @@ export function setupAuth(app: Express) {
           }
 
           // Update existing user with Firebase auth details
-          const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.updateUser(existingUser.id, {
-            authProvider: authProvider,
+            authProvider: 'GOOGLE',
             authProviderId: decodedToken.uid,
             profilePicture: decodedToken.picture || existingUser.profilePicture,
             fullName: decodedToken.name || existingUser.fullName,
@@ -634,13 +633,12 @@ export function setupAuth(app: Express) {
           });
         } else {
           // Social login always creates CUSTOMER accounts only
-          const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
           user = await storage.createUser({
             email: decodedToken.email || `noreply+${decodedToken.uid}@inbonaire.local`,
             username: decodedToken.name?.replace(/\s+/g, '').toLowerCase() || `user-${decodedToken.uid}`,
             fullName: decodedToken.name || null,
             profilePicture: decodedToken.picture || null,
-            authProvider: authProvider,
+            authProvider: 'GOOGLE',
             authProviderId: decodedToken.uid,
             role: 'CUSTOMER',
             emailVerified: true,
@@ -740,7 +738,7 @@ export function setupAuth(app: Express) {
         return res.status(401).json({ message: "Invalid ID token" });
       }
 
-      // Block social (Google/Facebook) login for business accounts
+      // Block social login for business accounts (Google social login is for consumers only)
       const signInProvider = decodedToken.firebase?.sign_in_provider;
       if (signInProvider && signInProvider !== 'password') {
         return res.status(403).json({ 

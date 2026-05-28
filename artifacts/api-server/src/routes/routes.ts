@@ -11496,7 +11496,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Business account routes
   // Duplicate business-auth/verify route removed (already defined in auth.ts)
 
-  // Consumer social login verification (Google/Facebook via Firebase)
+  // Consumer social login verification (Google via Firebase)
   app.post("/api/auth/social", async (req, res) => {
     try {
       const { idToken } = req.body;
@@ -11527,26 +11527,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       if (!user) {
-        // Determine auth provider from Firebase sign-in provider
-        let authProvider = 'LOCAL';
-        if (decodedToken.firebase?.sign_in_provider === 'google.com') {
-          authProvider = 'GOOGLE';
-        } else if (decodedToken.firebase?.sign_in_provider === 'facebook.com') {
-          authProvider = 'FACEBOOK';
-        }
-        
-        // Social login always creates CUSTOMER accounts only
+        // Social login always creates CUSTOMER accounts (Google only)
         user = await storage.createUser({
           email: decodedToken.email || `noreply+${decodedToken.uid}@inbonaire.local`,
           username: decodedToken.name || decodedToken.email?.split('@')[0] || `user-${decodedToken.uid}`,
           fullName: decodedToken.name || null,
           profilePicture: decodedToken.picture || null,
-          authProvider: authProvider as any,
+          authProvider: 'GOOGLE' as any,
           authProviderId: decodedToken.uid,
           role: "CUSTOMER"
         });
 
-        logger.info(`New CUSTOMER user created: ${user.id} (${user.email}) via ${authProvider}`);
+        logger.info(`New CUSTOMER user created: ${user.id} (${user.email}) via GOOGLE`);
       } else if (user.role === 'BUSINESS') {
         // Block existing business accounts from using social login
         return res.status(403).json({ message: "Business accounts must be logged in to manually. Please use your email and password." });

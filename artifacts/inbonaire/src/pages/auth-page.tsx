@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { userRoleEnum } from "@shared/schema";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Building2, User, Mail, Lock, Facebook, LogIn, UserPlus, AlertCircle, CheckCircle2, X } from "lucide-react";
+import { Building2, User, Mail, Lock, LogIn, UserPlus, AlertCircle, CheckCircle2, X } from "lucide-react";
 import { 
   Dialog,
   DialogContent,
@@ -31,7 +31,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { SocialLoginButton } from "@/components/ui/social-login-button";
-import { auth, resetPassword, googleProvider, facebookProvider } from "@/lib/firebase";
+import { auth, resetPassword, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -213,32 +213,21 @@ export default function AuthPage() {
     });
   };
 
-  // Handle social login
-  const handleSocialLogin = async (provider: 'google' | 'facebook') => {
+  // Handle Google login
+  const handleGoogleLogin = async () => {
     try {
-      const authProvider = provider === 'google' ? googleProvider : facebookProvider;
-      if (!authProvider) {
-        throw new Error(`${provider} provider not configured`);
+      if (!googleProvider) {
+        throw new Error('Google login is not configured');
       }
       
-      // Sign in with Firebase
-      const result = await signInWithPopup(auth, authProvider);
-      
-      // Get the ID token from Firebase
+      const result = await signInWithPopup(auth, googleProvider);
       const idToken = await result.user.getIdToken();
       
-      // Verify with backend and create/login user
       const response = await fetch('/api/auth/social-verify', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ 
-          idToken, 
-          provider,
-          userRole: selectedAccountType === 'business' ? 'BUSINESS' : 'CUSTOMER'
-        }),
+        body: JSON.stringify({ idToken, provider: 'google' }),
       });
       
       if (!response.ok) {
@@ -248,11 +237,10 @@ export default function AuthPage() {
       
       toast({
         title: t('toasts.loginSuccessful'),
-        description: `${t('toasts.signedInWith')} ${provider === 'google' ? 'Google' : 'Facebook'}`,
+        description: `${t('toasts.signedInWith')} Google`,
         variant: "default",
       });
       
-      // Use page reload to ensure session cookies are properly set and auth context refreshes
       window.location.href = '/';
     } catch (error: any) {
       toast({
@@ -260,7 +248,6 @@ export default function AuthPage() {
         description: error.message || t('common.somethingWentWrong'),
         variant: "destructive",
       });
-      console.error("Social login error:", error);
     }
   };
 
@@ -482,10 +469,10 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="mt-6">
                 <SocialLoginButton
                   provider="google"
-                  onClick={() => handleSocialLogin('google')}
+                  onClick={handleGoogleLogin}
                 >
                   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                     <path
@@ -505,16 +492,7 @@ export default function AuthPage() {
                       fill="#34A853"
                     />
                   </svg>
-                  Google
-                </SocialLoginButton>
-                <SocialLoginButton
-                  provider="facebook"
-                  onClick={() => handleSocialLogin('facebook')}
-                >
-                  <svg className="mr-2 h-4 w-4 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M9.19795 21.5H13.198V13.4901H16.8021L17.198 9.50977H13.198V7.5C13.198 6.94772 13.6457 6.5 14.198 6.5H17.198V2.5H14.198C11.4365 2.5 9.19795 4.73858 9.19795 7.5V9.50977H7.19795L6.80206 13.4901H9.19795V21.5Z" />
-                  </svg>
-                  Facebook
+                  Continue with Google
                 </SocialLoginButton>
               </div>
             </div>
