@@ -31250,6 +31250,122 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // GET /api/teams/time-off/mine — employee's own requests (alias for GET /api/teams/time-off)
+  app.get('/api/teams/time-off/mine', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const employments = await storage.getEmployeesByUserId(userId);
+      if (employments.length === 0) {
+        const session = await storage.getActiveClockSession(userId);
+        if (session) {
+          const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
+          return res.json({ requests });
+        }
+        return res.json({ requests: [] });
+      }
+      const all = await Promise.all(employments.map((emp) => storage.getTimeOffRequestsByEmployee(emp.id)));
+      const flattened = all.flat().sort((a, b) => {
+        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return bTime - aTime;
+      });
+      res.json({ requests: flattened });
+    } catch (error: any) {
+      logRouteError('Error fetching time-off requests', error, req);
+      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+    }
+  });
+
+  // PATCH /api/teams/time-off/:id — approve or deny a request (business owner OR manager employee)
+  app.patch('/api/teams/time-off/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const requestId = parseInt(req.params.id);
+      if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
+
+      const existing = await storage.getTimeOffRequest(requestId);
+      if (!existing) return res.status(404).json({ error: 'Time-off request not found' });
+
+      // Authorize: business owner OR staff member of the same business OR platform admin/manager
+      const platformRole = req.user!.role;
+      const isPlatformManager = ['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(platformRole || '');
+      const business = await storage.getBusinessByOwner(userId);
+      const isOwner = !!business && business.id === existing.businessId;
+      const isEmployee = !isOwner && !isPlatformManager
+        ? !!(await storage.getBusinessEmployeeByUserId(existing.businessId, userId))
+        : false;
+
+      if (!isOwner && !isPlatformManager && !isEmployee) {
+        return res.status(403).json({ error: 'Business manager or owner access required' });
+      }
+
+      const { status, reviewNote } = req.body;
+      if (!['APPROVED', 'DENIED'].includes(status)) {
+        return res.status(400).json({ error: 'Status must be APPROVED or DENIED' });
+      }
+
+      const updated = await storage.updateTimeOffRequest(requestId, {
+        status,
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+        reviewNote: reviewNote || null,
+      });
+
+      let scheduleConflicts: string[] = [];
+      let concurrentTimeOffWarning: string | null = null;
+      if (status === 'APPROVED') {
+        const schedules = await storage.getEmployeeSchedulesByEmployee(existing.employeeId);
+        const startDt = new Date(existing.startDate);
+        const endDt = new Date(existing.endDate);
+        for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+          const daySchedule = schedules.find(s => s.dayOfWeek === d.getDay() && !s.isOff);
+          if (daySchedule) {
+            scheduleConflicts.push(`${d.toISOString().split('T')[0]} (${daySchedule.startTime}-${daySchedule.endTime})`);
+          }
+        }
+        const resolvedBusiness = isOwner ? business : await storage.getBusiness(existing.businessId);
+        const staffSettings = resolvedBusiness ? await storage.getBusinessStaffSettings(resolvedBusiness.id) : null;
+        const maxConcurrent = staffSettings?.maxConcurrentTimeOff ?? null;
+        if (maxConcurrent !== null) {
+          let maxConcurrentOnDay = 0;
+          let worstDate = '';
+          for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+            const dateStr = d.toISOString().split('T')[0];
+            const approvedOnDay = await storage.getApprovedTimeOffForDate(existing.businessId, dateStr);
+            const othersOff = approvedOnDay.filter(r => r.id !== requestId).length;
+            if (othersOff >= maxConcurrent) {
+              scheduleConflicts.push(`${dateStr} (concurrent time-off limit: ${maxConcurrent} — ${othersOff + 1} staff off)`);
+              if (othersOff > maxConcurrentOnDay) { maxConcurrentOnDay = othersOff; worstDate = dateStr; }
+            }
+          }
+          if (worstDate) {
+            concurrentTimeOffWarning = `Approving this request exceeds the limit of ${maxConcurrent} staff member${maxConcurrent === 1 ? '' : 's'} off at the same time. On ${worstDate}, ${maxConcurrentOnDay + 1} staff would be off simultaneously.`;
+          }
+        }
+      }
+
+      try {
+        const resolvedBusiness = isOwner ? business : await storage.getBusiness(existing.businessId);
+        const statusLabel = status === 'APPROVED' ? 'approved' : 'denied';
+        const dateRange = `${existing.startDate} to ${existing.endDate}`;
+        await db.insert(userNotifications).values({
+          userId: existing.userId,
+          senderName: resolvedBusiness?.name || 'Your Manager',
+          type: status === 'APPROVED' ? 'success' : 'info',
+          icon: status === 'APPROVED' ? 'check' : 'x',
+          details: `Your time-off request (${dateRange}) has been ${statusLabel}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
+        });
+      } catch (notifError) {
+        logger.error('Failed to create time-off notification', { error: String(notifError) });
+      }
+
+      res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
+    } catch (error: any) {
+      logRouteError('Error updating time-off request', error, req);
+      res.status(500).json({ error: 'Failed to update time-off request' });
+    }
+  });
+
   app.get('/api/teams/time-off', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;

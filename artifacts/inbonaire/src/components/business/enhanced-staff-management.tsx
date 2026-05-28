@@ -535,7 +535,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
 
   const reviewTimeOffMutation = useMutation({
     mutationFn: async ({ id, status, reviewNote }: { id: number; status: string; reviewNote?: string }) => {
-      const res = await apiRequest("PATCH", `/api/business/staff/time-off/${id}`, { status, reviewNote });
+      const res = await apiRequest("PATCH", `/api/teams/time-off/${id}`, { status, reviewNote });
       return res.json();
     },
     onSuccess: (data: any) => {

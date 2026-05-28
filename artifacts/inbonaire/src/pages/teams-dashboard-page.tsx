@@ -147,9 +147,9 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
   const { toast } = useToast();
 
   const { data: timeOffData, isLoading } = useQuery<{ requests: TimeOffRequest[] }>({
-    queryKey: ['/api/teams/time-off'],
+    queryKey: ['/api/teams/time-off/mine'],
     queryFn: async () => {
-      const res = await fetch('/api/teams/time-off', { credentials: 'include' });
+      const res = await fetch('/api/teams/time-off/mine', { credentials: 'include' });
       if (!res.ok) return { requests: [] };
       const json = await res.json();
       if (Array.isArray(json)) return { requests: json };
@@ -176,7 +176,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off/mine'] });
       toast({ title: 'Time-off request submitted', description: 'Your manager will review it shortly.' });
       setShowForm(false);
       setStartDate('');
@@ -199,7 +199,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off/mine'] });
       toast({ title: 'Request cancelled' });
     },
     onError: (err: Error) => {
