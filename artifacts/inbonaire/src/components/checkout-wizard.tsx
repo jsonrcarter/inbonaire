@@ -44,7 +44,7 @@ import {
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
   Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag,
-  MessageSquare, ChevronDown, ChevronUp, Truck, CheckCircle
+  MessageSquare, ChevronDown, ChevronUp, Truck, CheckCircle, AlertCircle
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
 import { CardPaymentForm } from "@/components/ui/card-payment-form";
@@ -190,6 +190,8 @@ export function CheckoutWizard({
     queryKey: ['/api/businesses', businessId],
     enabled: open && !!businessId
   });
+  // True when the business is suspended or its subscription is lapsed (server sets inactive:true)
+  const businessIsInactive = !!business?.inactive;
 
   // Fetch saved payment methods
   const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
@@ -849,6 +851,27 @@ export function CheckoutWizard({
       return;
     }
     
+    // Verify the business is still active before placing order (3b)
+    // Uses the /active endpoint which centralises all trial/grace/subscription logic server-side
+    if (businessId) {
+      try {
+        const bizCheck = await fetch(`/api/businesses/${businessId}/active`, { credentials: 'include' });
+        if (bizCheck.ok) {
+          const { active } = await bizCheck.json();
+          if (!active) {
+            toast({
+              title: "Business Unavailable",
+              description: `${businessName} is no longer accepting orders. Please try again later or choose another business.`,
+              variant: "destructive",
+            });
+            return;
+          }
+        }
+      } catch {
+        // Network error — proceed optimistically; server will reject if truly inactive
+      }
+    }
+
     setIsProcessing(true);
     
     try {
@@ -1398,6 +1421,14 @@ export function CheckoutWizard({
           
           <div className="flex-1 min-h-0 overflow-y-auto px-6">
             <TabsContent value="summary" className="mt-4 space-y-4 pb-4">
+              {businessIsInactive && (
+                <div className="bg-destructive/10 border border-destructive/30 text-destructive rounded-lg p-3 flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <p className="text-sm">
+                    <strong>{businessName}</strong> is currently inactive and cannot accept new orders. Please remove these items to continue shopping elsewhere.
+                  </p>
+                </div>
+              )}
               {items.length === 0 ? (
                 <div className="text-center py-12 space-y-4">
                   <div className="relative inline-block">
@@ -3312,7 +3343,7 @@ export function CheckoutWizard({
           
           <div className="p-6 pt-4 border-t shrink-0">
             {currentTab === 'summary' && (
-              <Button className="w-full" onClick={handleNext} disabled={!canProceedFromSummary}
+              <Button className="w-full" onClick={handleNext} disabled={!canProceedFromSummary || businessIsInactive}
                 data-testid="btn-next-summary">
                 {t('common.next', 'Next')} <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
@@ -3359,7 +3390,7 @@ export function CheckoutWizard({
                     <ArrowLeft className="h-4 w-4 mr-2" /> {t('common.back', 'Back')}
                   </Button>
                   <Button className="flex-1" onClick={handlePlaceOrder} 
-                    disabled={!canProceedFromPayment || isProcessing || (!termsCurrentVersionAccepted && !termsAcknowledged)}
+                    disabled={!canProceedFromPayment || isProcessing || (!termsCurrentVersionAccepted && !termsAcknowledged) || businessIsInactive}
                     data-testid="btn-place-order">
                     {isProcessing ? (
                       <>

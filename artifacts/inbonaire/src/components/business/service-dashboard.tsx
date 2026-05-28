@@ -137,12 +137,16 @@ interface Booking {
   businessId: number;
   customerId: number;
   serviceId: number;
+  staffId?: number | null;
   bookingDate: string;
   startTime: string;
   endTime: string;
   status: string;
   notes: string | null;
   totalPrice: string | null;
+  fullName?: string | null;
+  serviceName?: string | null;
+  customerName?: string | null;
   createdAt: string;
 }
 
@@ -280,6 +284,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
   const [rejectingBookingId, setRejectingBookingId] = useState<number | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [bookingView, setBookingView] = useState<'date' | 'staff'>('date');
 
   const updateBookingStatusMutation = useMutation({
     mutationFn: async ({ id, status, reason }: { id: number; status: string; reason?: string }) => {
@@ -730,20 +735,117 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         <TabsContent value="bookings">
           <Card>
             <CardHeader>
-              <CardTitle>Booking Management</CardTitle>
-              <CardDescription>Manage customer appointments</CardDescription>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <CardTitle>Booking Management</CardTitle>
+                  <CardDescription>Manage customer appointments</CardDescription>
+                </div>
+                {/* View toggle (1c) */}
+                <div className="flex items-center border rounded-lg overflow-hidden text-sm">
+                  <button
+                    className={`px-3 py-1.5 transition-colors ${bookingView === 'date' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                    onClick={() => setBookingView('date')}
+                  >
+                    By Date
+                  </button>
+                  <button
+                    className={`px-3 py-1.5 transition-colors border-l ${bookingView === 'staff' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                    onClick={() => setBookingView('staff')}
+                  >
+                    By Staff
+                  </button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               {bookings.length === 0 ? (
                 <p className="text-center py-8 text-muted-foreground">No bookings yet</p>
+              ) : bookingView === 'staff' ? (
+                /* ── By Staff view (1c) ── */
+                (() => {
+                  const activeBookings = bookings.filter(b => b.status !== 'CANCELLED' && b.status !== 'COMPLETED');
+                  const grouped = activeBookings.reduce<Record<string, Booking[]>>((acc, booking) => {
+                    const key = booking.staffId ? String(booking.staffId) : '__unassigned__';
+                    if (!acc[key]) acc[key] = [];
+                    acc[key].push(booking);
+                    return acc;
+                  }, {});
+                  const staffMap = new Map((staff || []).map((s: any) => [String(s.id), s]));
+                  const keys = Object.keys(grouped);
+                  if (keys.length === 0) return (
+                    <p className="text-center py-8 text-muted-foreground">No upcoming bookings assigned to staff</p>
+                  );
+                  return (
+                    <div className="space-y-6">
+                      {keys.map(key => {
+                        const member = key === '__unassigned__' ? null : staffMap.get(key);
+                        const memberBookings = grouped[key];
+                        return (
+                          <div key={key}>
+                            <div className="flex items-center gap-2 mb-3">
+                              {member ? (
+                                <>
+                                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0">
+                                    {(member as any).name?.charAt(0)?.toUpperCase() || '?'}
+                                  </div>
+                                  <span className="font-semibold">{(member as any).name}</span>
+                                  <Badge variant="outline" className="ml-1">{memberBookings.length}</Badge>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-sm shrink-0">—</div>
+                                  <span className="font-semibold text-muted-foreground">Unassigned</span>
+                                  <Badge variant="outline" className="ml-1">{memberBookings.length}</Badge>
+                                </>
+                              )}
+                            </div>
+                            <div className="space-y-2 ml-10">
+                              {memberBookings.map(booking => (
+                                <div key={booking.id} className="flex items-center justify-between p-3 border rounded-lg">
+                                  <div className="flex-1">
+                                    <p className="font-medium text-sm">
+                                      {booking.fullName || booking.customerName || `Booking #${booking.id}`}
+                                    </p>
+                                    {booking.serviceName && (
+                                      <p className="text-xs text-primary/80 font-medium">{booking.serviceName}</p>
+                                    )}
+                                    <p className="text-xs text-muted-foreground">
+                                      {booking.startTime ? new Date(booking.startTime).toLocaleDateString() : booking.bookingDate} at{' '}
+                                      {booking.startTime ? new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : booking.startTime}
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                                    {booking.status === 'PENDING' && (
+                                      <Button size="sm" className="bg-green-600 hover:bg-green-700 h-7 text-xs"
+                                        onClick={() => updateBookingStatusMutation.mutate({ id: booking.id, status: 'CONFIRMED' })}>
+                                        Confirm
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()
               ) : (
+                /* ── By Date view (default) ── */
                 <div className="space-y-4">
                   {bookings.map((booking) => (
                     <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex-1">
-                        <p className="font-medium">Booking #{booking.id}</p>
+                        <p className="font-medium">{booking.fullName ? `${booking.fullName} — ` : ''}Booking #{booking.id}</p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(booking.bookingDate).toLocaleDateString()} at {booking.startTime}
+                          {booking.startTime
+                            ? new Date(booking.startTime).toLocaleDateString()
+                            : new Date(booking.bookingDate).toLocaleDateString()}{' '}
+                          at {booking.startTime
+                            ? new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                            : booking.startTime}
                         </p>
                       </div>
                       <div className="flex items-center gap-4">

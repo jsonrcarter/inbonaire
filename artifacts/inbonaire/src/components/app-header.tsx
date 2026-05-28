@@ -133,19 +133,21 @@ export function AppHeader({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] }),
   });
 
-  // Pending friend requests (only fetched when bell is open)
+  // Pending friend requests — always fetched so the badge reflects real count (2a)
   const { data: pendingFriendRequests } = useQuery<any[]>({
     queryKey: ['/api/friends/requests'],
-    enabled: !!user && notifOpen,
-    refetchInterval: notifOpen ? 30000 : false,
+    enabled: !!user,
+    refetchInterval: notifOpen ? 30000 : 120000,
+    staleTime: 60000,
   });
   const friendRequests: any[] = Array.isArray(pendingFriendRequests) ? pendingFriendRequests : [];
 
-  // Pending gift requests (only fetched when bell is open)
+  // Pending gift requests — always fetched so the badge reflects real count (2a)
   const { data: pendingGifts } = useQuery<any[]>({
     queryKey: ['/api/gifts/pending'],
-    enabled: !!user && notifOpen,
-    refetchInterval: notifOpen ? 30000 : false,
+    enabled: !!user,
+    refetchInterval: notifOpen ? 30000 : 120000,
+    staleTime: 60000,
   });
   const giftRequests: any[] = Array.isArray(pendingGifts) ? pendingGifts : [];
 
@@ -169,6 +171,9 @@ export function AppHeader({
       }
       queryClient.invalidateQueries({ queryKey: ['/api/friends/requests'] });
       queryClient.invalidateQueries({ queryKey: ['/api/friends'] });
+      // Persist resolution of acted-on social notifications so they never reappear (2b)
+      apiRequest('PATCH', '/api/user/notifications/resolve-by-type', { type: 'social' }).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
     } finally {
       setFriendActionLoading(prev => {
         const next = { ...prev };
@@ -186,6 +191,9 @@ export function AppHeader({
       });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/notifications'] });
+      // Persist resolution of acted-on gift notifications so they never reappear (2b)
+      apiRequest('PATCH', '/api/user/notifications/resolve-by-type', { type: 'gift' }).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
     } finally {
       setGiftActionLoading(prev => {
         const next = { ...prev };
@@ -480,12 +488,13 @@ export function AppHeader({
                   data-testid="button-notifications"
                 >
                   <Bell className="h-4 w-4" />
-                  {unreadNotificationsCount > 0 && (
+                  {/* Badge includes unread notifications + pending friend + gift requests (2a) */}
+                  {(unreadNotificationsCount + friendRequests.length + giftRequests.length) > 0 && (
                     <Badge
                       className="absolute -top-1 -right-1 h-4 min-w-[1rem] flex items-center justify-center p-0 px-1 bg-red-500 text-white border-white border-[1px]"
                       variant="destructive"
                     >
-                      {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                      {(unreadNotificationsCount + friendRequests.length + giftRequests.length) > 99 ? '99+' : (unreadNotificationsCount + friendRequests.length + giftRequests.length)}
                     </Badge>
                   )}
                 </Button>

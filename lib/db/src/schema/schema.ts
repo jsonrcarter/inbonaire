@@ -735,6 +735,7 @@ export const userNotifications = pgTable("user_notifications", {
   icon: text("icon").default("bell"), // message, order, event, gift, payment, social, review, alert, success, info, bell
   deepLink: text("deep_link"),
   isRead: boolean("is_read").default(false),
+  resolvedAt: timestamp("resolved_at"), // set when the user acts on the notification; filtered from future loads
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -992,6 +993,7 @@ export const businessStaff = pgTable("business_staff", {
   email: text("email"),
   phone: text("phone"),
   profilePhoto: text("profile_photo"),
+  bio: text("bio"),
   services: jsonb("services").$type<number[]>(),
   isActive: boolean("is_active").default(true),
   weeklySchedule: jsonb("weekly_schedule").$type<Array<{

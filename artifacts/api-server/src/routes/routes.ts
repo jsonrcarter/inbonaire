@@ -117,7 +117,7 @@ declare global {
 
 import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites } from "@workspace/db";
 import { db } from "../db";
-import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne } from "drizzle-orm";
+import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness, sendBookingConfirmationEmail } from "../gmail";
@@ -460,6 +460,35 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       res.status(500).json({ error: 'FEATURE_GATE_ERROR', message: 'Unable to verify subscription status' });
     }
   };
+}
+
+/**
+ * Centralised active-business check (Area 3c).
+ * Returns true when the business should be visible to consumers.
+ */
+function isBusinessActive(business: any): boolean {
+  if (!business) return false;
+  if (business.isActive === false) return false;
+  if (
+    business.isInFreeTrial &&
+    business.trialEndsAt &&
+    new Date() < new Date(business.trialEndsAt)
+  ) {
+    return true;
+  }
+  if (business.isFreeSubscription) {
+    const freeUntil = business.freeSubscriptionUntil;
+    if (!freeUntil || new Date() < new Date(freeUntil)) {
+      if (business.subscriptionStatus === 'active') return true;
+    }
+  }
+  if (
+    business.subscriptionGracePeriodEnd &&
+    new Date() < new Date(business.subscriptionGracePeriodEnd)
+  ) {
+    return true;
+  }
+  return business.subscriptionStatus === 'active';
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -829,6 +858,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const staffMember = await storage.getBusinessStaffMember(staffId);
         if (!staffMember || staffMember.businessId !== businessId) {
           return res.status(404).json({ message: "Staff member not found" });
+        }
+
+        // Block if staff has approved time-off covering this date (1b server-side enforcement)
+        if (staffMember.linkedEmployeeId) {
+          const timeOffRecords = await storage.getApprovedTimeOffForEmployee(staffMember.linkedEmployeeId);
+          const isOnLeave = timeOffRecords.some(r => dateStr >= r.startDate && dateStr <= r.endDate);
+          if (isOnLeave) {
+            return res.json([]);
+          }
         }
 
         const schedule = (staffMember.weeklySchedule as Array<{
@@ -2440,10 +2478,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const notifications = await storage.getUserNotifications(userId);
-      res.json(notifications);
+      // Filter out notifications that have been resolved by a user action (2b)
+      const active = notifications.filter((n: any) => !n.resolvedAt);
+      res.json(active);
     } catch (error) {
       logRouteError('Error fetching user notifications', error, req);
       res.status(500).json({ message: "Error fetching notifications" });
+    }
+  });
+
+  // Mark all notifications of a given type as resolved (2b).
+  // Called after friend/gift actions so acted-on items are never re-shown.
+  app.patch("/api/user/notifications/resolve-by-type", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const { type } = req.body as { type?: string };
+      if (!type || typeof type !== 'string') {
+        return res.status(400).json({ message: "type is required" });
+      }
+      await db.update(userNotifications)
+        .set({ resolvedAt: new Date() })
+        .where(
+          and(
+            eq(userNotifications.userId, req.user!.id),
+            eq(userNotifications.type, type),
+            isNull(userNotifications.resolvedAt)
+          )
+        );
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error resolving notifications by type', error, req);
+      res.status(500).json({ message: "Error resolving notifications" });
+    }
+  });
+
+  // Lightweight endpoint: returns whether the business is currently active (3b).
+  app.get("/api/businesses/:id/active", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
+      const business = await storage.getBusiness(businessId);
+      res.json({ active: isBusinessActive(business) });
+    } catch (error) {
+      logRouteError('Error checking business active status', error, req);
+      res.status(500).json({ message: "Error checking status" });
     }
   });
 
@@ -3780,7 +3858,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       const mapLocations = allBusinesses
         .filter((b: any) =>
-          b.subscriptionStatus === 'active' &&
+          isBusinessActive(b) &&
           b.showOnMap !== false &&
           b.latitude != null &&
           b.latitude !== "" &&
@@ -3818,7 +3896,8 @@ app.post("/api/business/setup", async (req, res) => {
         : await storage.getBusinesses();
 
       // Consumer visibility filter: only show businesses with an active subscription (trial or paid)
-      businesses = businesses.filter((b: any) => b.subscriptionStatus === 'active');
+      // and that have not been suspended by an admin (isActive !== false).
+      businesses = businesses.filter((b: any) => isBusinessActive(b));
 
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
@@ -3922,25 +4001,17 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Business not found" });
       }
 
-      // Subscription visibility enforcement for non-admin users
+      // Subscription / suspension visibility enforcement for non-admin users (shared helper — includes isActive check)
       const isAdminUser = req.isAuthenticated() && ['ADMIN', 'SUPERADMIN'].includes((req.user as any)?.role || '');
-      if (!isAdminUser) {
-        const now = new Date();
-        const subStatus = (business as any).subscriptionStatus;
-        const isInFreeTrial = (business as any).isInFreeTrial && (business as any).trialEndsAt && now < new Date((business as any).trialEndsAt);
-        const isFreeGrant = (business as any).isFreeSubscription && (!(business as any).freeSubscriptionUntil || now < new Date((business as any).freeSubscriptionUntil));
-        const inGracePeriod = (business as any).subscriptionGracePeriodEnd && now < new Date((business as any).subscriptionGracePeriodEnd);
-        const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
-        if (!isActive) {
-          return res.json({
-            id: business.id,
-            name: business.name,
-            businessType: business.businessType,
-            logoUrl: (business as any).logoUrl || null,
-            imageUrl: (business as any).imageUrl || null,
-            inactive: true,
-          });
-        }
+      if (!isAdminUser && !isBusinessActive(business)) {
+        return res.json({
+          id: business.id,
+          name: business.name,
+          businessType: business.businessType,
+          logoUrl: (business as any).logoUrl || null,
+          imageUrl: (business as any).imageUrl || null,
+          inactive: true,
+        });
       }
 
       const categories = await storage.getBusinessCategories(id);
@@ -11557,19 +11628,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "Cannot create a booking in the past" });
       }
 
-      // Block bookings for businesses with inactive subscriptions
+      // Block bookings for businesses with inactive subscriptions (shared helper — includes isActive/suspension check)
       if (req.body.businessId) {
         const bookingBusiness = await storage.getBusiness(Number(req.body.businessId));
-        if (bookingBusiness) {
-          const now = new Date();
-          const subStatus = (bookingBusiness as any).subscriptionStatus;
-          const isInFreeTrial = (bookingBusiness as any).isInFreeTrial && (bookingBusiness as any).trialEndsAt && now < new Date((bookingBusiness as any).trialEndsAt);
-          const isFreeGrant = (bookingBusiness as any).isFreeSubscription && (!(bookingBusiness as any).freeSubscriptionUntil || now < new Date((bookingBusiness as any).freeSubscriptionUntil));
-          const inGracePeriod = (bookingBusiness as any).subscriptionGracePeriodEnd && now < new Date((bookingBusiness as any).subscriptionGracePeriodEnd);
-          const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
-          if (!isActive) {
-            return res.status(403).json({ message: "This business is not currently accepting bookings" });
-          }
+        if (bookingBusiness && !isBusinessActive(bookingBusiness)) {
+          return res.status(403).json({ message: "This business is not currently accepting bookings" });
         }
       }
 
@@ -12887,6 +12950,38 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Return approved time-off date ranges for a specific business staff member (1b)
+  // Used by the customer-facing booking calendar to block unavailable days.
+  app.get("/api/business/:businessId/staff/:staffId/time-off-approved", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const staffId = parseInt(req.params.staffId);
+      if (isNaN(businessId) || isNaN(staffId)) {
+        return res.status(400).json({ message: "Invalid IDs" });
+      }
+
+      const staffMember = await storage.getBusinessStaffMember(staffId);
+      if (!staffMember || staffMember.businessId !== businessId) {
+        return res.status(404).json({ message: "Staff member not found" });
+      }
+
+      // No linked employee — no time-off records to return
+      if (!staffMember.linkedEmployeeId) {
+        return res.json([]);
+      }
+
+      const allRequests = await storage.getTimeOffRequestsByEmployee(staffMember.linkedEmployeeId);
+      const approved = allRequests
+        .filter((r) => r.status === 'APPROVED')
+        .map((r) => ({ startDate: r.startDate, endDate: r.endDate }));
+
+      res.json(approved);
+    } catch (error) {
+      logRouteError('Error fetching staff time-off', error, req);
+      res.status(500).json({ message: "Failed to fetch time-off data" });
+    }
+  });
+
   // Confirm arrival for a booking (staff-side QR scan)
   app.patch("/api/bookings/:id/confirm-arrival", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
@@ -13526,17 +13621,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const business = await storage.getBusiness(businessId);
 
-      // Block orders for businesses with inactive subscriptions
-      if (business) {
-        const now = new Date();
-        const subStatus = (business as any).subscriptionStatus;
-        const isInFreeTrial = (business as any).isInFreeTrial && (business as any).trialEndsAt && now < new Date((business as any).trialEndsAt);
-        const isFreeGrant = (business as any).isFreeSubscription && (!(business as any).freeSubscriptionUntil || now < new Date((business as any).freeSubscriptionUntil));
-        const inGracePeriod = (business as any).subscriptionGracePeriodEnd && now < new Date((business as any).subscriptionGracePeriodEnd);
-        const isActive = subStatus === 'active' || isInFreeTrial || isFreeGrant || inGracePeriod;
-        if (!isActive) {
-          return res.status(403).json({ error: "This business is not currently accepting orders" });
-        }
+      // Block orders for businesses with inactive subscriptions (shared helper — includes isActive/suspension check)
+      if (business && !isBusinessActive(business)) {
+        return res.status(403).json({ error: "This business is not currently accepting orders" });
       }
 
       const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;

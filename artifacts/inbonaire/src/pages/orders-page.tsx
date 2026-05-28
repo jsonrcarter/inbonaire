@@ -908,27 +908,47 @@ export default function OrdersPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-4">
-                {myBookings.map((booking: any) => (
-                  <Card key={booking.id} className="overflow-hidden border-l-4 border-l-primary">
+              /* ── Upcoming / Past sub-toggle (1e) ── */
+              (() => {
+                const upcomingStatuses = new Set(['PENDING', 'CONFIRMED']);
+                const upcomingBookings = myBookings.filter((b: any) => upcomingStatuses.has(b.status));
+                const pastBookings = myBookings.filter((b: any) => !upcomingStatuses.has(b.status));
+
+                const BookingCard = ({ booking }: { booking: any }) => (
+                  <Card className="overflow-hidden border-l-4 border-l-primary">
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <h3 className="font-semibold">{t('orders.booking', 'Booking')} #{booking.id}</h3>
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1 min-w-0">
+                          {booking.businessName && (
+                            <p className="font-semibold truncate">{booking.businessName}</p>
+                          )}
+                          {booking.serviceName && (
+                            <p className="text-sm text-primary/80 font-medium">{booking.serviceName}</p>
+                          )}
                           <p className="text-sm text-muted-foreground">
-                            {booking.startTime ? new Date(booking.startTime).toLocaleDateString() : t('orders.datePending', 'Date pending')}
+                            {booking.startTime
+                              ? new Date(booking.startTime).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                              : t('orders.datePending', 'Date pending')}
+                            {booking.startTime ? ` · ${new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
                           </p>
-                          <p className="text-sm text-muted-foreground">
-                            {booking.startTime ? new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                          </p>
+                          {booking.staffName && (
+                            <p className="text-xs text-muted-foreground">With {booking.staffName}</p>
+                          )}
                         </div>
-                        <Badge 
-                          variant={booking.status === 'CONFIRMED' ? 'default' : 
-                                   booking.status === 'COMPLETED' ? 'secondary' : 
-                                   booking.status === 'CANCELLED' ? 'destructive' : 'outline'}
-                        >
-                          {booking.status}
-                        </Badge>
+                        <div className="flex flex-col items-end gap-1 ml-3 shrink-0">
+                          <Badge 
+                            variant={booking.status === 'CONFIRMED' ? 'default' : 
+                                     booking.status === 'COMPLETED' ? 'secondary' : 
+                                     booking.status === 'CANCELLED' ? 'destructive' : 'outline'}
+                          >
+                            {booking.status}
+                          </Badge>
+                          {(booking.totalPrice || booking.totalAmount) && (
+                            <p className="text-sm font-semibold">
+                              ${parseFloat(booking.totalPrice || booking.totalAmount || 0).toFixed(2)}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       
                       {booking.notes && (
@@ -955,8 +975,53 @@ export default function OrdersPage() {
                       )}
                     </CardContent>
                   </Card>
-                ))}
-              </div>
+                );
+
+                return (
+                  <Tabs defaultValue="upcoming">
+                    <TabsList className="mb-4 w-full">
+                      <TabsTrigger value="upcoming" className="flex-1">
+                        {t('orders.upcoming', 'Upcoming')}
+                        {upcomingBookings.length > 0 && (
+                          <Badge variant="secondary" className="ml-2">{upcomingBookings.length}</Badge>
+                        )}
+                      </TabsTrigger>
+                      <TabsTrigger value="past" className="flex-1">
+                        {t('orders.past', 'Past')}
+                        {pastBookings.length > 0 && (
+                          <Badge variant="secondary" className="ml-2">{pastBookings.length}</Badge>
+                        )}
+                      </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="upcoming">
+                      {upcomingBookings.length === 0 ? (
+                        <p className="text-center py-8 text-muted-foreground text-sm">
+                          {t('orders.noUpcomingBookings', 'No upcoming bookings')}
+                        </p>
+                      ) : (
+                        <div className="space-y-4">
+                          {upcomingBookings.map((booking: any) => (
+                            <BookingCard key={booking.id} booking={booking} />
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+                    <TabsContent value="past">
+                      {pastBookings.length === 0 ? (
+                        <p className="text-center py-8 text-muted-foreground text-sm">
+                          {t('orders.noPastBookings', 'No past bookings')}
+                        </p>
+                      ) : (
+                        <div className="space-y-4">
+                          {pastBookings.map((booking: any) => (
+                            <BookingCard key={booking.id} booking={booking} />
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+                  </Tabs>
+                );
+              })()
             )}
           </TabsContent>
           
