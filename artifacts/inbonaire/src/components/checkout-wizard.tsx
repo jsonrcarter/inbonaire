@@ -372,10 +372,21 @@ export function CheckoutWizard({
     if (orderType !== 'delivery') return 0;
     if (business?.deliveryFee !== undefined && business?.deliveryFee !== null) {
       const parsed = parseFloat(business.deliveryFee);
-      return Number.isFinite(parsed) ? parsed : 0;
+      return Number.isFinite(parsed) ? parsed : 3.50;
     }
-    return 0;
-  }, [orderType, business?.deliveryFee]);
+    // Match backend default of $3.50 when delivery is enabled but no fee configured
+    return capabilities.enableDelivery ? 3.50 : 0;
+  }, [orderType, business?.deliveryFee, capabilities.enableDelivery]);
+
+  // Delivery fee hint shown on the order type card before selection
+  const businessDeliveryFeeHint = useMemo(() => {
+    if (!capabilities.enableDelivery) return null;
+    if (business?.deliveryFee !== undefined && business?.deliveryFee !== null) {
+      const parsed = parseFloat(business.deliveryFee);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 3.50; // backend default
+  }, [capabilities.enableDelivery, business?.deliveryFee]);
 
   const mobileServiceFee = useMemo(() => {
     if (orderType !== 'mobile-service') return 0;
@@ -1798,6 +1809,11 @@ export function CheckoutWizard({
                         >
                           <Icon className="h-6 w-6 mb-2" />
                           <span className="text-sm font-medium">{label}</span>
+                          {value === 'delivery' && businessDeliveryFeeHint !== null && (
+                            <span className="text-xs text-muted-foreground mt-0.5">
+                              {businessDeliveryFeeHint === 0 ? 'Free' : `+${formatCurrency(businessDeliveryFeeHint)}`}
+                            </span>
+                          )}
                           <RadioGroupItem value={value} id={`type-${value}`} className="sr-only" disabled={disabled} />
                           {disabled && tooltip && (
                             <span className="absolute -bottom-5 left-0 right-0 text-[10px] text-destructive font-medium text-center">

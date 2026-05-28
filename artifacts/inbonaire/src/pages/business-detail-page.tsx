@@ -203,10 +203,16 @@ export default function BusinessDetailPage() {
   };
   
   const handleOrderComplete = (orderData: any) => {
-    toast({
-      title: "Order Placed Successfully!",
-      description: `Your order #${orderData?.id || ''} has been confirmed. Pick up at ${business?.name || 'the store'}.`
-    });
+    const orderId = orderData?.orderId || orderData?.id || '';
+    let description = `Your order #${orderId} has been confirmed.`;
+    if (orderData?.orderType === 'delivery') {
+      description = `Your order #${orderId} is confirmed and will be delivered to ${orderData?.deliveryAddress || 'your address'}.`;
+    } else if (orderData?.orderType === 'dine-in') {
+      description = `Your order #${orderId} has been confirmed. See you at ${business?.name || 'the restaurant'}!`;
+    } else {
+      description = `Your order #${orderId} has been confirmed. Pick up at ${business?.name || 'the store'}.`;
+    }
+    toast({ title: "Order Placed Successfully!", description });
     clearBusinessItems(businessId);
     setShowCheckout(false);
     queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
