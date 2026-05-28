@@ -250,6 +250,8 @@ export default function AuthPage() {
       }
 
       const userData = await response.json();
+      // Response shape is { user: { role, ... } } — fall back to flat shape for resilience
+      const userRole: string | undefined = userData?.user?.role ?? userData?.role;
 
       toast({
         title: t('toasts.loginSuccessful'),
@@ -258,7 +260,7 @@ export default function AuthPage() {
       });
 
       const businessRoles = ['BUSINESS', 'MANAGER', 'STAFF'];
-      window.location.href = businessRoles.includes(userData?.role) ? '/business-dashboard' : '/';
+      window.location.href = businessRoles.includes(userRole ?? '') ? '/business-dashboard' : '/';
     } catch (error: any) {
       toast({
         title: t('toasts.loginFailed'),

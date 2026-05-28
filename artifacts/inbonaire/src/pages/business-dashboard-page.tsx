@@ -963,6 +963,8 @@ export default function BusinessDashboardPage() {
     }
     {
       const isNewRegistrant = (() => {
+        const isNewParam = new URLSearchParams(searchParams).get('new') === '1';
+        if (isNewParam) return true;
         if (!user?.createdAt) return false;
         const created = new Date(user.createdAt).getTime();
         const thirtyMinutes = 30 * 60 * 1000;
