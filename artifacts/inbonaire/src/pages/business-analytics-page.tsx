@@ -111,25 +111,31 @@ export default function BusinessAnalyticsPage() {
 
   const analyticsQueryParams = useMemo(() => {
     const params = new URLSearchParams();
-    if (appliedDateStart) params.set('startDate', appliedDateStart);
-    if (appliedDateEnd) params.set('endDate', appliedDateEnd);
-    // Auto-compute comparison period on the client so it's visible to the user
-    if (appliedDateStart && appliedDateEnd) {
-      const start = new Date(appliedDateStart);
-      const end = new Date(appliedDateEnd);
-      const durMs = end.getTime() - start.getTime() + 86400000;
-      const cEnd = new Date(start.getTime() - 1);
-      const cStart = new Date(cEnd.getTime() - durMs + 1);
-      params.set('compareStart', cStart.toISOString().split('T')[0]);
-      params.set('compareEnd', cEnd.toISOString().split('T')[0]);
+    const now = new Date();
+
+    if (appliedDateStart || appliedDateEnd) {
+      // Custom date range applied
+      if (appliedDateStart) params.set('startDate', appliedDateStart);
+      if (appliedDateEnd) params.set('endDate', appliedDateEnd);
+      // Comparison = prior period of equal length
+      if (appliedDateStart && appliedDateEnd) {
+        const start = new Date(appliedDateStart);
+        const end = new Date(appliedDateEnd);
+        const durMs = end.getTime() - start.getTime() + 86400000;
+        const cEnd = new Date(start.getTime() - 1);
+        const cStart = new Date(cEnd.getTime() - durMs + 1);
+        params.set('compareStart', cStart.toISOString().split('T')[0]);
+        params.set('compareEnd', cEnd.toISOString().split('T')[0]);
+      }
     } else {
-      // Default comparison: last calendar month — backend computes this but
-      // we set it explicitly so the query key changes when month rolls over.
-      const now = new Date();
-      const cStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const cEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-      params.set('compareStart', cStart.toISOString().split('T')[0]);
-      params.set('compareEnd', cEnd.toISOString().split('T')[0]);
+      // Default: current month as base period, last month as comparison
+      const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      params.set('startDate', thisMonthStart.toISOString().split('T')[0]);
+      params.set('endDate', now.toISOString().split('T')[0]);
+      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+      params.set('compareStart', lastMonthStart.toISOString().split('T')[0]);
+      params.set('compareEnd', lastMonthEnd.toISOString().split('T')[0]);
     }
     return params.toString();
   }, [appliedDateStart, appliedDateEnd]);
@@ -408,15 +414,18 @@ export default function BusinessAnalyticsPage() {
   const peakHours = analytics?.peakHours || [];
   const peakDays = analytics?.peakDays || [];
   const comparison = analytics?.comparison ?? null;
+  const isDateRangeActive = !!(appliedDateStart || appliedDateEnd);
 
   const comparisonLabel = useMemo(() => {
-    if (!comparison?.periodStart) return 'vs. last month';
+    // Default (no custom filter applied) → always "vs. last month"
+    if (!isDateRangeActive) return 'vs. last month';
+    if (!comparison?.periodStart) return '';
     const start = new Date(comparison.periodStart);
     const end = comparison.periodEnd ? new Date(comparison.periodEnd) : null;
     const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     if (end) return `vs. ${fmt(start)}–${fmt(end)}`;
     return `vs. ${fmt(start)}`;
-  }, [comparison]);
+  }, [comparison, isDateRangeActive]);
 
   const customerPieData = [
     { name: 'New Customers', value: customerMetrics.newCustomers },
@@ -440,8 +449,6 @@ export default function BusinessAnalyticsPage() {
     setAppliedDateStart(dateRangeStart);
     setAppliedDateEnd(dateRangeEnd);
   };
-
-  const isDateRangeActive = !!(appliedDateStart || appliedDateEnd);
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe">
