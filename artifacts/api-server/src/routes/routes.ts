@@ -13670,12 +13670,34 @@ The image must be print-ready and commercially polished. Do not include any spel
       let walletPaymentProcessed = false;
       let order: any;
 
+      // For SERVICE POS orders: verify staff authorization before allowing customer wallet debit
+      let posWalletCustomerId: number | null = null;
+      if (paymentMethod === 'wallet' && posCustomerId && orderType === 'SERVICE') {
+        const customerIdNum = parseInt(posCustomerId as string);
+        if (!isNaN(customerIdNum)) {
+          const actorRole = (req.user as any)?.role;
+          const isPrivilegedActor = ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(actorRole);
+          if (isPrivilegedActor) {
+            // SUPERADMIN may debit any customer; others must be staff/owner of the specific business
+            if (actorRole === 'SUPERADMIN') {
+              posWalletCustomerId = customerIdNum;
+            } else {
+              const bizOwner = await storage.getBusinessByOwner(req.user!.id);
+              const isEmployee = await storage.getBusinessEmployeeByUserId(parseInt(businessId), req.user!.id);
+              if ((bizOwner && bizOwner.id === parseInt(businessId)) || isEmployee) {
+                posWalletCustomerId = customerIdNum;
+              } else {
+                return res.status(403).json({ error: 'Not authorized to charge a customer wallet for this business' });
+              }
+            }
+          }
+        }
+      }
+
       if (paymentMethod === 'wallet') {
         order = await db.transaction(async (tx) => {
-          // For POS orders: if a customerId is provided and actor is business staff,
-          // deduct from the customer's wallet (not the staff member's wallet).
-          const isPosBusinessActor = posCustomerId && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any)?.role);
-          const walletUserId = isPosBusinessActor ? parseInt(posCustomerId as string) : req.user!.id;
+          // Use customer's wallet for authorized POS SERVICE orders; otherwise use the actor's wallet
+          const walletUserId = posWalletCustomerId ?? req.user!.id;
 
           const [lockedUser] = await tx.select().from(users).where(eq(users.id, walletUserId)).for('update');
           if (!lockedUser) throw new Error('USER_NOT_FOUND');
@@ -13699,7 +13721,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             userId: walletUserId,
             type: 'DEBIT',
             amount: totalAmount.toFixed(2),
-            description: isPosBusinessActor ? `Service POS payment at business #${businessId}` : `Order payment - ${businessId}`,
+            description: posWalletCustomerId ? `Service POS payment at business #${businessId}` : `Order payment - ${businessId}`,
             balanceBefore: walletBalance.toFixed(2),
             balanceAfter: newBalance.toFixed(2),
             createdAt: new Date()
