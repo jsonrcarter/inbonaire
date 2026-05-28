@@ -77,12 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome back!",
-        description: user.role === 'BUSINESS' 
-          ? "You have successfully logged in as demo restaurant owner."
-          : "You have successfully logged in as demo consumer.",
+        description: user.fullName ? `Signed in as ${user.fullName}.` : "You are now signed in.",
       });
-
-      // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
       // EMAIL_NOT_VERIFIED is handled inline by each login UI (banner + resend).

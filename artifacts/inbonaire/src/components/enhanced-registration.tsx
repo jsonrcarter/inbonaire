@@ -135,12 +135,14 @@ interface EnhancedRegistrationProps {
   isOpen: boolean;
   onClose: () => void;
   accountType: 'user' | 'business';
+  onVerificationRequired?: (email: string) => void;
 }
 
 export default function EnhancedRegistration({ 
   isOpen, 
   onClose, 
-  accountType 
+  accountType,
+  onVerificationRequired,
 }: EnhancedRegistrationProps) {
   const [, setLocation] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
@@ -429,11 +431,17 @@ export default function EnhancedRegistration({
     try {
       const result = await registerMutation.mutateAsync(registrationData);
       localStorage.removeItem('registrationFormData');
-      onClose();
-      // Only redirect after a session is established (no verification required).
-      // When requiresVerification is true the user has no session yet.
-      if (!('requiresVerification' in result && result.requiresVerification) && accountType === 'business') {
-        setLocation('/business-dashboard');
+      if ('requiresVerification' in result && result.requiresVerification) {
+        if (onVerificationRequired) {
+          onVerificationRequired(result.email);
+        } else {
+          onClose();
+        }
+      } else {
+        onClose();
+        if (accountType === 'business') {
+          setLocation('/business-dashboard');
+        }
       }
     } catch (error: any) {
       // Try to parse structured field errors returned by the server

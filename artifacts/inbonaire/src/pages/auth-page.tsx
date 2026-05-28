@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { userRoleEnum } from "@shared/schema";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Building2, User, Mail, Lock, Facebook, LogIn, UserPlus, AlertCircle } from "lucide-react";
+import { Building2, User, Mail, Lock, Facebook, LogIn, UserPlus, AlertCircle, CheckCircle2, X } from "lucide-react";
 import { 
   Dialog,
   DialogContent,
@@ -72,6 +72,7 @@ export default function AuthPage() {
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [selectedAccountType, setSelectedAccountType] = useState<'user' | 'business'>('user');
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [pendingBusinessEmail, setPendingBusinessEmail] = useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -94,7 +95,12 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (user) {
-      navigate("/");
+      const businessRoles = ['BUSINESS', 'MANAGER', 'STAFF'];
+      if (businessRoles.includes(user.role as string)) {
+        navigate("/business-dashboard");
+      } else {
+        navigate("/");
+      }
     }
   }, [user, navigate]);
 
@@ -306,6 +312,34 @@ export default function AuthPage() {
             </span>
           </h1>
         </div>
+
+        {/* Post-business-registration: verify email guidance */}
+        {pendingBusinessEmail && (
+          <div className="w-full max-w-md mx-auto mb-5 rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 dark:border-emerald-700 p-4 text-sm">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <p className="font-semibold text-emerald-800 dark:text-emerald-300">Your business account is ready — one step left</p>
+                <p className="text-emerald-700 dark:text-emerald-400 mt-1">
+                  We sent a verification link to <span className="font-medium">{pendingBusinessEmail}</span>. Click it, then come back here to log in — you'll land straight on your business dashboard.
+                </p>
+                <ol className="mt-2 space-y-0.5 text-emerald-700 dark:text-emerald-400 list-decimal list-inside">
+                  <li>Check your inbox (and spam folder)</li>
+                  <li>Click the verification link</li>
+                  <li>Log in below — you'll go straight to your dashboard</li>
+                </ol>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingBusinessEmail(null)}
+                className="text-emerald-500 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-200 shrink-0"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <Tabs
           defaultValue="login"
@@ -559,6 +593,12 @@ export default function AuthPage() {
           isOpen={registrationOpen}
           onClose={() => setRegistrationOpen(false)}
           accountType={selectedAccountType}
+          onVerificationRequired={(email) => {
+            setRegistrationOpen(false);
+            if (selectedAccountType === 'business') {
+              setPendingBusinessEmail(email);
+            }
+          }}
         />
       </div>
 
