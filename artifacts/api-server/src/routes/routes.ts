@@ -2960,8 +2960,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create menu item with dietary tags
-  app.post("/api/business/menu-items", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
+  app.post("/api/business/menu-items", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
     try {
       const userId = req.user!.id;
@@ -3095,8 +3094,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update menu item with dietary tags
-  app.put("/api/business/menu-items/:id", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
+  app.put("/api/business/menu-items/:id", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
     try {
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
@@ -3201,8 +3199,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete menu item
-  app.delete("/api/business/menu-items/:id", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
+  app.delete("/api/business/menu-items/:id", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
     try {
       const menuItemId = parseInt(req.params.id);
@@ -3399,10 +3396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-app.post("/api/business/settings/delivery", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
-  if (!req.isAuthenticated()) return res.sendStatus(401);
+app.post("/api/business/settings/delivery", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
   try {
     const userId = req.user!.id;
@@ -3426,8 +3420,7 @@ app.post("/api/business/settings/delivery", async (req, res) => {
   }
 });
 
-app.post("/api/business/setup", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
+app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUSINESS', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
     try {
       const userId = req.user!.id;
@@ -8761,10 +8754,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Admin: Get pending review reports
-  app.get("/api/admin/review-reports", authMiddleware, async (req, res) => {
+  app.get("/api/admin/review-reports", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
-      if (!isAdmin) return res.status(403).json({ message: "Admin access required" });
 
       const limit = parseInt(req.query.limit as string) || 20;
       const offset = parseInt(req.query.offset as string) || 0;
@@ -8777,10 +8768,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Admin: Action a review report (dismiss or action/remove)
-  app.patch("/api/admin/review-reports/:id", authMiddleware, async (req, res) => {
+  app.patch("/api/admin/review-reports/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPERADMIN';
-      if (!isAdmin) return res.status(403).json({ message: "Admin access required" });
 
       const reportId = parseInt(req.params.id);
       if (isNaN(reportId)) return res.status(400).json({ message: "Invalid ID" });
@@ -12408,10 +12397,24 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Update floor plan table status
-  app.patch("/api/floorplan/:id/status", async (req, res) => {
+  app.patch("/api/floorplan/:id/status", authMiddleware, async (req: any, res: any) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+      // Only business staff (owner, employee) or admins may update table status
+      const userRole = (req.user as any)?.role;
+      if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
+        const table = await storage.getFloorPlanTable(id);
+        if (!table) return res.status(404).json({ message: "Table not found" });
+        const biz = await storage.getBusinessByOwnerId(req.user!.id);
+        const isOwner = biz && biz.id === table.businessId;
+        const isEmployee = await storage.getBusinessEmployeeByUserId(table.businessId, req.user!.id);
+        if (!isOwner && !isEmployee) {
+          return res.status(403).json({ message: "Not authorized to update this table" });
+        }
+      }
+
       const { status } = req.body;
       const updated = await storage.updateFloorPlanTableStatus(id, status);
       res.json(updated);
@@ -12730,7 +12733,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const allowedServiceFields = [
         'name', 'description', 'isActive', 'requiresPayment',
-        'isVirtual', 'maxCapacity', 'imageUrl', 'category'
+        'isVirtual', 'maxCapacity', 'imageUrl', 'category',
+        'isAvailable', 'staffMembers', 'requirements', 'tags',
+        'maxParticipants', 'equipment', 'location', 'depositRequired', 'depositAmount'
       ];
       const serviceData: any = { businessId, duration: parsedDuration };
       if (parsedPrice !== undefined && parsedPrice !== '') {
@@ -12738,7 +12743,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       for (const field of allowedServiceFields) {
         if (req.body[field] !== undefined) {
-          serviceData[field] = req.body[field];
+          const val = req.body[field];
+          if (field === 'staffMembers' || field === 'requirements' || field === 'tags' || field === 'equipment') {
+            serviceData[field] = Array.isArray(val) ? val : val;
+          } else if (field === 'maxParticipants') {
+            serviceData[field] = val !== null && val !== '' ? Number(val) : val;
+          } else if (field === 'depositAmount') {
+            serviceData[field] = val !== null && val !== '' ? String(val) : val;
+          } else if (field === 'depositRequired') {
+            serviceData[field] = Boolean(val);
+          } else {
+            serviceData[field] = val;
+          }
         }
       }
       
@@ -12762,12 +12778,26 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const allowedServiceUpdateFields = [
         'name', 'description', 'duration', 'price', 'isActive',
-        'requiresPayment', 'isVirtual', 'maxCapacity', 'imageUrl', 'category'
+        'requiresPayment', 'isVirtual', 'maxCapacity', 'imageUrl', 'category',
+        'isAvailable', 'staffMembers', 'requirements', 'tags',
+        'maxParticipants', 'equipment', 'location', 'depositRequired', 'depositAmount'
       ];
+      const arrayServiceFields = new Set(['staffMembers', 'requirements', 'tags', 'equipment']);
       const updateData: any = {};
       for (const field of allowedServiceUpdateFields) {
         if (req.body[field] !== undefined) {
-          updateData[field] = req.body[field];
+          const val = req.body[field];
+          if (arrayServiceFields.has(field)) {
+            updateData[field] = Array.isArray(val) ? val : (val != null ? [val] : []);
+          } else if (field === 'maxParticipants') {
+            updateData[field] = val !== null && val !== '' ? Number(val) : val;
+          } else if (field === 'depositAmount') {
+            updateData[field] = val !== null && val !== '' ? String(val) : val;
+          } else if (field === 'depositRequired') {
+            updateData[field] = Boolean(val);
+          } else {
+            updateData[field] = val;
+          }
         }
       }
       if (updateData.duration !== undefined) {
@@ -13624,6 +13654,24 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
           continue;
         }
+        // Retail / product-based order: item.itemId is a product ID, not a menu item ID.
+        // Skip the menu item lookup and instead validate via the products table.
+        if (item.itemId && !item.id) {
+          const product = await storage.getProduct(businessId, Number(item.itemId));
+          if (!product) {
+            return res.status(400).json({ error: `Product ${item.itemId} not found` });
+          }
+          if (!product.inStock || (product.stockQuantity !== null && product.stockQuantity !== undefined && product.stockQuantity < item.quantity)) {
+            return res.status(400).json({
+              error: `Insufficient stock for "${product.name}". Only ${product.stockQuantity ?? 0} available.`,
+              code: 'INSUFFICIENT_STOCK',
+              itemId: item.itemId,
+              available: product.stockQuantity ?? 0,
+              requested: item.quantity
+            });
+          }
+          continue;
+        }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
@@ -13696,8 +13744,27 @@ The image must be print-ready and commercially polished. Do not include any spel
           subtotal += parseFloat(item.price || '0') * item.quantity;
           continue;
         }
+        // Retail / product-based orders: item.itemId holds a product ID, not a menu item ID.
+        if (item.itemId && !item.id) {
+          if (item.price !== undefined && item.price !== null && item.price !== '') {
+            subtotal += parseFloat(item.price) * item.quantity;
+          } else {
+            // No payload price — fetch authoritative price from the product record
+            const product = await storage.getProduct(businessId, Number(item.itemId));
+            if (!product) {
+              return res.status(400).json({ error: `Product ${item.itemId} not found` });
+            }
+            subtotal += parseFloat(product.price || '0') * item.quantity;
+          }
+          continue;
+        }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
+          // Fallback: if item carries its own price (retail POS via item.id path), use it
+          if (item.price !== undefined && item.price !== null && item.price !== '') {
+            subtotal += parseFloat(item.price) * item.quantity;
+            continue;
+          }
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
         }
         subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
@@ -18466,7 +18533,6 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'SUPPORT']), 
-    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryItems
   );
   
@@ -18536,7 +18602,6 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.getInventoryItem
   );
   
@@ -18544,7 +18609,6 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/:businessId/inventory', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.createInventoryItem
   );
   
@@ -18552,7 +18616,6 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.put('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.updateInventoryItem
   );
   
@@ -18560,7 +18623,6 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/business/:businessId/inventory/:itemId', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
-    requireSubscriptionTier('INBONAIRE_TEAMS'),
     inventoryController.deleteInventoryItem
   );
   
@@ -19710,7 +19772,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.get('/api/business/:businessId/employees', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
+  app.get('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
@@ -19756,7 +19818,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.post('/api/business/:businessId/employees', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
+  app.post('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
@@ -19814,7 +19876,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
+  app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
@@ -19933,7 +19995,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
+  app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
     try {
       const businessId = Number(req.params.businessId);
       const employeeId = Number(req.params.employeeId);
