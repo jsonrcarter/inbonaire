@@ -23965,12 +23965,20 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   const httpServer = createServer(app);
 
-  // Check account ID availability during registration (exact 6-digit match)
+  // Check account ID availability during registration (1–6 digits)
   app.get('/api/check-id-availability', async (req, res) => {
     try {
       const { id } = req.query as { id?: string };
-      if (!id || !/^\d{6}$/.test(id.trim())) {
-        return res.status(400).json({ available: false, message: 'Account ID must be exactly 6 digits' });
+      if (!id || !/^\d{1,6}$/.test(id.trim())) {
+        return res.status(400).json({ available: false, message: 'Account ID must be 1–6 digits' });
+      }
+      const numericId = parseInt(id.trim(), 10);
+      const isSuperadmin = (req.user as any)?.role === 'SUPERADMIN';
+      const isReserved = (!isSuperadmin) && (
+        (numericId >= -2 && numericId <= 101) || numericId === 666 || numericId === 777 || numericId === 1134
+      );
+      if (isReserved) {
+        return res.json({ available: false, reserved: true });
       }
       const existing = await storage.getUserByAccountId(id.trim());
       res.json({ available: !existing });

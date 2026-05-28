@@ -78,7 +78,7 @@ const languages = [
 
 // Step schemas
 const step1Schema = z.object({
-  accountId: z.string().length(6, "Account ID must be exactly 6 digits").regex(/^\d{6}$/, "Account ID must contain only numbers").optional().or(z.literal("")),
+  accountId: z.string().max(6, "Account ID must be at most 6 digits").regex(/^\d{1,6}$/, "Account ID must be 1–6 digits").optional().or(z.literal("")),
   username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be less than 20 characters"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -155,7 +155,7 @@ export default function EnhancedRegistration({
 
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
-  const [accountIdAvailable, setAccountIdAvailable] = useState<boolean | null>(null);
+  const [accountIdAvailable, setAccountIdAvailable] = useState<boolean | 'reserved' | null>(null);
   const [checkingUsername, setCheckingUsername] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [checkingAccountId, setCheckingAccountId] = useState(false);
@@ -219,7 +219,7 @@ export default function EnhancedRegistration({
 
   const checkAccountIdAvailability = useCallback((accountId: string) => {
     if (accountIdTimerRef.current) clearTimeout(accountIdTimerRef.current);
-    if (!accountId || !/^\d{6}$/.test(accountId)) {
+    if (!accountId || !/^\d{1,6}$/.test(accountId)) {
       setAccountIdAvailable(null);
       setCheckingAccountId(false);
       return;
@@ -229,7 +229,11 @@ export default function EnhancedRegistration({
       try {
         const res = await fetch(`/api/check-id-availability?id=${encodeURIComponent(accountId)}`);
         const data = await res.json();
-        setAccountIdAvailable(data.available);
+        if (data.reserved) {
+          setAccountIdAvailable('reserved');
+        } else {
+          setAccountIdAvailable(data.available);
+        }
       } catch {
         setAccountIdAvailable(null);
       } finally {
@@ -361,6 +365,10 @@ export default function EnhancedRegistration({
             const aId = step1Form.getValues().accountId;
             if (aId && accountIdAvailable === false) {
               step1Form.setError('accountId', { message: 'This Account ID is already taken. Please choose another.' });
+              isValid = false;
+            }
+            if (aId && accountIdAvailable === 'reserved') {
+              step1Form.setError('accountId', { message: 'This ID is reserved — only platform admins can assign it.' });
               isValid = false;
             }
           }
@@ -576,7 +584,7 @@ export default function EnhancedRegistration({
                   <FormItem>
                     <FormLabel className="flex items-center gap-2">
                       <Fingerprint className="h-4 w-4" />
-                      Account ID (6 digits)
+                      Account ID (1–6 digits)
                     </FormLabel>
                     <div className="flex gap-2">
                       <div className="relative flex-1">
@@ -595,13 +603,13 @@ export default function EnhancedRegistration({
                             className="w-full pr-8"
                           />
                         </FormControl>
-                        {field.value && /^\d{6}$/.test(field.value) && (
+                        {field.value && /^\d{1,6}$/.test(field.value) && (
                           <div className="absolute right-2 top-1/2 -translate-y-1/2">
                             {checkingAccountId ? (
                               <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
                             ) : accountIdAvailable === true ? (
                               <CheckCircle2 className="h-4 w-4 text-green-500" />
-                            ) : accountIdAvailable === false ? (
+                            ) : accountIdAvailable === false || accountIdAvailable === 'reserved' ? (
                               <X className="h-4 w-4 text-red-500" />
                             ) : null}
                           </div>
@@ -621,14 +629,17 @@ export default function EnhancedRegistration({
                         Random
                       </Button>
                     </div>
-                    {accountIdAvailable === false && field.value && /^\d{6}$/.test(field.value) && (
+                    {accountIdAvailable === 'reserved' && field.value && /^\d{1,6}$/.test(field.value) && (
+                      <p className="text-xs text-red-500">This ID is reserved — only platform admins can assign it</p>
+                    )}
+                    {accountIdAvailable === false && field.value && /^\d{1,6}$/.test(field.value) && (
                       <p className="text-xs text-red-500">Account ID is already taken</p>
                     )}
-                    {accountIdAvailable === true && field.value && /^\d{6}$/.test(field.value) && (
+                    {accountIdAvailable === true && field.value && /^\d{1,6}$/.test(field.value) && (
                       <p className="text-xs text-green-500">Account ID is available</p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      Pick your own 6-digit ID or generate a random one. This is your public identifier.
+                      Pick your own 1–6 digit ID or generate a random one. This is your public identifier.
                     </p>
                     <FormMessage />
                   </FormItem>

@@ -17,7 +17,7 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   fullName: z.string().max(100).optional(),
   phoneNumber: z.string().max(20).optional(),
-  accountId: z.string().regex(/^\d{6}$/, 'Account ID must be exactly 6 digits').optional(),
+  accountId: z.string().regex(/^\d{1,6}$/, 'Account ID must be 1–6 digits').optional(),
 });
 
 const businessRegistrationSchema = z.object({
@@ -195,11 +195,19 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
-      // Check accountId availability when provided
+      // Check accountId availability and reserved status when provided
       if (req.body.accountId) {
         const existingAccountId = await storage.getUserByAccountId(req.body.accountId);
         if (existingAccountId) {
           return res.status(400).send("Account ID already taken. Please choose another.");
+        }
+        const isSuperadmin = (req.user as any)?.role === 'SUPERADMIN';
+        const numericId = parseInt(req.body.accountId, 10);
+        const isReserved = (!isSuperadmin) && (
+          (numericId >= -2 && numericId <= 101) || numericId === 666 || numericId === 777 || numericId === 1134
+        );
+        if (isReserved) {
+          return res.status(400).send("This account ID is reserved and can only be assigned by a platform admin.");
         }
       }
 
