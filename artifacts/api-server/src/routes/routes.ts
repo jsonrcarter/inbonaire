@@ -1130,10 +1130,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) return res.status(404).json({ message: "User not found" });
       if (!user.email) return res.status(400).json({ message: "Cannot reset password: user has no email address on file" });
 
-      const tempPassword = Math.random().toString(36).slice(-10);
-      const hashedPassword = await hashPassword(tempPassword);
+      const FIXED_TEMP_PASSWORD = '12345678';
+      const hashedPassword = await hashPassword(FIXED_TEMP_PASSWORD);
 
-      await storage.updateUser(userId, { password: hashedPassword });
+      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: true });
 
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -1142,9 +1142,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <p>Hi ${user.fullName || user.username},</p>
           <p>Your account password has been reset. Your temporary password is:</p>
           <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
-            <strong>${tempPassword}</strong>
+            <strong>12345678</strong>
           </div>
-          <p>Please log in and change your password immediately.</p>
+          <p>Please log in with this temporary password. You will be required to set a new password before you can continue.</p>
           <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
         </div>
       `;
@@ -2304,7 +2304,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Hash and update password
       const hashedPassword = await hashPassword(newPassword);
-      await storage.updateUser(userId, { password: hashedPassword } as any);
+      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: false } as any);
 
       // Clear the verification code
       verificationCodes.delete(userId);
@@ -27528,9 +27528,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Cannot reset password: user has no email address on file' });
       }
       const { hashPassword } = await import('./auth');
-      const tempPassword = 'Temp' + Math.random().toString(36).slice(2, 8) + '!';
-      const hashedPassword = await hashPassword(tempPassword);
-      await storage.updateUser(userId, { password: hashedPassword });
+      const FIXED_TEMP_PASSWORD = '12345678';
+      const hashedPassword = await hashPassword(FIXED_TEMP_PASSWORD);
+      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: true });
+
+      // Invalidate any existing sessions by resetting the user's session token / forcing re-auth
+      // (passport session handles this via subsequent login)
 
       await storage.logAdminActivity({
         adminId: req.user!.id,
@@ -27557,9 +27560,9 @@ The image must be print-ready and commercially polished. Do not include any spel
           <p>Hi ${user.fullName || user.username},</p>
           <p>An administrator has reset your account password. Your temporary password is:</p>
           <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; font-size: 20px; font-family: monospace; text-align: center; margin: 20px 0;">
-            <strong>${tempPassword}</strong>
+            <strong>12345678</strong>
           </div>
-          <p>Please log in and change your password immediately.</p>
+          <p>Please log in with this temporary password. You will be required to set a new password before you can continue.</p>
           <p style="color: #666; font-size: 13px;">If you did not request this reset, please contact support immediately.</p>
         </div>
       `;

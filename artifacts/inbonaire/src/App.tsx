@@ -117,6 +117,7 @@ const TradingPage = lazy(() => import('@/pages/trading-page'));
 const TermsPage = lazy(() => import('@/pages/terms-page'));
 const PrivacyPage = lazy(() => import('@/pages/privacy-page'));
 const CookiesPage = lazy(() => import('@/pages/cookies-page'));
+const ForcedPasswordChangePage = lazy(() => import('@/pages/forced-password-change-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -168,6 +169,40 @@ function MyBusinessPageWrapper() {
   return <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>;
 }
 
+/**
+ * When an admin resets a user's password, the user must set a new password
+ * before they can use any other part of the app.  This guard redirects
+ * every route to /change-password while passwordResetRequired is true.
+ * Whitelisted routes: the change-password page itself, the public auth page
+ * (so they can log out and back in), and the API callback page.
+ */
+const PASSWORD_CHANGE_WHITELIST = new Set([
+  "/change-password",
+  "/auth",
+  "/forgot-password",
+  "/reset-password",
+  "/terms",
+  "/privacy",
+  "/cookies",
+]);
+
+function PasswordResetGuard({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+  const [location, navigate] = useLocation();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) return;
+    if (!user.passwordResetRequired) return;
+    // User must change password before anything else
+    if (!PASSWORD_CHANGE_WHITELIST.has(location)) {
+      navigate("/change-password", { replace: true });
+    }
+  }, [user, isLoading, location, navigate]);
+
+  return <>{children}</>;
+}
+
 export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -203,6 +238,7 @@ export default function App() {
                           <OrphanedSessionRecovery />
                           <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                             <div className="min-h-screen bg-background text-foreground">
+                              <PasswordResetGuard>
                               <OfflineIndicator />
                               <Suspense fallback={<AnimatedLoadingScreen />}>
                               <Switch>
@@ -226,6 +262,7 @@ export default function App() {
                               <Route path="/register"><Redirect to="/auth" /></Route>
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />
+                              <Route path="/change-password" component={ForcedPasswordChangePage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
                               <Route path="/user/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />
@@ -264,6 +301,7 @@ export default function App() {
                               <Route component={NotFound} />
                             </Switch>
                             </Suspense>
+                            </PasswordResetGuard>
                             <BottomNavigation />
                             <TeamsWrapper />
                             <OrderNotificationBanner />

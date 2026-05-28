@@ -75,6 +75,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: async (user: SelectUser) => {
       queryClient.setQueryData(["/api/user"], user);
+      if (user.passwordResetRequired) {
+        toast({
+          title: "Password reset required",
+          description: "An administrator reset your password. Please set a new one before continuing.",
+          variant: "default",
+        });
+        window.location.href = "/change-password";
+        return;
+      }
       toast({
         title: "Welcome back!",
         description: user.fullName ? `Signed in as ${user.fullName}.` : "You are now signed in.",

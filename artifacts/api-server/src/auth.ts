@@ -417,6 +417,13 @@ export function setupAuth(app: Express) {
         });
       }
 
+      // Admin-forced password reset: require the user to set a new password
+      if (user.passwordResetRequired) {
+        // Log them in so the frontend can inspect the flag, but restrict
+        // to the password-change page. We include the flag in the response
+        // so the client knows to redirect to the change-password screen.
+      }
+
       req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
 
@@ -442,6 +449,41 @@ export function setupAuth(app: Express) {
         res.status(200).json(userResponse);
       });
     })(req, res, next);
+  });
+
+  // POST /api/user/forced-change-password — change password when admin reset is pending
+  app.post("/api/user/forced-change-password", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user!.id;
+      const { newPassword } = req.body;
+
+      if (!newPassword || newPassword.length < 8) {
+        return res.status(400).json({ message: "New password must be at least 8 characters" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.passwordResetRequired) {
+        return res.status(403).json({ message: "Password change is not required." });
+      }
+
+      const hashedPassword = await hashPassword(newPassword);
+      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: false } as any);
+
+      logSecurityEvent('password.changed', {
+        event: 'PASSWORD_CHANGED',
+        userId,
+        method: 'forced_admin_reset',
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
+      res.json({ success: true, message: "Password changed successfully" });
+    } catch (error) {
+      logRouteError('Error in forced password change', error, req);
+      res.status(500).json({ message: "Error changing password" });
+    }
   });
 
   // Rate limit map: email → timestamp of last resend (in-memory, resets on restart).
@@ -656,6 +698,11 @@ export function setupAuth(app: Express) {
       } else if (!user.emailVerified) {
         // Returning social login user whose emailVerified flag was never set — backfill it now
         user = await storage.updateUser(user.id, { emailVerified: true });
+      }
+
+      // Social-login users do not use passwords — clear any leftover admin reset flag
+      if (user.passwordResetRequired) {
+        user = await storage.updateUser(user.id, { passwordResetRequired: false });
       }
 
       // Create session using passport login
@@ -930,7 +977,7 @@ export function setupAuth(app: Express) {
 
       // Hash new password and update user
       const hashedPassword = await hashPassword(password);
-      await storage.updateUser(user.id, { password: hashedPassword });
+      await storage.updateUser(user.id, { password: hashedPassword, passwordResetRequired: false });
       await storage.clearResetPasswordToken(user.id);
 
       logger.info(`Password reset successful for user: ${user.email}`);

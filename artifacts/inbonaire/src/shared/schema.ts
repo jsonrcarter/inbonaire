@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   verificationTokenExpiry: timestamp("verification_token_expiry"),
   resetPasswordToken: text("reset_password_token"),
   resetPasswordExpiry: timestamp("reset_password_expiry"),
+  passwordResetRequired: boolean("password_reset_required").default(false),
   lastLogin: timestamp("last_login"),
   lastActive: timestamp("last_active"),
   failedLoginAttempts: integer("failed_login_attempts").default(0),

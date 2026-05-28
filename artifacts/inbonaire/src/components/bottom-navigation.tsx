@@ -10,6 +10,11 @@ import { useEffectiveRole } from '@/hooks/use-effective-role';
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
+
+  // Hide navigation when the user is forced to change their password
+  if (user?.passwordResetRequired) {
+    return null;
+  }
   const effectiveRole = useEffectiveRole();
   const { business, isLoading: isBusinessLoading } = useBusinessAccount();
   const { t } = useLanguage();
