@@ -189,6 +189,8 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedItems, setEditedItems] = useState<OrderItem[]>([]);
+  const [assignDriverDialogOpen, setAssignDriverDialogOpen] = useState(false);
+  const [assignDriverTarget, setAssignDriverTarget] = useState<{ orderId: number } | null>(null);
 
   // Order modification mutation (Feature 50)
   const modifyOrderMutation = useMutation({
@@ -313,6 +315,33 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
       if (!response.ok) return [];
       return response.json();
     }
+  });
+
+  const { data: businessDrivers = [] } = useQuery<any[]>({
+    queryKey: ['/api/business', businessId, 'drivers'],
+    queryFn: async () => {
+      const response = await fetch(`/api/business/${businessId}/drivers`, {
+        credentials: 'include'
+      });
+      if (!response.ok) return [];
+      return response.json();
+    }
+  });
+
+  const assignDriverToOrderMutation = useMutation({
+    mutationFn: async ({ orderId, driverUserId }: { orderId: number; driverUserId: number }) => {
+      return apiRequest('POST', `/api/orders/${orderId}/assign-driver`, { driverUserId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/deliveries', businessId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', businessId] });
+      setAssignDriverDialogOpen(false);
+      setAssignDriverTarget(null);
+      toast({ title: 'Driver assigned', description: 'The driver has been assigned to this order.' });
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Failed to assign driver', description: error.message, variant: 'destructive' });
+    },
   });
 
   const activeDeliveries = deliveryOrders.filter(d =>
@@ -553,6 +582,40 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               {getNextStatusLabel(nextStatus)}
                             </Button>
                           )}
+
+                          {(() => {
+                            const linked = deliveryOrders.find(d => d.orderId === order.id);
+                            if (!linked) return null;
+                            if (linked.driver) {
+                              return (
+                                <div className="flex items-center gap-1">
+                                  <Badge variant="outline" className="text-xs gap-1 text-blue-600 border-blue-200">
+                                    <Truck className="h-3 w-3" />
+                                    {linked.driver.name}
+                                  </Badge>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() => { setAssignDriverTarget({ orderId: order.id }); setAssignDriverDialogOpen(true); }}
+                                  >
+                                    Reassign
+                                  </Button>
+                                </div>
+                              );
+                            }
+                            return (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="gap-1 border-blue-200 text-blue-700 hover:bg-blue-50"
+                                onClick={() => { setAssignDriverTarget({ orderId: order.id }); setAssignDriverDialogOpen(true); }}
+                              >
+                                <Truck className="h-3 w-3" />
+                                Assign Driver
+                              </Button>
+                            );
+                          })()}
 
                           {order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && order.status !== 'REJECTED' && (
                             <Button 
@@ -867,9 +930,11 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                         </div>
 
                         <div className="flex flex-col gap-2 min-w-[200px]">
-                          {delivery.deliveryStatus === 'PENDING' && (
+                          {(delivery.deliveryStatus === 'PENDING' || delivery.deliveryStatus === 'ASSIGNED') && (
                             <div className="space-y-2">
-                              <Label className="text-xs font-medium">Assign Driver</Label>
+                              <Label className="text-xs font-medium">
+                                {delivery.deliveryStatus === 'ASSIGNED' ? 'Reassign Driver' : 'Assign Driver'}
+                              </Label>
                               <Select
                                 onValueChange={(value) => {
                                   assignDriverMutation.mutate({
@@ -879,18 +944,18 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                                 }}
                               >
                                 <SelectTrigger className="w-full">
-                                  <SelectValue placeholder="Select driver..." />
+                                  <SelectValue placeholder={delivery.driver ? delivery.driver.name : 'Select driver...'} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {employees.filter(e => e.status === 'ACTIVE').map((emp) => (
-                                    <SelectItem key={emp.id} value={String(emp.id)}>
-                                      {emp.fullName || emp.user?.fullName || emp.user?.username || `Employee #${emp.id}`}
-                                      {emp.position && ` (${emp.position})`}
+                                  {businessDrivers.filter((d: any) => d.isActive).map((driver: any) => (
+                                    <SelectItem key={driver.id} value={String(driver.userId)}>
+                                      {driver.fullName || driver.username || `Driver #${driver.id}`}
+                                      {driver.activeDeliveryCount > 0 && ` (${driver.activeDeliveryCount} active)`}
                                     </SelectItem>
                                   ))}
-                                  {employees.filter(e => e.status === 'ACTIVE').length === 0 && (
+                                  {businessDrivers.filter((d: any) => d.isActive).length === 0 && (
                                     <div className="p-2 text-sm text-muted-foreground text-center">
-                                      No active staff available
+                                      No active drivers. Ask an admin to register drivers.
                                     </div>
                                   )}
                                 </SelectContent>
@@ -1250,6 +1315,63 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={assignDriverDialogOpen} onOpenChange={(open) => { setAssignDriverDialogOpen(open); if (!open) setAssignDriverTarget(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Truck className="h-5 w-5 text-primary" />
+              Assign Driver
+            </DialogTitle>
+            <DialogDescription>
+              Select a driver to handle this delivery order.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            {businessDrivers.filter((d: any) => d.isActive).length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground">
+                <Truck className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">No active drivers registered.</p>
+                <p className="text-xs mt-1">Ask an admin to register drivers first.</p>
+              </div>
+            ) : (
+              businessDrivers.filter((d: any) => d.isActive).map((driver: any) => (
+                <button
+                  key={driver.id}
+                  type="button"
+                  className="w-full flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors text-left"
+                  onClick={() => {
+                    if (assignDriverTarget) {
+                      assignDriverToOrderMutation.mutate({ orderId: assignDriverTarget.orderId, driverUserId: driver.userId });
+                    }
+                  }}
+                  disabled={assignDriverToOrderMutation.isPending}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                      <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">{driver.fullName || driver.username || `Driver #${driver.id}`}</p>
+                      {driver.email && <p className="text-xs text-muted-foreground">{driver.email}</p>}
+                    </div>
+                  </div>
+                  {driver.activeDeliveryCount > 0 && (
+                    <Badge variant="outline" className="text-xs">
+                      {driver.activeDeliveryCount} active
+                    </Badge>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setAssignDriverDialogOpen(false); setAssignDriverTarget(null); }}>
+              Cancel
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

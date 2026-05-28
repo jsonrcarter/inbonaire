@@ -387,6 +387,10 @@ export default function AdminDashboardPage() {
                   <span className="hidden sm:inline">Edit History</span>
                 </TabsTrigger>
               )}
+              <TabsTrigger value="drivers" className="flex items-center gap-1 text-xs sm:text-sm">
+                <Truck className="h-4 w-4" />
+                <span className="hidden sm:inline">Drivers</span>
+              </TabsTrigger>
               {user?.role === 'SUPERADMIN' && (
                 <TabsTrigger value="profile" className="flex items-center gap-1 text-xs sm:text-sm">
                   <Users className="h-4 w-4" />
@@ -454,6 +458,9 @@ export default function AdminDashboardPage() {
               <BusinessEditHistoryTab />
             </TabsContent>
           )}
+          <TabsContent value="drivers">
+            <DriversManagementTab />
+          </TabsContent>
           {user?.role === 'SUPERADMIN' && (
             <TabsContent value="profile">
               <SuperadminProfileTab />
