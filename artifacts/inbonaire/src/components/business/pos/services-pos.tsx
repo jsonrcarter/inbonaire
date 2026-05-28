@@ -160,7 +160,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [activeSection, setActiveSection] = useState<"services" | "bookings" | "shop">("services");
   const [showCheckout, setShowCheckout] = useState(false);
-  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "sentooWaiting" | "receipt">("cart");
+  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "cardWaiting" | "sentooWaiting" | "receipt">("cart");
   const [showPromoInput, setShowPromoInput] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
   const [promoCode, setPromoCode] = useState("");
@@ -1036,6 +1036,11 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       </Button>
                       {t('pos.payment', 'Payment')}
                     </CardTitle>
+                  ) : checkoutView === "cardWaiting" ? (
+                    <CardTitle className="flex items-center gap-2 text-base text-blue-600">
+                      <CreditCard className="h-4 w-4" />
+                      Card Terminal
+                    </CardTitle>
                   ) : checkoutView === "sentooWaiting" ? (
                     <CardTitle className="flex items-center gap-2 text-base text-amber-600">
                       <QrCode className="h-4 w-4" />
@@ -1053,7 +1058,48 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                 </div>
               </CardHeader>
 
-              {checkoutView === "sentooWaiting" ? (
+              {checkoutView === "cardWaiting" ? (
+                <CardContent className="flex-1 flex flex-col">
+                  <div className="flex-1 flex flex-col items-center justify-center gap-6 py-6">
+                    <div className="rounded-full bg-blue-100 dark:bg-blue-900/30 p-5">
+                      <CreditCard className="h-12 w-12 text-blue-600" />
+                    </div>
+                    <div className="text-center space-y-2">
+                      <p className="font-semibold text-lg">Present card to terminal</p>
+                      <p className="text-2xl font-bold">${total.toFixed(2)}</p>
+                      <p className="text-xs text-muted-foreground">Tap, insert, or swipe card on the card reader</p>
+                    </div>
+                    <div className="text-xs text-muted-foreground space-y-1 text-center border rounded-lg px-4 py-3 bg-muted/30 w-full">
+                      <p>1. Customer presents card on terminal</p>
+                      <p>2. Terminal processes payment</p>
+                      <p>3. Confirm result below</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t mt-3">
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                      onClick={() => { setCardConfirmed(false); setCheckoutView("payment"); }}
+                    >
+                      <XCircle className="h-5 w-5 mr-2" />
+                      Declined
+                    </Button>
+                    <Button
+                      size="lg"
+                      className="bg-green-600 hover:bg-green-700 text-white"
+                      disabled={createOrderMutation.isPending}
+                      onClick={() => { setCardConfirmed(true); processPayment(); }}
+                    >
+                      {createOrderMutation.isPending ? (
+                        <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Processing…</>
+                      ) : (
+                        <><CheckCircle className="h-5 w-5 mr-2" />Approved</>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              ) : checkoutView === "sentooWaiting" ? (
                 <CardContent className="flex-1 flex flex-col">
                   <div className="flex-1 space-y-4">
                     <div className="text-center space-y-1">
@@ -1213,41 +1259,10 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                           )}
                         </div>
                       )}
-                      {paymentMethod === "card" && !cardConfirmed && (
-                        <div className="rounded-lg border-2 border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-4 space-y-3">
-                          <div className="text-center space-y-1">
-                            <CreditCard className="h-7 w-7 mx-auto text-blue-600" />
-                            <p className="text-sm font-semibold">Present card to terminal</p>
-                            <p className="text-xs text-muted-foreground">Charge ${total.toFixed(2)} · waiting for result…</p>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
-                              onClick={() => { setPaymentMethod("cash"); setCardConfirmed(false); }}
-                            >
-                              <XCircle className="h-4 w-4 mr-1.5" />
-                              Declined
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-green-600 hover:bg-green-700 text-white"
-                              onClick={() => setCardConfirmed(true)}
-                            >
-                              <CheckCircle className="h-4 w-4 mr-1.5" />
-                              Approved
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {paymentMethod === "card" && cardConfirmed && (
-                        <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-3 flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-green-600 shrink-0" />
-                          <div>
-                            <p className="text-sm font-medium text-green-800 dark:text-green-300">Payment Approved</p>
-                            <p className="text-xs text-green-600 dark:text-green-400">Card terminal confirmed — ready to complete</p>
-                          </div>
+                      {paymentMethod === "card" && (
+                        <div className="rounded-lg border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 flex items-center gap-3 text-sm text-blue-700 dark:text-blue-300">
+                          <CreditCard className="h-5 w-5 shrink-0 text-blue-600" />
+                          <span>Ready to charge <span className="font-bold">${total.toFixed(2)}</span> — tap the button below to proceed to terminal</span>
                         </div>
                       )}
                       {paymentMethod === "wallet" && (
@@ -1358,15 +1373,16 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                   <Button
                     className="w-full mt-3 shrink-0"
                     size="lg"
-                    onClick={processPayment}
+                    onClick={paymentMethod === 'card' ? () => setCheckoutView("cardWaiting") : processPayment}
                     disabled={
                       createOrderMutation.isPending ||
-                      (paymentMethod === 'card' && !cardConfirmed) ||
                       (paymentMethod === 'wallet' && (!selectedCustomer || (customerWalletBalance !== null && customerWalletBalance < total)))
                     }
                   >
                     {createOrderMutation.isPending ? (
                       <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+                    ) : paymentMethod === 'card' ? (
+                      <><CreditCard className="h-4 w-4 mr-2" />Charge Card ${total.toFixed(2)}</>
                     ) : (
                       `Confirm $${total.toFixed(2)}`
                     )}

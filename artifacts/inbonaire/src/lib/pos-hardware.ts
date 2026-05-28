@@ -179,6 +179,19 @@ export function printFormattedReceipt(data: ReceiptData) {
 
 let serialPort: any = null;
 
+type StatusListener = (connected: boolean) => void;
+const statusListeners = new Set<StatusListener>();
+
+function notifyStatusListeners(): void {
+  const connected = serialPort !== null;
+  statusListeners.forEach(fn => fn(connected));
+}
+
+export function subscribeCashDrawerStatus(fn: StatusListener): () => void {
+  statusListeners.add(fn);
+  return () => statusListeners.delete(fn);
+}
+
 export function getCashDrawerConnected(): boolean {
   return serialPort !== null;
 }
@@ -193,10 +206,33 @@ export async function autoConnectCashDrawer(): Promise<boolean> {
       await port.open({ baudRate: 9600 });
     }
     serialPort = port;
+    notifyStatusListeners();
     return true;
   } catch {
     serialPort = null;
+    notifyStatusListeners();
     return false;
+  }
+}
+
+export async function connectCashDrawer(): Promise<{ success: boolean; error?: string }> {
+  if (!('serial' in navigator)) {
+    return { success: false, error: 'Web Serial API not supported in this browser. Use Chrome or Edge.' };
+  }
+  try {
+    if (!serialPort) {
+      serialPort = await (navigator as any).serial.requestPort();
+      await serialPort.open({ baudRate: 9600 });
+    }
+    notifyStatusListeners();
+    return { success: true };
+  } catch (err: any) {
+    serialPort = null;
+    notifyStatusListeners();
+    if (err.name === 'NotFoundError') {
+      return { success: false, error: 'No serial device selected' };
+    }
+    return { success: false, error: err.message || 'Connection failed' };
   }
 }
 
@@ -206,6 +242,7 @@ export async function openCashDrawer(): Promise<{ success: boolean; method: stri
       if (!serialPort) {
         serialPort = await (navigator as any).serial.requestPort();
         await serialPort.open({ baudRate: 9600 });
+        notifyStatusListeners();
       }
 
       const writer = serialPort.writable.getWriter();
@@ -216,6 +253,7 @@ export async function openCashDrawer(): Promise<{ success: boolean; method: stri
       return { success: true, method: 'serial' };
     } catch (err: any) {
       serialPort = null;
+      notifyStatusListeners();
       if (err.name === 'NotFoundError') {
         return { success: false, method: 'serial', error: 'No serial device selected' };
       }
@@ -232,6 +270,7 @@ export async function disconnectSerialPort() {
       await serialPort.close();
     } catch {}
     serialPort = null;
+    notifyStatusListeners();
   }
 }
 
