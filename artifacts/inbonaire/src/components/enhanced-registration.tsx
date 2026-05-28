@@ -164,7 +164,15 @@ export default function EnhancedRegistration({
   const accountIdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const generateRandomAccountId = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    // Pick from the lowest 700 available numbers (102–801, skipping reserved 666 and 777)
+    const reserved = new Set([666, 777, 1134]);
+    let id: number;
+    let attempts = 0;
+    do {
+      id = Math.floor(Math.random() * 700) + 102; // 102 – 801
+      attempts++;
+    } while (reserved.has(id) && attempts < 100);
+    return id.toString();
   };
 
   const checkUsernameAvailability = useCallback((username: string) => {
