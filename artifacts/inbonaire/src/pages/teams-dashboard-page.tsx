@@ -618,7 +618,7 @@ export default function TeamsDashboardPage() {
     }
   };
 
-  const { data: quickMessages = [] } = useQuery<any[]>({
+  const { data: quickMessages = QUICK_MESSAGES } = useQuery<any[]>({
     queryKey: [`/api/business/${portalData?.business.id}/quick-messages`],
     enabled: !!portalData?.business.id,
   });

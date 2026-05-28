@@ -389,6 +389,7 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
   // use it as the single source of truth here.
   const inventoryAllowed = permissions.includes('inventory');
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [showTimeOffDialog, setShowTimeOffDialog] = useState(false);
   const [timeOffStartDate, setTimeOffStartDate] = useState("");
   const [timeOffEndDate, setTimeOffEndDate] = useState("");
@@ -441,7 +442,7 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
         <CardContent>
           <div className="grid grid-cols-2 gap-2">
             {permissions.includes('orders') && (
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=orders'; }}>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => navigate('/teams?tab=orders')}>
                 <TrendingUp className="h-5 w-5" />
                 <span className="text-xs">View Orders</span>
               </Button>
@@ -450,12 +451,12 @@ export function EmployeeQuickActions({ permissions = [], posRole }: { permission
               <Calendar className="h-5 w-5" />
               <span className="text-xs">Request Off</span>
             </Button>
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=team'; }}>
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => navigate('/teams?tab=team')}>
               <Clock className="h-5 w-5" />
               <span className="text-xs">Time Sheets</span>
             </Button>
             {inventoryAllowed && (
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=inventory'; }}>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => navigate('/teams?tab=inventory')}>
                 <BarChart3 className="h-5 w-5" />
                 <span className="text-xs">Inventory</span>
               </Button>
