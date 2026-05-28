@@ -1500,7 +1500,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalOrders: completedOrdersCount,
         loyaltyPoints: 0,
         isTopClient,
-        lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
+        lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString(),
+        walletBalance: parseFloat(user.walletBalance || '0'),
       };
 
       res.json(customerProfile);
@@ -13402,7 +13403,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     let validatedLoyaltyRewardId: number | null = null;
     let orderCreated = false;
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId, customerId: posCustomerId } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -13671,11 +13672,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (paymentMethod === 'wallet') {
         order = await db.transaction(async (tx) => {
-          const [lockedUser] = await tx.select().from(users).where(eq(users.id, req.user!.id)).for('update');
+          // For POS orders: if a customerId is provided and actor is business staff,
+          // deduct from the customer's wallet (not the staff member's wallet).
+          const isPosBusinessActor = posCustomerId && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any)?.role);
+          const walletUserId = isPosBusinessActor ? parseInt(posCustomerId as string) : req.user!.id;
+
+          const [lockedUser] = await tx.select().from(users).where(eq(users.id, walletUserId)).for('update');
           if (!lockedUser) throw new Error('USER_NOT_FOUND');
 
           const activeHoldRows = await tx.select().from(walletHolds)
-            .where(and(eq(walletHolds.userId, req.user!.id), eq(walletHolds.status, 'ACTIVE')));
+            .where(and(eq(walletHolds.userId, walletUserId), eq(walletHolds.status, 'ACTIVE')));
           const totalHeld = activeHoldRows.reduce((s: number, h: any) => s + parseFloat(h.amount || '0'), 0);
 
           const walletBalance = parseFloat(lockedUser.walletBalance || '0');
@@ -13687,13 +13693,13 @@ The image must be print-ready and commercially polished. Do not include any spel
           const newBalance = walletBalance - totalAmount;
           await tx.update(users)
             .set({ walletBalance: newBalance.toFixed(2) })
-            .where(eq(users.id, req.user!.id));
+            .where(eq(users.id, walletUserId));
 
           await tx.insert(walletTransactions).values({
-            userId: req.user!.id,
+            userId: walletUserId,
             type: 'DEBIT',
             amount: totalAmount.toFixed(2),
-            description: `Order payment - ${businessId}`,
+            description: isPosBusinessActor ? `Service POS payment at business #${businessId}` : `Order payment - ${businessId}`,
             balanceBefore: walletBalance.toFixed(2),
             balanceAfter: newBalance.toFixed(2),
             createdAt: new Date()

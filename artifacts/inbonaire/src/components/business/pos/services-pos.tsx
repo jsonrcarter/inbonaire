@@ -210,6 +210,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [sentooRef, setSentooRef] = useState<string>(() => `pos-${Date.now()}`);
   const [sentooVerifyStatus, setSentooVerifyStatus] = useState<'idle' | 'checking' | 'verified' | 'pending'>('idle');
+  const [cardConfirmed, setCardConfirmed] = useState(false);
   const [lastReceiptSnapshot, setLastReceiptSnapshot] = useState<{ items: { name: string; quantity: number; price: number }[]; subtotal: number; tax: number; total: number; paymentMethod: string; amountReceived?: number; change?: number; customerName?: string } | null>(null);
 
   const { data: services = [] } = useQuery<ServiceItem[]>({
@@ -457,6 +458,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     }
     setSentooRef(`pos-${Date.now()}`);
     setSentooVerifyStatus('idle');
+    setCardConfirmed(false);
     setShowCheckout(true);
     setCheckoutView("payment");
   };
@@ -493,10 +495,23 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
     }
   };
 
+  const customerWalletBalance = selectedCustomer?.walletBalance ?? null;
+
   const processPayment = () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
       toast({ title: "Insufficient payment amount", variant: "destructive" });
       return;
+    }
+
+    if (paymentMethod === 'wallet') {
+      if (!selectedCustomer) {
+        toast({ title: "No customer selected", description: "Look up a customer before using inWallet payment.", variant: "destructive" });
+        return;
+      }
+      if (customerWalletBalance !== null && customerWalletBalance < total) {
+        toast({ title: "Insufficient wallet balance", description: `Customer balance $${customerWalletBalance.toFixed(2)} is below the total $${total.toFixed(2)}.`, variant: "destructive" });
+        return;
+      }
     }
 
     const orderData = {
@@ -1146,18 +1161,26 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                             { value: "card" as const, label: t('pos.card', 'Card'), icon: <CreditCard className="h-4 w-4" /> },
                             { value: "wallet" as const, label: "inWallet", icon: <Wallet className="h-4 w-4" /> },
                             { value: "bank" as const, label: t('pos.localBank', 'Bank Transfer'), icon: <QrCode className="h-4 w-4" /> },
-                          ]).map(method => (
-                            <Button
-                              key={method.value}
-                              variant={paymentMethod === method.value ? "default" : "outline"}
-                              size="sm"
-                              className="justify-start gap-2 h-9"
-                              onClick={() => setPaymentMethod(method.value)}
-                            >
-                              {method.icon}
-                              {method.label}
-                            </Button>
-                          ))}
+                          ]).map(method => {
+                            const isWalletNoCustomer = method.value === 'wallet' && !selectedCustomer;
+                            return (
+                              <Button
+                                key={method.value}
+                                variant={paymentMethod === method.value ? "default" : "outline"}
+                                size="sm"
+                                className="justify-start gap-2 h-9"
+                                disabled={isWalletNoCustomer}
+                                title={isWalletNoCustomer ? "Look up a customer first to use inWallet" : undefined}
+                                onClick={() => {
+                                  setPaymentMethod(method.value);
+                                  if (method.value !== 'card') setCardConfirmed(false);
+                                }}
+                              >
+                                {method.icon}
+                                {method.label}
+                              </Button>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -1171,10 +1194,33 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                         </div>
                       )}
                       {paymentMethod === "card" && (
-                        <p className="text-sm text-muted-foreground text-center py-2">Card payment via card terminal</p>
+                        <div className="space-y-3 rounded-lg border border-dashed p-3">
+                          <p className="text-sm text-muted-foreground text-center">Card payment via card terminal</p>
+                          <label className="flex items-center gap-3 cursor-pointer select-none">
+                            <Checkbox
+                              id="card-confirm"
+                              checked={cardConfirmed}
+                              onCheckedChange={(checked) => setCardConfirmed(!!checked)}
+                            />
+                            <span className="text-sm font-medium">Terminal approved — confirm payment received</span>
+                          </label>
+                          {!cardConfirmed && (
+                            <p className="text-xs text-amber-600">Check this box after the card terminal approves the charge.</p>
+                          )}
+                        </div>
                       )}
                       {paymentMethod === "wallet" && (
-                        <p className="text-sm text-muted-foreground text-center py-2">InWallet payment</p>
+                        <div className="rounded-lg border p-3 space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="flex items-center gap-1.5 text-muted-foreground"><Wallet className="h-3.5 w-3.5" /> Customer balance</span>
+                            <span className={`font-semibold ${customerWalletBalance !== null && customerWalletBalance < total ? 'text-red-600' : 'text-green-600'}`}>
+                              {customerWalletBalance !== null ? `$${customerWalletBalance.toFixed(2)}` : '—'}
+                            </span>
+                          </div>
+                          {customerWalletBalance !== null && customerWalletBalance < total && (
+                            <p className="text-xs text-red-600 font-medium">Insufficient balance — customer needs ${(total - customerWalletBalance).toFixed(2)} more.</p>
+                          )}
+                        </div>
                       )}
                       {paymentMethod === "bank" && (
                         <div className="flex flex-col items-center p-4 bg-muted/30 rounded-lg border border-dashed gap-3">
@@ -1268,7 +1314,16 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       </div>
                     </div>
                   </ScrollArea>
-                  <Button className="w-full mt-3 shrink-0" size="lg" onClick={processPayment} disabled={createOrderMutation.isPending}>
+                  <Button
+                    className="w-full mt-3 shrink-0"
+                    size="lg"
+                    onClick={processPayment}
+                    disabled={
+                      createOrderMutation.isPending ||
+                      (paymentMethod === 'card' && !cardConfirmed) ||
+                      (paymentMethod === 'wallet' && (!selectedCustomer || (customerWalletBalance !== null && customerWalletBalance < total)))
+                    }
+                  >
                     {createOrderMutation.isPending ? (
                       <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
                     ) : (

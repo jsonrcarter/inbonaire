@@ -32,6 +32,7 @@ interface CustomerProfile {
   loyaltyPoints?: number;
   isTopClient?: boolean;
   lastVisit?: string;
+  walletBalance?: number;
 }
 
 interface CustomerProfileLookupProps {
