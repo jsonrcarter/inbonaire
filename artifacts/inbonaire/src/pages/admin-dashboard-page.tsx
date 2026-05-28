@@ -79,6 +79,7 @@ interface AdminUser {
   status: string;
   walletBalance: string;
   createdAt: string;
+  accountId?: string;
 }
 
 interface AdminBusiness {
@@ -477,6 +478,9 @@ function UserManagementTab() {
   const [userDetailsDialogOpen, setUserDetailsDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [newRole, setNewRole] = useState("");
+  const [assignIdDialogOpen, setAssignIdDialogOpen] = useState(false);
+  const [assignIdValue, setAssignIdValue] = useState("");
+  const [assignIdError, setAssignIdError] = useState("");
 
   const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
     queryKey: ['/api/admin/users'],
@@ -551,6 +555,28 @@ function UserManagementTab() {
     },
     onError: () => {
       toast({ title: t('admin.failedDeleteUser', 'Failed to delete user'), variant: "destructive" });
+    },
+  });
+
+  const assignAccountIdMutation = useMutation({
+    mutationFn: async ({ userId, accountId }: { userId: number; accountId: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/users/${userId}/account-id`, { accountId });
+      if (!res.ok) {
+        const body = await res.json();
+        throw new Error(body.error || 'Failed to assign account ID');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Account ID assigned successfully' });
+      setAssignIdDialogOpen(false);
+      setAssignIdValue("");
+      setAssignIdError("");
+      setSelectedUser(null);
+      refetch();
+    },
+    onError: (err: Error) => {
+      setAssignIdError(err.message);
     },
   });
 
@@ -768,6 +794,21 @@ function UserManagementTab() {
                             <KeyRound className="h-4 w-4" />
                           </Button>
                           {isSuperAdmin && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              title="Assign Account ID"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setAssignIdValue(user.accountId || "");
+                                setAssignIdError("");
+                                setAssignIdDialogOpen(true);
+                              }}
+                            >
+                              <Tag className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {isSuperAdmin && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button
@@ -868,6 +909,57 @@ function UserManagementTab() {
             <DialogFooter>
               <Button onClick={() => setPasswordDialogOpen(false)}>
                 {t('common.close', 'Close')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={assignIdDialogOpen}
+          onOpenChange={(open) => {
+            setAssignIdDialogOpen(open);
+            if (!open) { setAssignIdValue(""); setAssignIdError(""); setSelectedUser(null); }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Assign Account ID</DialogTitle>
+              <DialogDescription>
+                Assign a new account ID to <strong>{selectedUser?.username}</strong>. As superadmin you may assign any ID, including reserved ones (-2 to 101, 666, 777, 1134). The ID must be 1–6 digits and not already taken by another user.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1">
+                <Label htmlFor="assign-id-input">New Account ID</Label>
+                <Input
+                  id="assign-id-input"
+                  value={assignIdValue}
+                  onChange={(e) => { setAssignIdValue(e.target.value); setAssignIdError(""); }}
+                  placeholder="e.g. 42 or 100001"
+                  maxLength={6}
+                />
+              </div>
+              {assignIdError && (
+                <p className="text-sm text-red-600">{assignIdError}</p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAssignIdDialogOpen(false)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                onClick={() => {
+                  if (!selectedUser) return;
+                  if (!/^-?\d{1,6}$/.test(assignIdValue.trim())) {
+                    setAssignIdError('Account ID must be 1–6 digits (use leading minus for reserved negatives like -2)');
+                    return;
+                  }
+                  assignAccountIdMutation.mutate({ userId: selectedUser.id, accountId: assignIdValue.trim() });
+                }}
+                disabled={assignAccountIdMutation.isPending || !assignIdValue.trim()}
+              >
+                {assignAccountIdMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Assign ID
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1007,6 +1099,7 @@ function BusinessManagementTab() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SUPERADMIN';
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -2683,6 +2776,12 @@ function SubscriptionManagementTab() {
   const [renameDialogBiz, setRenameDialogBiz] = useState<any | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
+  // Assign Account ID state
+  const [bizAssignIdDialogOpen, setBizAssignIdDialogOpen] = useState(false);
+  const [bizAssignIdOwner, setBizAssignIdOwner] = useState<{ id: number; name: string } | null>(null);
+  const [bizAssignIdValue, setBizAssignIdValue] = useState("");
+  const [bizAssignIdError, setBizAssignIdError] = useState("");
+
   // Grant free listings state
   const [grantListingTarget, setGrantListingTarget] = useState<'single' | 'type' | 'all'>('single');
   const [grantListingBizId, setGrantListingBizId] = useState('');
@@ -2828,6 +2927,27 @@ function SubscriptionManagementTab() {
     },
     onError: () => {
       toast({ title: 'Failed to delete business', variant: 'destructive' });
+    },
+  });
+
+  const bizAssignAccountIdMutation = useMutation({
+    mutationFn: async ({ ownerId, accountId }: { ownerId: number; accountId: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/users/${ownerId}/account-id`, { accountId });
+      if (!res.ok) {
+        const body = await res.json();
+        throw new Error(body.error || 'Failed to assign account ID');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Account ID assigned successfully' });
+      setBizAssignIdDialogOpen(false);
+      setBizAssignIdValue("");
+      setBizAssignIdError("");
+      setBizAssignIdOwner(null);
+    },
+    onError: (err: Error) => {
+      setBizAssignIdError(err.message);
     },
   });
 
@@ -3357,6 +3477,21 @@ function SubscriptionManagementTab() {
                               <UserX className="h-3 w-3" />
                             </Button>
                           )}
+                          {isSuperAdmin && biz.ownerId && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              title="Assign Account ID to owner"
+                              onClick={() => {
+                                setBizAssignIdOwner({ id: biz.ownerId!, name: biz.ownerName || `Owner #${biz.ownerId}` });
+                                setBizAssignIdValue("");
+                                setBizAssignIdError("");
+                                setBizAssignIdDialogOpen(true);
+                              }}
+                            >
+                              <Tag className="h-3 w-3" />
+                            </Button>
+                          )}
                           {isSuperAdmin && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
@@ -3451,6 +3586,57 @@ function SubscriptionManagementTab() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={bizAssignIdDialogOpen}
+        onOpenChange={(open) => {
+          setBizAssignIdDialogOpen(open);
+          if (!open) { setBizAssignIdValue(""); setBizAssignIdError(""); setBizAssignIdOwner(null); }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign Account ID to Owner</DialogTitle>
+            <DialogDescription>
+              Assign a new account ID to <strong>{bizAssignIdOwner?.name}</strong> (business owner). As superadmin you may assign any ID, including reserved ones (-2 to 101, 666, 777, 1134). The ID must be 1–6 digits and not already taken by another user.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <Label htmlFor="biz-assign-id-input">New Account ID</Label>
+              <Input
+                id="biz-assign-id-input"
+                value={bizAssignIdValue}
+                onChange={(e) => { setBizAssignIdValue(e.target.value); setBizAssignIdError(""); }}
+                placeholder="e.g. 42 or 100001"
+                maxLength={7}
+              />
+            </div>
+            {bizAssignIdError && (
+              <p className="text-sm text-red-600">{bizAssignIdError}</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBizAssignIdDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!bizAssignIdOwner) return;
+                if (!/^-?\d{1,6}$/.test(bizAssignIdValue.trim())) {
+                  setBizAssignIdError('Account ID must be 1–6 digits (use leading minus for reserved negatives like -2)');
+                  return;
+                }
+                bizAssignAccountIdMutation.mutate({ ownerId: bizAssignIdOwner.id, accountId: bizAssignIdValue.trim() });
+              }}
+              disabled={bizAssignAccountIdMutation.isPending || !bizAssignIdValue.trim()}
+            >
+              {bizAssignAccountIdMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Assign ID
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!renameDialogBiz} onOpenChange={(open) => { if (!open) { setRenameDialogBiz(null); setRenameValue(''); } }}>
         <DialogContent className="max-w-sm">

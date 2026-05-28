@@ -23965,11 +23965,11 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   const httpServer = createServer(app);
 
-  // Check account ID availability during registration (1–6 digits)
+  // Check account ID availability during registration (1–6 digits; optional leading minus for reserved negatives)
   app.get('/api/check-id-availability', async (req, res) => {
     try {
       const { id } = req.query as { id?: string };
-      if (!id || !/^\d{1,6}$/.test(id.trim())) {
+      if (!id || !/^-?\d{1,6}$/.test(id.trim())) {
         return res.status(400).json({ available: false, message: 'Account ID must be 1–6 digits' });
       }
       const numericId = parseInt(id.trim(), 10);
@@ -27495,6 +27495,57 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError('Error resetting user password', error, req);
       res.status(500).json({ error: 'Failed to reset password' });
+    }
+  });
+
+  // Assign (or reassign) any account ID — including reserved ones — to an existing user (SUPERADMIN only)
+  app.patch('/api/admin/users/:id/account-id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
+
+      const { accountId } = req.body as { accountId?: string };
+      if (!accountId || !/^-?\d{1,6}$/.test(accountId.trim())) {
+        return res.status(400).json({ error: 'Account ID must be 1–6 digits (negative values allowed for reserved range)' });
+      }
+      const trimmedId = accountId.trim();
+
+      const targetUser = await storage.getUser(userId);
+      if (!targetUser) return res.status(404).json({ error: 'User not found' });
+
+      // Check if the new ID is already taken by a different user
+      const existing = await storage.getUserByAccountId(trimmedId);
+      if (existing && existing.id !== userId) {
+        return res.status(409).json({ error: `Account ID ${trimmedId} is already assigned to user "${existing.username}"` });
+      }
+
+      const previousAccountId = targetUser.accountId;
+      const updated = await storage.updateUser(userId, { accountId: trimmedId });
+
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'ACCOUNT_ID_ASSIGNED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { previousAccountId, newAccountId: trimmedId, targetUsername: targetUser.username },
+      });
+
+      logSecurityEvent('admin.account_id_assigned', {
+        event: 'ADMIN_ACCOUNT_ID_ASSIGNED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        targetUserId: userId,
+        targetUsername: targetUser.username,
+        previousAccountId,
+        newAccountId: trimmedId,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
+      res.json({ success: true, user: updated });
+    } catch (error: any) {
+      logRouteError('Error assigning account ID', error, req);
+      res.status(500).json({ error: 'Failed to assign account ID' });
     }
   });
 
