@@ -17,6 +17,7 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   fullName: z.string().max(100).optional(),
   phoneNumber: z.string().max(20).optional(),
+  accountId: z.string().regex(/^\d{6}$/, 'Account ID must be exactly 6 digits').optional(),
 });
 
 const businessRegistrationSchema = z.object({
@@ -194,6 +195,14 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
+      // Check accountId availability when provided
+      if (req.body.accountId) {
+        const existingAccountId = await storage.getUserByAccountId(req.body.accountId);
+        if (existingAccountId) {
+          return res.status(400).send("Account ID already taken. Please choose another.");
+        }
+      }
+
       // Validate business-specific fields when registering as a business
       if (req.body.accountType === 'BUSINESS') {
         const bizResult = businessRegistrationSchema.safeParse(req.body);
@@ -216,6 +225,7 @@ export function setupAuth(app: Express) {
         password: await hashPassword(req.body.password),
         fullName: req.body.fullName || null,
         phoneNumber: req.body.phoneNumber || null,
+        accountId: req.body.accountId || null,
         dateOfBirth: req.body.dateOfBirth || null,
         profilePicture: req.body.profilePicture || null,
         profilePictureType: req.body.profilePictureType || null,

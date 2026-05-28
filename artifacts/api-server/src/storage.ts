@@ -195,6 +195,7 @@ export interface IStorage {
   getUserCount(): Promise<number>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByAccountId(accountId: string): Promise<User | undefined>;
   getUserByProfileQrToken(token: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
@@ -1597,6 +1598,12 @@ export class MemStorage {
   async getUserByEmail(email: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
       (user) => user.email === email,
+    );
+  }
+
+  async getUserByAccountId(accountId: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      (user) => user.accountId === accountId,
     );
   }
 
@@ -6305,6 +6312,11 @@ export class DatabaseStorage {
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async getUserByAccountId(accountId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.accountId, accountId));
     return user || undefined;
   }
 

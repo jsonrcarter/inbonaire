@@ -23937,14 +23937,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   const httpServer = createServer(app);
 
-  // Check username/ID availability during registration
+  // Check account ID availability during registration (exact 6-digit match)
   app.get('/api/check-id-availability', async (req, res) => {
     try {
       const { id } = req.query as { id?: string };
-      if (!id || id.trim().length < 3) {
-        return res.status(400).json({ available: false, message: 'ID must be at least 3 characters' });
+      if (!id || !/^\d{6}$/.test(id.trim())) {
+        return res.status(400).json({ available: false, message: 'Account ID must be exactly 6 digits' });
       }
-      const existing = await storage.getUserByUsername(id.trim().toLowerCase());
+      const existing = await storage.getUserByAccountId(id.trim());
       res.json({ available: !existing });
     } catch (error) {
       res.status(500).json({ available: false, message: 'Check failed' });

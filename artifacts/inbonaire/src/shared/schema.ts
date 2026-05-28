@@ -30,6 +30,7 @@ export const users = pgTable("users", {
   lockedUntil: timestamp("locked_until"),
   preferredLanguage: text("preferred_language").default('en'),
   phoneNumber: text("phone_number"), // User phone number for contact
+  accountId: text("account_id").unique(), // Public 6-digit account identifier (user-selectable or auto-generated)
   dateOfBirth: date("date_of_birth"), // User date of birth
   // Profile display settings
   displayName: text("display_name"), // Public name shown to other users
@@ -79,6 +80,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   emailVerified: true,
   preferredLanguage: true,
   phoneNumber: true,
+  accountId: true,
   displayName: true,
   bio: true,
   bannerImage: true,

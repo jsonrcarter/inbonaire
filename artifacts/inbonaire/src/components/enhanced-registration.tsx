@@ -54,7 +54,8 @@ import {
   Clock,
   Store,
   LayoutDashboard,
-  BadgeCheck
+  BadgeCheck,
+  Fingerprint
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -77,6 +78,7 @@ const languages = [
 
 // Step schemas
 const step1Schema = z.object({
+  accountId: z.string().length(6, "Account ID must be exactly 6 digits").regex(/^\d{6}$/, "Account ID must contain only numbers").optional().or(z.literal("")),
   username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be less than 20 characters"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -151,10 +153,17 @@ export default function EnhancedRegistration({
 
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
+  const [accountIdAvailable, setAccountIdAvailable] = useState<boolean | null>(null);
   const [checkingUsername, setCheckingUsername] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const [checkingAccountId, setCheckingAccountId] = useState(false);
   const usernameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const accountIdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const generateRandomAccountId = () => {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  };
 
   const checkUsernameAvailability = useCallback((username: string) => {
     if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
@@ -198,6 +207,27 @@ export default function EnhancedRegistration({
     }, 500);
   }, []);
 
+  const checkAccountIdAvailability = useCallback((accountId: string) => {
+    if (accountIdTimerRef.current) clearTimeout(accountIdTimerRef.current);
+    if (!accountId || !/^\d{6}$/.test(accountId)) {
+      setAccountIdAvailable(null);
+      setCheckingAccountId(false);
+      return;
+    }
+    setCheckingAccountId(true);
+    accountIdTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/check-id-availability?id=${encodeURIComponent(accountId)}`);
+        const data = await res.json();
+        setAccountIdAvailable(data.available);
+      } catch {
+        setAccountIdAvailable(null);
+      } finally {
+        setCheckingAccountId(false);
+      }
+    }, 500);
+  }, []);
+
   const totalSteps = 6;
   const displayTotalSteps = accountType === 'business' ? 6 : 5;
   const getDisplayStep = () => {
@@ -211,6 +241,7 @@ export default function EnhancedRegistration({
   const step1Form = useForm<Step1Data>({
     resolver: zodResolver(step1Schema),
     defaultValues: {
+      accountId: "",
       username: "",
       email: "",
       password: "",
@@ -305,7 +336,7 @@ export default function EnhancedRegistration({
       case 1:
         isValid = await step1Form.trigger();
         if (isValid) {
-          if (checkingUsername || checkingEmail) {
+          if (checkingUsername || checkingEmail || checkingAccountId) {
             step1Form.setError('username', { message: 'Still checking availability, please wait a moment...' });
             isValid = false;
           } else {
@@ -315,6 +346,11 @@ export default function EnhancedRegistration({
             }
             if (emailAvailable === false) {
               step1Form.setError('email', { message: 'This email is already registered. Try signing in instead.' });
+              isValid = false;
+            }
+            const aId = step1Form.getValues().accountId;
+            if (aId && accountIdAvailable === false) {
+              step1Form.setError('accountId', { message: 'This Account ID is already taken. Please choose another.' });
               isValid = false;
             }
           }
@@ -384,6 +420,7 @@ export default function EnhancedRegistration({
     const { confirmPassword, password, ...rest } = formData;
     const registrationData = {
       ...rest,
+      accountId: rest.accountId || generateRandomAccountId(),
       password: password || step1Form.getValues().password,
       country: "bq",
       accountType: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
@@ -439,6 +476,7 @@ export default function EnhancedRegistration({
             setCurrentStep(savedStep || 1);
             if (savedFormData.username || savedFormData.email) {
               step1Form.reset({
+                accountId: savedFormData.accountId || "",
                 username: savedFormData.username || "",
                 email: savedFormData.email || "",
                 password: savedFormData.password || "",
@@ -488,8 +526,10 @@ export default function EnhancedRegistration({
       setFormData({});
       setUsernameAvailable(null);
       setEmailAvailable(null);
+      setAccountIdAvailable(null);
       if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
       if (emailTimerRef.current) clearTimeout(emailTimerRef.current);
+      if (accountIdTimerRef.current) clearTimeout(accountIdTimerRef.current);
       step1Form.reset();
       step2Form.reset();
       step3Form.reset();
@@ -513,6 +553,72 @@ export default function EnhancedRegistration({
         return (
           <Form {...step1Form}>
             <form className="space-y-4">
+              <FormField
+                control={step1Form.control}
+                name="accountId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <Fingerprint className="h-4 w-4" />
+                      Account ID (6 digits)
+                    </FormLabel>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <FormControl>
+                          <Input
+                            placeholder="123456"
+                            maxLength={6}
+                            inputMode="numeric"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+                              field.onChange(val);
+                              checkAccountIdAvailability(val);
+                            }}
+                            className="w-full pr-8"
+                          />
+                        </FormControl>
+                        {field.value && /^\d{6}$/.test(field.value) && (
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                            {checkingAccountId ? (
+                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                            ) : accountIdAvailable === true ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            ) : accountIdAvailable === false ? (
+                              <X className="h-4 w-4 text-red-500" />
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          let id = generateRandomAccountId();
+                          field.onChange(id);
+                          checkAccountIdAvailability(id);
+                        }}
+                      >
+                        <Sparkles className="h-3 w-3 mr-1" />
+                        Random
+                      </Button>
+                    </div>
+                    {accountIdAvailable === false && field.value && /^\d{6}$/.test(field.value) && (
+                      <p className="text-xs text-red-500">Account ID is already taken</p>
+                    )}
+                    {accountIdAvailable === true && field.value && /^\d{6}$/.test(field.value) && (
+                      <p className="text-xs text-green-500">Account ID is available</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Pick your own 6-digit ID or generate a random one. This is your public identifier.
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step1Form.control}
@@ -1129,6 +1235,10 @@ export default function EnhancedRegistration({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Account ID:</span>
+                    <span className="font-mono">{allData.accountId || <span className="italic text-muted-foreground">auto-assigned</span>}</span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Username:</span>
                     <span>{allData.username}</span>
