@@ -11511,6 +11511,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ message: "Invalid ID token" });
       }
 
+      // Enforce Google-only: reject tokens from any other sign-in provider
+      const signInProvider = decodedToken.firebase?.sign_in_provider;
+      if (signInProvider && signInProvider !== 'google.com') {
+        return res.status(403).json({ message: "Only Google sign-in is supported." });
+      }
+
       // Find or create user
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
 
