@@ -593,7 +593,7 @@ export function setupAuth(app: Express) {
   // Consumer social login verification (Google only)
   app.post("/api/auth/social-verify", async (req, res) => {
     try {
-      const { idToken, provider } = req.body;
+      const { idToken } = req.body;
 
       if (!idToken) {
         return res.status(400).json({ message: "ID token is required" });
@@ -603,6 +603,12 @@ export function setupAuth(app: Express) {
 
       if (!decodedToken) {
         return res.status(401).json({ message: "Invalid ID token" });
+      }
+
+      // Enforce Google-only: reject tokens from any other sign-in provider
+      const signInProvider = decodedToken.firebase?.sign_in_provider;
+      if (signInProvider && signInProvider !== 'google.com') {
+        return res.status(403).json({ message: "Only Google sign-in is supported." });
       }
 
       // Find or create user
@@ -645,7 +651,7 @@ export function setupAuth(app: Express) {
             password: await hashPassword(Math.random().toString(36))
           });
 
-          logger.info(`New CUSTOMER user created via ${authProvider}: ${user.id} (${user.email})`);
+          logger.info(`New CUSTOMER user created via GOOGLE: ${user.id} (${user.email})`);
         }
       } else if (!user.emailVerified) {
         // Returning social login user whose emailVerified flag was never set — backfill it now

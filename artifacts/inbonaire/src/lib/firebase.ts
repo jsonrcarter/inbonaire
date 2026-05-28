@@ -5,11 +5,24 @@ import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "fire
 import { devLog, devWarn } from "@/lib/debug-log";
 
 // Check if Firebase is properly configured
-const isFirebaseConfigured = !!(
-  import.meta.env.VITE_FIREBASE_API_KEY &&
-  import.meta.env.VITE_FIREBASE_PROJECT_ID &&
-  import.meta.env.VITE_FIREBASE_APP_ID
+const REQUIRED_FIREBASE_VARS = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_APP_ID',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+] as const;
+
+const missingFirebaseVars = REQUIRED_FIREBASE_VARS.filter(
+  (key) => !import.meta.env[key]
 );
+
+if (import.meta.env.DEV && missingFirebaseVars.length > 0) {
+  console.warn(
+    `[Firebase] Missing environment variables — Google login will not work:\n  ${missingFirebaseVars.join('\n  ')}`
+  );
+}
+
+const isFirebaseConfigured = missingFirebaseVars.length === 0;
 
 // Firebase configuration
 const firebaseConfig = {
