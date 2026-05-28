@@ -113,6 +113,7 @@ type TimeOffRequest = {
   id: number;
   startDate: string;
   endDate: string;
+  leaveType: 'PAID' | 'UNPAID' | null;
   reason: string | null;
   status: 'PENDING' | 'APPROVED' | 'DENIED' | 'CANCELLED';
   reviewNote: string | null;
@@ -123,6 +124,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
   const [showForm, setShowForm] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [leaveType, setLeaveType] = useState<'PAID' | 'UNPAID'>('PAID');
   const [reason, setReason] = useState('');
   const { toast } = useToast();
 
@@ -145,6 +147,7 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
       const res = await apiRequest('POST', '/api/teams/time-off', {
         startDate,
         endDate,
+        leaveType,
         reason: reason || null,
         ...(businessId ? { businessId } : {}),
       });
@@ -160,10 +163,29 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
       setShowForm(false);
       setStartDate('');
       setEndDate('');
+      setLeaveType('PAID');
       setReason('');
     },
     onError: (err: Error) => {
       toast({ title: 'Could not submit', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('PATCH', `/api/teams/time-off/${id}/cancel`, {});
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to cancel');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/time-off'] });
+      toast({ title: 'Request cancelled' });
+    },
+    onError: (err: Error) => {
+      toast({ title: 'Could not cancel', description: err.message, variant: 'destructive' });
     },
   });
 
@@ -201,35 +223,60 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
           ) : (
             <div className="space-y-2">
               {requests.slice(0, 5).map((req) => (
-                <div key={req.id} className="flex items-start gap-3 rounded-lg border p-3">
-                  <div className="mt-0.5">
-                    {req.status === 'APPROVED' ? (
-                      <CheckCircle className="h-4 w-4 text-green-600" />
-                    ) : req.status === 'DENIED' ? (
-                      <XCircle className="h-4 w-4 text-red-500" />
-                    ) : (
-                      <AlertCircle className="h-4 w-4 text-amber-500" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium leading-tight">
-                      {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`}
-                    </p>
-                    {req.reason && (
-                      <p className="text-xs text-muted-foreground truncate">{req.reason}</p>
-                    )}
-                    {req.reviewNote && (
-                      <p className={`text-xs mt-1 rounded px-2 py-1 ${req.status === 'APPROVED' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                        <span className="font-medium">Manager: </span>{req.reviewNote}
+                <div key={req.id} className="rounded-lg border p-3 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5">
+                      {req.status === 'APPROVED' ? (
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                      ) : req.status === 'DENIED' ? (
+                        <XCircle className="h-4 w-4 text-red-500" />
+                      ) : req.status === 'CANCELLED' ? (
+                        <XCircle className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <AlertCircle className="h-4 w-4 text-amber-500" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium leading-tight">
+                        {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`}
                       </p>
-                    )}
+                      {req.reason && (
+                        <p className="text-xs text-muted-foreground truncate">{req.reason}</p>
+                      )}
+                      {req.reviewNote && (
+                        <p className={`text-xs mt-1 rounded px-2 py-1 ${req.status === 'APPROVED' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                          <span className="font-medium">Manager: </span>{req.reviewNote}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <Badge
+                        variant={req.status === 'APPROVED' ? 'default' : req.status === 'DENIED' ? 'destructive' : 'outline'}
+                        className="text-[10px]"
+                      >
+                        {req.status}
+                      </Badge>
+                      {(req.leaveType || 'PAID') === 'UNPAID' ? (
+                        <Badge variant="outline" className="text-[10px] text-orange-600 border-orange-300">Unpaid</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-green-700 border-green-300">Paid</Badge>
+                      )}
+                    </div>
                   </div>
-                  <Badge
-                    variant={req.status === 'APPROVED' ? 'default' : req.status === 'DENIED' ? 'destructive' : 'outline'}
-                    className="text-[10px] shrink-0"
-                  >
-                    {req.status}
-                  </Badge>
+                  {req.status === 'PENDING' && (
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-muted-foreground hover:text-red-600 hover:bg-red-50 px-2"
+                        disabled={cancelMutation.isPending}
+                        onClick={() => cancelMutation.mutate(req.id)}
+                      >
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                        Cancel request
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -266,6 +313,25 @@ function TimeOffDashboardPanel({ businessId }: { businessId?: number }) {
                   onChange={(e) => setEndDate(e.target.value)}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Leave type</label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeaveType('PAID')}
+                  className={`flex-1 h-9 rounded-md border text-sm font-medium transition-colors ${leaveType === 'PAID' ? 'bg-green-600 text-white border-green-600' : 'bg-background border-input text-muted-foreground hover:bg-muted'}`}
+                >
+                  Paid leave
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaveType('UNPAID')}
+                  className={`flex-1 h-9 rounded-md border text-sm font-medium transition-colors ${leaveType === 'UNPAID' ? 'bg-orange-500 text-white border-orange-500' : 'bg-background border-input text-muted-foreground hover:bg-muted'}`}
+                >
+                  Unpaid leave
+                </button>
               </div>
             </div>
             <div className="space-y-1.5">
