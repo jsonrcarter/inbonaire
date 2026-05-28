@@ -580,13 +580,7 @@ export function ServiceLayout({
                 ))
               ) : isOwner && onEditFeatures ? (
                 <p className="text-sm text-muted-foreground">No features added yet. Click "Features" above to highlight what makes your service special.</p>
-              ) : (
-                <>
-                  <Badge variant="secondary" className="px-3 py-1">Licensed & Certified</Badge>
-                  <Badge variant="secondary" className="px-3 py-1">Professional Staff</Badge>
-                  <Badge variant="secondary" className="px-3 py-1">Quality Guarantee</Badge>
-                </>
-              )}
+              ) : null}
             </div>
           </CardContent>
         </Card>
@@ -1026,12 +1020,12 @@ export function ServiceLayout({
           <CardContent>
             {categories.length > 1 ? (
               <Tabs defaultValue={categories[0]} className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
-                  {categories.slice(0, 3).map(category => (
+                <TabsList className="flex w-full overflow-x-auto justify-start h-auto flex-wrap gap-1 bg-muted/50 p-1 rounded-lg">
+                  {categories.map(category => (
                     <TabsTrigger 
                       key={category} 
                       value={category}
-                      className="capitalize"
+                      className="capitalize shrink-0"
                       data-testid={`tab-${category}`}
                     >
                       {getCategoryDisplayName(category)}
