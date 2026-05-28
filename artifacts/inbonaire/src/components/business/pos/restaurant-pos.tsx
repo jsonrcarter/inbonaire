@@ -89,6 +89,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
+import { useCashDrawer } from "@/hooks/use-cash-drawer";
 import { QuickSellGrid } from "./quick-sell-grid";
 import { usePosCustomerDisplaySender } from "@/hooks/use-pos-customer-display";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
@@ -305,6 +306,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   const { t } = useLanguage();
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(business?.id, 'restaurant');
+  const cashDrawer = useCashDrawer();
   const { lastMessage } = useWebSocket();
 
   useEffect(() => {
@@ -1235,6 +1237,25 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
             {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
           </Badge>
+        )}
+        {cashDrawer.connecting ? (
+          <Badge variant="outline" className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Drawer…
+          </Badge>
+        ) : cashDrawer.connected ? (
+          <Badge variant="outline" className="flex items-center gap-1 text-xs border-green-300 text-green-700 bg-green-50 dark:bg-green-950/20 dark:text-green-400 dark:border-green-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500 inline-block" />
+            Drawer
+          </Badge>
+        ) : (
+          <button
+            onClick={cashDrawer.reconnect}
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-dashed rounded px-1.5 py-0.5 hover:border-foreground transition-colors"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-gray-400 inline-block" />
+            Reconnect drawer
+          </button>
         )}
 
         <Button 

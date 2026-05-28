@@ -179,6 +179,27 @@ export function printFormattedReceipt(data: ReceiptData) {
 
 let serialPort: any = null;
 
+export function getCashDrawerConnected(): boolean {
+  return serialPort !== null;
+}
+
+export async function autoConnectCashDrawer(): Promise<boolean> {
+  if (!('serial' in navigator)) return false;
+  try {
+    const ports = await (navigator as any).serial.getPorts();
+    if (ports.length === 0) return false;
+    const port = ports[0];
+    if (!port.readable) {
+      await port.open({ baudRate: 9600 });
+    }
+    serialPort = port;
+    return true;
+  } catch {
+    serialPort = null;
+    return false;
+  }
+}
+
 export async function openCashDrawer(): Promise<{ success: boolean; method: string; error?: string }> {
   if ('serial' in navigator) {
     try {

@@ -53,6 +53,7 @@ import {
   List,
   Printer,
   CheckCircle,
+  XCircle,
   Calendar,
   Clock,
   User,
@@ -73,6 +74,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
+import { useCashDrawer } from "@/hooks/use-cash-drawer";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import { QuickSellGrid } from "./quick-sell-grid";
@@ -211,6 +213,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [sentooRef, setSentooRef] = useState<string>(() => `pos-${Date.now()}`);
   const [sentooVerifyStatus, setSentooVerifyStatus] = useState<'idle' | 'checking' | 'verified' | 'pending'>('idle');
   const [cardConfirmed, setCardConfirmed] = useState(false);
+  const cashDrawer = useCashDrawer();
   const [lastReceiptSnapshot, setLastReceiptSnapshot] = useState<{ items: { name: string; quantity: number; price: number }[]; subtotal: number; tax: number; total: number; paymentMethod: string; amountReceived?: number; change?: number; customerName?: string } | null>(null);
 
   const { data: services = [] } = useQuery<ServiceItem[]>({
@@ -592,21 +595,38 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
         compact
         placeholder="Enter customer's Inbonaire ID# for faster checkout"
       />
-      {(!isOnline || offlineQueue.length > 0) && (
-        <div className="flex items-center gap-2">
-          {!isOnline && (
-            <Badge variant="destructive" className="flex items-center gap-1">
-              <WifiOff className="h-3 w-3" />
-              Offline
-            </Badge>
-          )}
-          {offlineQueue.length > 0 && (
-            <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
-              {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
-            </Badge>
-          )}
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap">
+        {!isOnline && (
+          <Badge variant="destructive" className="flex items-center gap-1">
+            <WifiOff className="h-3 w-3" />
+            Offline
+          </Badge>
+        )}
+        {offlineQueue.length > 0 && (
+          <Badge variant={isOnline ? "secondary" : "outline"} className="flex items-center gap-1 cursor-pointer" onClick={() => isOnline && syncOfflineQueue()}>
+            {syncingOffline ? "Syncing..." : `${offlineQueue.length} queued`}
+          </Badge>
+        )}
+        {cashDrawer.connecting ? (
+          <Badge variant="outline" className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Drawer…
+          </Badge>
+        ) : cashDrawer.connected ? (
+          <Badge variant="outline" className="flex items-center gap-1 text-xs border-green-300 text-green-700 bg-green-50 dark:bg-green-950/20 dark:text-green-400 dark:border-green-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500 inline-block" />
+            Drawer
+          </Badge>
+        ) : (
+          <button
+            onClick={cashDrawer.reconnect}
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-dashed rounded px-1.5 py-0.5 hover:border-foreground transition-colors"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-gray-400 inline-block" />
+            Reconnect drawer
+          </button>
+        )}
+      </div>
       <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as "services" | "bookings" | "shop")}>
         <TabsList>
           <TabsTrigger value="services" className="flex items-center gap-2">
@@ -1193,20 +1213,41 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                           )}
                         </div>
                       )}
-                      {paymentMethod === "card" && (
-                        <div className="space-y-3 rounded-lg border border-dashed p-3">
-                          <p className="text-sm text-muted-foreground text-center">Card payment via card terminal</p>
-                          <label className="flex items-center gap-3 cursor-pointer select-none">
-                            <Checkbox
-                              id="card-confirm"
-                              checked={cardConfirmed}
-                              onCheckedChange={(checked) => setCardConfirmed(!!checked)}
-                            />
-                            <span className="text-sm font-medium">Terminal approved — confirm payment received</span>
-                          </label>
-                          {!cardConfirmed && (
-                            <p className="text-xs text-amber-600">Check this box after the card terminal approves the charge.</p>
-                          )}
+                      {paymentMethod === "card" && !cardConfirmed && (
+                        <div className="rounded-lg border-2 border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-4 space-y-3">
+                          <div className="text-center space-y-1">
+                            <CreditCard className="h-7 w-7 mx-auto text-blue-600" />
+                            <p className="text-sm font-semibold">Present card to terminal</p>
+                            <p className="text-xs text-muted-foreground">Charge ${total.toFixed(2)} · waiting for result…</p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                              onClick={() => { setPaymentMethod("cash"); setCardConfirmed(false); }}
+                            >
+                              <XCircle className="h-4 w-4 mr-1.5" />
+                              Declined
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                              onClick={() => setCardConfirmed(true)}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1.5" />
+                              Approved
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {paymentMethod === "card" && cardConfirmed && (
+                        <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-3 flex items-center gap-2">
+                          <CheckCircle className="h-5 w-5 text-green-600 shrink-0" />
+                          <div>
+                            <p className="text-sm font-medium text-green-800 dark:text-green-300">Payment Approved</p>
+                            <p className="text-xs text-green-600 dark:text-green-400">Card terminal confirmed — ready to complete</p>
+                          </div>
                         </div>
                       )}
                       {paymentMethod === "wallet" && (

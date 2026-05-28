@@ -87,6 +87,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { TRANSACTION_FEES, formatCurrency } from "@shared/pricing";
 import { printFormattedReceipt, openCashDrawer } from "@/lib/pos-hardware";
+import { useCashDrawer } from "@/hooks/use-cash-drawer";
 import { CustomerProfileLookup } from "@/components/customer-profile-lookup";
 import {
   AlertDialog,
@@ -265,6 +266,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
     syncProgress, dismissFailedTransaction, retryFailedTransaction,
   } = usePosOffline(business?.id, 'retail');
 
+  const cashDrawer = useCashDrawer();
   const [showSyncStatus, setShowSyncStatus] = useState(false);
 
   const { data: posRoleData } = useQuery<{ posRole: PosRole; isOwner: boolean }>({
@@ -840,6 +842,25 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
             <Wifi className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
             <span className="text-xs font-medium text-green-700 dark:text-green-300">Online</span>
           </div>
+        )}
+        {cashDrawer.connecting ? (
+          <div className="flex items-center gap-1.5 px-2 py-1 border border-dashed rounded-md text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span className="text-xs">Drawer…</span>
+          </div>
+        ) : cashDrawer.connected ? (
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
+            <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
+            <span className="text-xs font-medium text-green-700 dark:text-green-300">Drawer</span>
+          </div>
+        ) : (
+          <button
+            onClick={cashDrawer.reconnect}
+            className="flex items-center gap-1.5 px-2 py-1 border border-dashed rounded-md text-xs text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
+          >
+            <span className="h-2 w-2 rounded-full bg-gray-400 inline-block" />
+            Reconnect drawer
+          </button>
         )}
         {offlineQueue.length > 0 && (
           <Badge
