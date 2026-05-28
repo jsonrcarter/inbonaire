@@ -83,15 +83,20 @@ export default function BusinessAnalyticsPage() {
   const [topItemsSort, setTopItemsSort] = useState<string>("revenue");
   const [dateRangeStart, setDateRangeStart] = useState<string>("");
   const [dateRangeEnd, setDateRangeEnd] = useState<string>("");
+  const [appliedDateStart, setAppliedDateStart] = useState<string>("");
+  const [appliedDateEnd, setAppliedDateEnd] = useState<string>("");
+  const [dateValidationError, setDateValidationError] = useState<string>("");
+
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const analyticsQueryParams = useMemo(() => {
     const params = new URLSearchParams();
-    if (dateRangeStart) params.set('startDate', dateRangeStart);
-    if (dateRangeEnd) params.set('endDate', dateRangeEnd);
+    if (appliedDateStart) params.set('startDate', appliedDateStart);
+    if (appliedDateEnd) params.set('endDate', appliedDateEnd);
     return params.toString();
-  }, [dateRangeStart, dateRangeEnd]);
+  }, [appliedDateStart, appliedDateEnd]);
 
-  const { data: analytics, isLoading: analyticsLoading } = useQuery<any>({
+  const { data: analytics, isLoading: analyticsLoading, isError: analyticsError, refetch: refetchAnalytics } = useQuery<any>({
     queryKey: ['/api/business', business?.id, 'analytics', analyticsQueryParams],
     queryFn: async () => {
       const qs = analyticsQueryParams ? `?${analyticsQueryParams}` : '';
@@ -136,19 +141,6 @@ export default function BusinessAnalyticsPage() {
     return { grossSales, taxCollected, platformFees, netEarnings };
   }, [financialOrders]);
 
-  const allTimeTotals = useMemo(() => {
-    let grossSales = 0, taxCollected = 0, platformFees = 0, netEarnings = 0;
-    orders.forEach(order => {
-      const f = getOrderFinancials(order);
-      grossSales += f.grossSales;
-      taxCollected += f.taxAmount;
-      platformFees += f.platformFee;
-      netEarnings += f.netEarnings;
-    });
-    return { grossSales, taxCollected, platformFees, netEarnings };
-  }, [orders]);
-
-  const uniqueCustomers = new Set(orders.map(order => order.userId).filter(Boolean)).size;
   const avgRating = reviews.length > 0
     ? (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length).toFixed(1)
     : "--";
@@ -386,7 +378,22 @@ export default function BusinessAnalyticsPage() {
   const clearDateRange = () => {
     setDateRangeStart("");
     setDateRangeEnd("");
+    setAppliedDateStart("");
+    setAppliedDateEnd("");
+    setDateValidationError("");
   };
+
+  const applyDateRange = () => {
+    if (dateRangeStart && dateRangeEnd && dateRangeStart > dateRangeEnd) {
+      setDateValidationError('"From" date cannot be after "To" date.');
+      return;
+    }
+    setDateValidationError("");
+    setAppliedDateStart(dateRangeStart);
+    setAppliedDateEnd(dateRangeEnd);
+  };
+
+  const isDateRangeActive = !!(appliedDateStart || appliedDateEnd);
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe">
@@ -398,14 +405,15 @@ export default function BusinessAnalyticsPage() {
             <h1 className="text-2xl font-bold">Business Analytics</h1>
             <p className="text-muted-foreground">Track performance and manage your financial records</p>
           </div>
-          <div className="flex flex-col sm:flex-row items-start sm:items-end gap-2">
+          <div className="flex flex-col items-start gap-1">
             <div className="flex items-center gap-2">
               <div>
                 <Label className="text-xs text-muted-foreground">From</Label>
                 <Input
                   type="date"
                   value={dateRangeStart}
-                  onChange={(e) => setDateRangeStart(e.target.value)}
+                  max={dateRangeEnd || todayStr}
+                  onChange={(e) => { setDateRangeStart(e.target.value); setDateValidationError(""); }}
                   className="h-9 w-36"
                 />
               </div>
@@ -414,16 +422,29 @@ export default function BusinessAnalyticsPage() {
                 <Input
                   type="date"
                   value={dateRangeEnd}
-                  onChange={(e) => setDateRangeEnd(e.target.value)}
+                  min={dateRangeStart || undefined}
+                  max={todayStr}
+                  onChange={(e) => { setDateRangeEnd(e.target.value); setDateValidationError(""); }}
                   className="h-9 w-36"
                 />
               </div>
-              {(dateRangeStart || dateRangeEnd) && (
+              <Button size="sm" onClick={applyDateRange} className="mt-5">
+                Apply
+              </Button>
+              {(dateRangeStart || dateRangeEnd || isDateRangeActive) && (
                 <Button variant="ghost" size="sm" onClick={clearDateRange} className="mt-5">
                   Clear
                 </Button>
               )}
             </div>
+            {dateValidationError && (
+              <p className="text-xs text-destructive mt-1">{dateValidationError}</p>
+            )}
+            {isDateRangeActive && (
+              <p className="text-xs text-muted-foreground">
+                Showing: {appliedDateStart || "beginning"} → {appliedDateEnd || "today"}
+              </p>
+            )}
           </div>
         </div>
 
@@ -433,8 +454,14 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Net Earnings</p>
-                  <p className="text-2xl font-bold">${allTimeTotals.netEarnings.toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground mt-1">After platform fees</p>
+                  {analyticsLoading ? (
+                    <div className="h-8 w-24 bg-muted rounded animate-pulse mt-1" />
+                  ) : analyticsError ? (
+                    <p className="text-2xl font-bold text-muted-foreground">—</p>
+                  ) : (
+                    <p className="text-2xl font-bold">${(analytics?.netEarnings ?? 0).toFixed(2)}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">After platform fees{isDateRangeActive ? " · filtered" : ""}</p>
                 </div>
                 <DollarSign className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -446,8 +473,14 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total Orders</p>
-                  <p className="text-2xl font-bold">{analytics?.totalOrders ?? orders.length}</p>
-                  {(dateRangeStart || dateRangeEnd) && (
+                  {analyticsLoading ? (
+                    <div className="h-8 w-16 bg-muted rounded animate-pulse mt-1" />
+                  ) : analyticsError ? (
+                    <p className="text-2xl font-bold text-muted-foreground">—</p>
+                  ) : (
+                    <p className="text-2xl font-bold">{analytics?.totalOrders ?? 0}</p>
+                  )}
+                  {isDateRangeActive && !analyticsLoading && !analyticsError && (
                     <p className="text-xs text-muted-foreground mt-1">In selected range</p>
                   )}
                 </div>
@@ -461,8 +494,16 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Customers</p>
-                  <p className="text-2xl font-bold">{customerMetrics.totalCustomers || uniqueCustomers}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Avg order ${customerMetrics.avgOrderValue.toFixed(2)}</p>
+                  {analyticsLoading ? (
+                    <div className="h-8 w-16 bg-muted rounded animate-pulse mt-1" />
+                  ) : analyticsError ? (
+                    <p className="text-2xl font-bold text-muted-foreground">—</p>
+                  ) : (
+                    <p className="text-2xl font-bold">{customerMetrics.totalCustomers}</p>
+                  )}
+                  {!analyticsLoading && !analyticsError && (
+                    <p className="text-xs text-muted-foreground mt-1">Avg order ${customerMetrics.avgOrderValue.toFixed(2)}</p>
+                  )}
                 </div>
                 <Users className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -474,14 +515,34 @@ export default function BusinessAnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Return Rate</p>
-                  <p className="text-2xl font-bold">{returnMetrics.returnRate.toFixed(1)}%</p>
-                  <p className="text-xs text-muted-foreground mt-1">{returnMetrics.totalReturns} returns</p>
+                  {analyticsLoading ? (
+                    <div className="h-8 w-20 bg-muted rounded animate-pulse mt-1" />
+                  ) : analyticsError ? (
+                    <p className="text-2xl font-bold text-muted-foreground">—</p>
+                  ) : (
+                    <p className="text-2xl font-bold">{returnMetrics.returnRate.toFixed(1)}%</p>
+                  )}
+                  {!analyticsLoading && !analyticsError && (
+                    <p className="text-xs text-muted-foreground mt-1">{returnMetrics.totalReturns} returns</p>
+                  )}
                 </div>
                 <RotateCcw className="h-8 w-8 text-muted-foreground" />
               </div>
             </CardContent>
           </Card>
         </div>
+
+        {analyticsError && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="flex items-center justify-between">
+              <span>Could not load analytics — try again.</span>
+              <Button variant="outline" size="sm" onClick={() => refetchAnalytics()} className="ml-4 h-7 text-xs">
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
 
         <Tabs defaultValue="overview" className="space-y-6">
           <TabsList className="grid w-full grid-cols-3">
@@ -508,7 +569,7 @@ export default function BusinessAnalyticsPage() {
                 <div className="h-64 bg-muted rounded animate-pulse" />
                 <div className="h-64 bg-muted rounded animate-pulse" />
               </div>
-            ) : (
+            ) : analyticsError ? null : (
               <>
                 <Card>
                   <CardHeader>
@@ -701,7 +762,7 @@ export default function BusinessAnalyticsPage() {
                 <div className="h-64 bg-muted rounded animate-pulse" />
                 <div className="h-64 bg-muted rounded animate-pulse" />
               </div>
-            ) : (
+            ) : analyticsError ? null : (
               <>
                 <div className="grid gap-6 md:grid-cols-2">
                   <Card>

@@ -19319,6 +19319,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         else returningCustomers++;
       });
       const totalRevenue = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
+      const totalPlatformFees = allOrders.reduce((sum: number, o: any) => {
+        const gross = parseFloat(o.subtotal || o.totalAmount || 0);
+        return sum + parseFloat((gross * getPlatformFeePercent(gross) / 100).toFixed(2));
+      }, 0);
+      const netEarnings = Math.round((totalRevenue - totalPlatformFees) * 100) / 100;
       const avgOrderValue = allOrders.length > 0 ? totalRevenue / allOrders.length : 0;
       const customerMetrics = {
         newCustomers,
@@ -19468,6 +19473,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         revenueTrend: { daily: dailyRevenue, weekly: weeklyRevenue, monthly: monthlyRevenue },
         totalOrders: allOrders.length,
         totalRevenue: Math.round(totalRevenue * 100) / 100,
+        totalPlatformFees: Math.round(totalPlatformFees * 100) / 100,
+        netEarnings,
         eventFeeMetrics,
       });
     } catch (error) {
