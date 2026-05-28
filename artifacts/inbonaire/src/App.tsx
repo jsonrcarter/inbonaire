@@ -9,6 +9,7 @@ import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
 import { PwaInstallBanner } from '@/components/pwa-install-banner';
 import { CookieConsentBanner } from '@/components/cookie-consent-banner';
+import { TermsReacceptModal } from '@/components/terms-reaccept-modal';
 
 class GlobalErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -309,6 +310,7 @@ export default function App() {
                             <Toaster />
                             <PwaInstallBanner />
                             <CookieConsentBanner />
+                            <TermsReacceptModal />
                             </div>
                           </Router>
                           </WebSocketProvider>

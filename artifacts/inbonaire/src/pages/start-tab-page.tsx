@@ -10,6 +10,7 @@ import { Loader2, Store, Users, CheckCircle, ArrowRight } from "lucide-react";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { AppHeader } from "@/components/app-header";
 import { useLanguage } from "@/hooks/use-language";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export default function StartTabPage() {
   const { businessId } = useParams<{ businessId: string }>();
@@ -17,6 +18,13 @@ export default function StartTabPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const { t } = useLanguage();
+
+  useDocumentMeta({
+    title: 'Group Pool — inBonaire',
+    description: 'Join or create a group pool on inBonaire. Split bills, share costs, and coordinate group payments with friends in Bonaire.',
+    ogUrl: 'https://inbonaire.com/start-tab',
+    canonicalUrl: 'https://inbonaire.com/start-tab',
+  });
   const [createdPool, setCreatedPool] = useState<any>(null);
   const [showPoolWindow, setShowPoolWindow] = useState(false);
 

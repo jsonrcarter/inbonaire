@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──────────────────────────────────────────────────────
+
+    // True when the caller is authenticated via Firebase Auth.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // True when the caller's Firebase UID matches the document's userId field.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // True when the caller has the SUPERADMIN or ADMIN role claim set by the
+    // server-side Admin SDK (set via setCustomUserClaims).
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.role == 'SUPERADMIN' ||
+         request.auth.token.role == 'ADMIN');
+    }
+
+    // True when the caller has SUPPORT role or higher.
+    function isSupportOrAbove() {
+      return isAuthenticated() &&
+        (request.auth.token.role == 'SUPERADMIN' ||
+         request.auth.token.role == 'ADMIN' ||
+         request.auth.token.role == 'SUPPORT');
+    }
+
+    // True when the caller is the ownerId of the given business document.
+    function isBusinessOwner(businessId) {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    // True when the caller is a participant in the given conversation.
+    function isConversationParticipant(conversationId) {
+      return isAuthenticated() &&
+        request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+    }
+
+    // ── Sync collections (written exclusively by the server Admin SDK) ────────
+
+    // Business data — all writes come from the Admin SDK; consumers may read.
+    match /businesses/{businessId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Individual business document sub-collections.
+    match /businesses/{businessId}/{subCollection}/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Orders — only the owning user or an admin may read; only server writes.
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isSupportOrAbove());
+      allow write: if false;
+    }
+
+    // Wallet transactions — owner or admin reads only.
+    match /walletTransactions/{txId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isSupportOrAbove());
+      allow write: if false;
+    }
+
+    // Payments — owner or admin reads only.
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isSupportOrAbove());
+      allow write: if false;
+    }
+
+    // Security audit logs — admin-only; never client-writable.
+    match /securityAuditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── Real-time presence / chat (client-writable, scoped to owner) ─────────
+
+    // User presence — each user may only write their own presence document.
+    match /presence/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+
+    // Conversations — participants may read; creation and updates go through
+    // the server SDK to avoid spoofing.
+    match /conversations/{conversationId} {
+      allow read: if isAuthenticated() &&
+        (request.auth.uid in resource.data.participantUids || isAdmin());
+      allow write: if false;
+    }
+
+    // Messages inside a conversation — only participants of the parent
+    // conversation may read. Creating a new message is allowed for participants
+    // only, and the message must identify the caller as sender.
+    match /conversations/{conversationId}/messages/{messageId} {
+      allow read: if isConversationParticipant(conversationId) || isAdmin();
+      allow create: if isConversationParticipant(conversationId) &&
+        request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Team chat — only the business owner and admins may read messages directly
+    // from Firestore. All staff access goes through the REST API (which enforces
+    // session-based role checks), so Firestore reads are restricted to the
+    // owner + admin path. All writes are server-only to preserve the audit trail.
+    match /teamChat/{businessId}/messages/{messageId} {
+      allow read: if isAdmin() || isBusinessOwner(businessId);
+      allow write: if false;
+    }
+
+    // ── Community / social (authenticated reads, scoped client writes) ────────
+
+    // Community challenges — public read; write via server only.
+    match /communityChallenges/{challengeId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Challenge comments — authenticated users may read; creating a comment is
+    // allowed when the userId matches the caller.
+    match /communityChallenges/{challengeId}/comments/{commentId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Challenge likes — authenticated users may toggle their own like.
+    match /communityChallenges/{challengeId}/likes/{userId} {
+      allow read: if true;
+      allow write: if isOwner(userId);
+    }
+
+    // Events — public read; write via server only.
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Event ratings — authenticated owner writes their own rating.
+    match /events/{eventId}/ratings/{userId} {
+      allow read: if true;
+      allow write: if isOwner(userId);
+    }
+
+    // ── Pool shares (read by owner and participants, write via server) ─────────
+
+    // Pool share root document — owner and participants may read.
+    match /poolShares/{poolId} {
+      allow read: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid ||
+        request.auth.uid in resource.data.participants ||
+        isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Pool share participants subcollection — the participant themselves or
+    // an admin may read their own entry.
+    match /poolShares/{poolId}/participants/{participantId} {
+      allow read: if isOwner(participantId) || isAdmin();
+      allow write: if false;
+    }
+
+    // ── Notifications (owner-only) ────────────────────────────────────────────
+
+    match /userNotifications/{userId}/notifications/{notifId} {
+      allow read: if isOwner(userId);
+      allow update: if isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow create, delete: if false;
+    }
+
+    // ── Catch-all: deny everything not explicitly matched ─────────────────────
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

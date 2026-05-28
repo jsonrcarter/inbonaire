@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { AppHeader } from "@/components/app-header";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +41,13 @@ export default function WishlistPage() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const { addItem } = useCartStore();
+
+  useDocumentMeta({
+    title: 'My Wishlist',
+    description: 'Your saved items and favourite products from local businesses in Bonaire. Keep track of things you love on inBonaire.',
+    ogUrl: 'https://inbonaire.com/wishlist',
+    canonicalUrl: 'https://inbonaire.com/wishlist',
+  });
 
   const isInBonaire = !!(user && (user.email === 'info@inbonaire.com' || user.username === 'inBonaire'));
 

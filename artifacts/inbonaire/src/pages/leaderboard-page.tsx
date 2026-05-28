@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/hooks/use-language";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 interface LeaderboardEntry {
   id: number;
@@ -59,6 +60,13 @@ export default function LeaderboardPage() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedChallengeId, setSelectedChallengeId] = useState<string>("overall");
   const { t } = useLanguage();
+
+  useDocumentMeta({
+    title: 'Leaderboard',
+    description: 'See who\'s leading the inBonaire community challenges. Earn points, complete local activities, and climb the leaderboard.',
+    ogUrl: 'https://inbonaire.com/leaderboard',
+    canonicalUrl: 'https://inbonaire.com/leaderboard',
+  });
 
   const { data: challenges = [] } = useQuery<ChallengeOption[]>({
     queryKey: ["/api/challenges"],

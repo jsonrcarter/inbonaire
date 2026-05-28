@@ -534,6 +534,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       amountReceived: lastReceiptData.amountReceived,
       change: lastReceiptData.change,
       customerName: lastReceiptData.customerName,
+      logoUrl: business?.logoUrl || undefined,
     });
   };
 

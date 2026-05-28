@@ -18,6 +18,7 @@ import { SubscriptionManagementTab } from "@/components/business/subscription-ma
 import { PayoutAccountCard } from "@/components/business/payout-account-card";
 import { LanguageSelector } from "@/components/language-selector";
 import { BusinessAnalyticsTab, VacationModeControl } from "@/pages/business-dashboard-page";
+import { PosHardwareSettings } from "@/components/pos-hardware-settings";
 import InWallet from "@/components/inwallet";
 import {
   AboutEditor,
@@ -203,6 +204,11 @@ export default function MyBusinessPage() {
                         <VacationModeControl businessId={business?.id} />
                       </CardContent>
                     </Card>
+
+                    <PosHardwareSettings
+                      businessLogoUrl={business?.logoUrl}
+                      businessName={business?.name}
+                    />
 
                     <Card>
                       <CardHeader>

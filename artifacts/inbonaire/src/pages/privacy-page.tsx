@@ -1,8 +1,15 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { getPrivacyForLocale } from "@/lib/terms-and-conditions";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export default function PrivacyPage() {
+  useDocumentMeta({
+    title: 'Privacy Policy',
+    description: 'Read the inBonaire Privacy Policy. Learn how we collect, use, and protect your personal data in accordance with GDPR and local privacy regulations.',
+    ogUrl: 'https://inbonaire.com/privacy',
+    canonicalUrl: 'https://inbonaire.com/privacy',
+  });
   const { language, t } = useLanguage();
   const doc = getPrivacyForLocale(language);
 

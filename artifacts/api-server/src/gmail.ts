@@ -268,7 +268,8 @@ export async function sendOrderReceiptEmail(
     createdAt?: Date | string | null;
   },
   businessName: string,
-  customerName: string
+  customerName: string,
+  businessLogoUrl?: string | null
 ): Promise<boolean> {
   const subject = `Your inBonaire Order Receipt — #${order.orderNumber}`;
   const orderDate = order.createdAt
@@ -307,6 +308,12 @@ export async function sendOrderReceiptEmail(
     extraRows += `<tr><td colspan="3" style="padding: 4px 12px; text-align: right; color: #666;">Tip</td><td style="padding: 4px 12px; text-align: right;">$${tip}</td></tr>`;
   }
 
+  const businessLogoHtml = businessLogoUrl
+    ? `<div style="text-align: center; margin-bottom: 16px;">
+         <img src="${businessLogoUrl}" alt="${businessName}" style="max-height: 64px; max-width: 160px; object-fit: contain; border-radius: 6px;" />
+       </div>`
+    : '';
+
   const htmlBody = `
     <!DOCTYPE html>
     <html>
@@ -321,6 +328,7 @@ export async function sendOrderReceiptEmail(
       </div>
 
       <div style="background-color: #f9fafb; border-radius: 8px; padding: 24px; margin-bottom: 20px;">
+        ${businessLogoHtml}
         <h2 style="color: #1f2937; margin-top: 0;">Thank you, ${customerName || 'there'}!</h2>
         <p>Your order from <strong>${businessName}</strong> has been completed.</p>
 

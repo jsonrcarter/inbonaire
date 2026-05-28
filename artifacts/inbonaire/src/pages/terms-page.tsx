@@ -1,8 +1,15 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { getTermsForLocale } from "@/lib/terms-and-conditions";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export default function TermsPage() {
+  useDocumentMeta({
+    title: 'Terms & Conditions',
+    description: 'Read the inBonaire Terms and Conditions. Understand your rights and obligations when using our local marketplace platform in Bonaire.',
+    ogUrl: 'https://inbonaire.com/terms',
+    canonicalUrl: 'https://inbonaire.com/terms',
+  });
   const { language, t } = useLanguage();
   const doc = getTermsForLocale(language);
 

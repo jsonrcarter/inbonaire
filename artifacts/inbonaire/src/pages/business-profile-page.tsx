@@ -27,6 +27,9 @@ import {
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
+import { buildBusinessJsonLd } from "@/lib/json-ld";
 
 export default function BusinessProfilePage() {
   const { user } = useAuth();
@@ -55,6 +58,36 @@ export default function BusinessProfilePage() {
 
   const businessId = businessData?.business?.id;
   const businessType = businessData?.business?.businessType;
+  const biz = businessData?.business;
+
+  useDocumentMeta({
+    title: biz?.name ? `${biz.name} — Business Profile` : 'Business Profile',
+    description: biz?.description || `Manage your business profile on inBonaire — update hours, menu, gallery and more.`,
+    ogImage: biz?.logoUrl || biz?.imageUrl || undefined,
+    ogUrl: biz?.id ? `https://inbonaire.com/business/${biz.id}` : undefined,
+    ogType: 'business.business',
+    canonicalUrl: biz?.id ? `https://inbonaire.com/business/${biz.id}` : undefined,
+  });
+
+  useJsonLd(
+    biz
+      ? buildBusinessJsonLd({
+          id: biz.id,
+          name: biz.name,
+          description: biz.description,
+          address: biz.address,
+          phone: biz.phone,
+          website: biz.website,
+          email: biz.email,
+          logoUrl: biz.logoUrl,
+          imageUrl: biz.imageUrl,
+          latitude: biz.latitude,
+          longitude: biz.longitude,
+          businessType: biz.businessType,
+          operatingHours: biz.operatingHours,
+        })
+      : null
+  );
 
   const { data: menuItems = [] } = useQuery<any[]>({
     queryKey: ['/api/menu-items', businessId],

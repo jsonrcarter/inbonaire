@@ -542,6 +542,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GDPR data export — returns a JSON snapshot of all personal data for the authenticated user
+  app.get("/api/users/me/data-export", authMiddleware, async (req, res) => {
+    try {
+      const user = req.user!;
+      const userId = user.id;
+
+      const [
+        profile,
+        orders,
+        wishlists,
+        reviews,
+        notifications,
+        poolShares,
+        bookings,
+        messages,
+        walletTxs,
+      ] = await Promise.all([
+        storage.getUser(userId),
+        storage.getOrdersByUserId(userId).catch(() => []),
+        storage.getWishlistsByUser(userId).catch(() => []),
+        storage.getReviewsByUser(userId).catch(() => []),
+        storage.getUserNotifications(userId).catch(() => []),
+        storage.getPoolSharesByUser(userId).catch(() => []),
+        storage.getBookingsByCustomer(userId).catch(() => []),
+        storage.getMessagesByRecipient(userId, 200).catch(() => []),
+        storage.getWalletTransactionsByUser(userId).catch(() => []),
+      ]);
+
+      const exportData = {
+        exportedAt: new Date().toISOString(),
+        profile: profile ? {
+          id: profile.id,
+          username: profile.username,
+          email: profile.email,
+          fullName: profile.fullName,
+          phone: profile.phone,
+          role: profile.role,
+          createdAt: profile.createdAt,
+          termsAcceptedAt: profile.termsAcceptedAt,
+          termsVersionAccepted: profile.termsVersionAccepted,
+        } : null,
+        orders: (orders as any[]).map((o: any) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          totalAmount: o.totalAmount,
+          createdAt: o.createdAt,
+        })),
+        bookings: (bookings as any[]).map((b: any) => ({
+          id: b.id,
+          serviceType: b.serviceType,
+          status: b.status,
+          scheduledDate: b.scheduledDate,
+          createdAt: b.createdAt,
+        })),
+        messages: (messages as any[]).map((m: any) => ({
+          id: m.id,
+          senderId: m.senderId,
+          message: m.message ? m.message.slice(0, 200) : null,
+          timestamp: m.createdAt || m.timestamp,
+        })),
+        walletTransactions: (walletTxs as any[]).map((w: any) => ({
+          id: w.id,
+          type: w.type,
+          amount: w.amount,
+          description: w.description,
+          createdAt: w.createdAt,
+        })),
+        wishlists: (wishlists as any[]).map((w: any) => ({ id: w.id, productId: w.productId, createdAt: w.createdAt })),
+        reviews: (reviews as any[]).map((r: any) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt })),
+        notifications: (notifications as any[]).map((n: any) => ({ id: n.id, message: n.message, createdAt: n.createdAt })),
+        poolShares: (poolShares as any[]).map((p: any) => ({ id: p.id, status: p.status, createdAt: p.createdAt })),
+      };
+
+      logSecurityEvent('gdpr.data_export', {
+        event: 'GDPR_DATA_EXPORT',
+        userId,
+        ip: req.ip,
+      });
+
+      res.setHeader('Content-Disposition', `attachment; filename="inbonaire-data-export-${userId}-${Date.now()}.json"`);
+      res.setHeader('Content-Type', 'application/json');
+      res.json(exportData);
+    } catch (error) {
+      logRouteError('Error generating GDPR data export', error, req);
+      res.status(500).json({ error: 'Failed to generate data export' });
+    }
+  });
+
   app.post("/api/pool-shares/sync", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
@@ -1390,9 +1479,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         event: 'EMAIL_VERIFICATION_COMPLETED',
         userId: user.id,
         email: user.email,
+        role: user.role,
         ip: req.ip,
       });
-      res.redirect(`/auth?verified=true`);
+      const accountTypeParam = user.role === 'BUSINESS' ? '&accountType=BUSINESS' : '';
+      res.redirect(`/auth?verified=true${accountTypeParam}`);
     } catch (error: any) {
       logRouteError('Error verifying email token', error, req);
       res.status(500).json({ error: 'Failed to verify email' });
@@ -21511,9 +21602,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
+      const rawBodyForHash = (req as any).rawBody || JSON.stringify(req.body);
+      logSecurityEvent('payment.webhook_processed', {
+        event: 'PAYMENT_WEBHOOK_PROCESSED',
+        provider: 'sentoo',
+        transactionId,
+        eventType: status,
+        payloadHash: createHash('sha256').update(rawBodyForHash).digest('hex'),
+        result: 'success',
+        affectedUserId: req.body.userId ? parseInt(req.body.userId) : null,
+        affectedOrderId: req.body.orderId ? parseInt(req.body.orderId) : null,
+        ip: req.ip,
+      });
+
       res.sendStatus(200);
     } catch (error) {
       logRouteError('Sentoo webhook error', error, req);
+      logSecurityEvent('payment.webhook_error', {
+        event: 'PAYMENT_WEBHOOK_ERROR',
+        provider: 'sentoo',
+        result: 'error',
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.sendStatus(500);
     }
   });
@@ -21552,6 +21663,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         clientRef: clientReferenceInformation?.code,
       });
 
+      let cxAuditOrderId: number | null = null;
+      let cxAuditUserId: number | null = null;
+
       if (status === 'AUTHORIZED' || status === 'COMPLETED') {
         const orderId = clientReferenceInformation?.code
           ? String(clientReferenceInformation.code).replace(/^inbonaire_/, '')
@@ -21578,6 +21692,9 @@ The image must be print-ready and commercially polished. Do not include any spel
                 ));
               logger.info(`CXPay webhook: marked order #${order.id} as PAID`);
             });
+
+            cxAuditOrderId = order.id;
+            cxAuditUserId = order.userId ?? null;
 
             if (order.userId) {
               sendPaymentConfirmationNotification(
@@ -21618,6 +21735,9 @@ The image must be print-ready and commercially polished. Do not include any spel
               logger.info(`CXPay webhook: marked order #${order.id} as FAILED / CANCELLED`);
             });
 
+            cxAuditOrderId = order.id;
+            cxAuditUserId = order.userId ?? null;
+
             if (order.userId) {
               sendNotificationToUser(
                 order.userId,
@@ -21630,9 +21750,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
+      const rawBodyForHashCx = (req as any).rawBody || JSON.stringify(req.body);
+      logSecurityEvent('payment.webhook_processed', {
+        event: 'PAYMENT_WEBHOOK_PROCESSED',
+        provider: 'cxpay',
+        transactionId: req.body.id || req.body.transactionId,
+        eventType: req.body.type || req.body.status,
+        payloadHash: createHash('sha256').update(rawBodyForHashCx).digest('hex'),
+        orderId: cxAuditOrderId,
+        userId: cxAuditUserId,
+        result: status === 'AUTHORIZED' || status === 'COMPLETED' ? 'success' : 'declined',
+        ip: req.ip,
+      });
+
       res.sendStatus(200);
     } catch (error) {
       logRouteError('CXPay webhook error', error, req);
+      logSecurityEvent('payment.webhook_error', {
+        event: 'PAYMENT_WEBHOOK_ERROR',
+        provider: 'cxpay',
+        result: 'error',
+        error: error instanceof Error ? error.message : String(error),
+        ip: req.ip,
+      });
       res.sendStatus(500);
     }
   });
@@ -22625,6 +22765,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (customer?.email) {
             const biz = updatedOrder.businessId ? await storage.getBusiness(updatedOrder.businessId) : null;
             const bizName = biz?.name || 'Business';
+            const bizLogoUrl = (biz as any)?.logoUrl || null;
             const customerName = customer.fullName || customer.username || 'Customer';
             sendOrderReceiptEmail(customer.email, {
               id: updatedOrder.id,
@@ -22639,7 +22780,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               paymentMethod: (updatedOrder as any).paymentMethod,
               serviceType: (updatedOrder as any).serviceType,
               createdAt: (updatedOrder as any).createdAt,
-            }, bizName, customerName).catch(emailErr => {
+            }, bizName, customerName, bizLogoUrl).catch(emailErr => {
               logger.error('Failed to send order receipt email:', emailErr);
             });
           }
@@ -26756,6 +26897,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       const appliedStatus = action === 'suspend' ? 'SUSPENDED' : action === 'flag' ? 'FLAGGED' : null;
+      await logSuperadminBusinessEdit(req, businessId, business.name, `SUPPORT_BUSINESS_${action.toUpperCase()}`, {
+        previousStatus: business.status,
+        newStatus: appliedStatus ?? business.status,
+        note: note || null,
+        performedByRole: (req.user as any)?.role ?? 'SUPPORT',
+      });
+
       res.json({ success: true, action, businessId, note: auditNote, newStatus: appliedStatus });
     } catch (error: any) {
       logRouteError('Error applying business action', error, req);
@@ -27754,6 +27902,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.id);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
+      const businessBeforeApprove = await storage.getBusiness(businessId);
       await storage.approveBusiness(businessId);
       
       await storage.logAdminActivity({
@@ -27761,6 +27910,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         action: 'BUSINESS_APPROVED',
         targetType: 'BUSINESS',
         targetId: businessId
+      });
+
+      await logSuperadminBusinessEdit(req, businessId, businessBeforeApprove?.name || '', 'ADMIN_BUSINESS_APPROVED', {
+        previousStatus: businessBeforeApprove?.status || 'PENDING',
+        newStatus: 'APPROVED',
       });
 
       res.json({ success: true });
@@ -27776,6 +27930,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
 
+      const businessBeforeReject = await storage.getBusiness(businessId);
       await storage.rejectBusiness(businessId, reason || 'Did not meet requirements');
       
       await storage.logAdminActivity({
@@ -27784,6 +27939,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         targetType: 'BUSINESS',
         targetId: businessId,
         details: { reason }
+      });
+
+      await logSuperadminBusinessEdit(req, businessId, businessBeforeReject?.name || '', 'ADMIN_BUSINESS_REJECTED', {
+        previousStatus: businessBeforeReject?.status || 'PENDING',
+        newStatus: 'REJECTED',
+        reason: reason || 'Did not meet requirements',
       });
 
       res.json({ success: true });

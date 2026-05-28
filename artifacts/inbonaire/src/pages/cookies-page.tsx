@@ -1,10 +1,19 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { getCookiesForLocale } from "@/lib/terms-and-conditions";
+import { CookiePreferencesButton } from "@/components/cookie-consent-banner";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export default function CookiesPage() {
   const { language, t } = useLanguage();
   const doc = getCookiesForLocale(language);
+
+  useDocumentMeta({
+    title: 'Cookie Policy',
+    description: 'Learn how inBonaire uses cookies and tracking technologies. Manage your cookie preferences for analytics, marketing, and essential functionality.',
+    ogUrl: 'https://inbonaire.com/cookies',
+    canonicalUrl: 'https://inbonaire.com/cookies',
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -42,13 +51,16 @@ export default function CookiesPage() {
 
         <div className="mt-12 pt-8 border-t border-border flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} inBonaire B.V. — Bonaire, Caribbean Netherlands</span>
-          <div className="flex gap-4">
+          <div className="flex gap-4 flex-wrap">
             <Link href="/terms" style={{ color: "#C9943A", fontWeight: 600 }}>
               {t('legal.termsOfService', 'Terms & Conditions')}
             </Link>
             <Link href="/privacy" style={{ color: "#C9943A", fontWeight: 600 }}>
-              {t('legal.privacyPolicy', 'Privacy Policy')} →
+              {t('legal.privacyPolicy', 'Privacy Policy')}
             </Link>
+            <CookiePreferencesButton style={{ color: "#C9943A", fontWeight: 600, background: "none", border: "none", cursor: "pointer", fontSize: "inherit", padding: 0 }}>
+              {t('cookies.managePreferences', 'Manage Cookie Preferences')}
+            </CookiePreferencesButton>
           </div>
         </div>
       </div>

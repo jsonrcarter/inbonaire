@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation, Link } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -61,6 +62,13 @@ type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
 
 export default function AuthPage() {
+  useDocumentMeta({
+    title: 'Sign In or Register',
+    description: 'Log in or create your inBonaire account to order food, shop local, and explore Bonaire\'s best businesses and events.',
+    ogUrl: 'https://inbonaire.com/auth',
+    canonicalUrl: 'https://inbonaire.com/auth',
+  });
+
   const { user, loginMutation, registerMutation } = useAuth();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
@@ -83,13 +91,19 @@ export default function AuthPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('verified') === 'true') {
+      const isBusiness = params.get('accountType') === 'BUSINESS';
+      window.history.replaceState({}, '', '/auth');
+      if (isBusiness) {
+        setActiveTab("login");
+      }
       setTimeout(() => {
         toast({
           title: "Email Verified!",
-          description: "Your email address has been successfully verified. You can now log in.",
+          description: isBusiness
+            ? "Your email is verified. Please log in below to access your business dashboard."
+            : "Your email address has been successfully verified. You can now log in.",
         });
-      }, 500);
-      window.history.replaceState({}, '', '/auth');
+      }, 300);
     }
   }, []);
 

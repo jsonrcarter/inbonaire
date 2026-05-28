@@ -10,6 +10,7 @@ import { Loader2, Users, ShoppingBag, Check, AlertCircle } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export default function PoolJoinPage() {
   const [, params] = useRoute("/pool/:code");
@@ -17,6 +18,13 @@ export default function PoolJoinPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const poolCode = params?.code || "";
+
+  useDocumentMeta({
+    title: 'Join Pool Share',
+    description: 'Join a shared payment pool on inBonaire — split bills with friends and family easily.',
+    ogUrl: 'https://inbonaire.com/pool',
+    canonicalUrl: 'https://inbonaire.com/pool',
+  });
   const [showPoolWindow, setShowPoolWindow] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [joined, setJoined] = useState(false);

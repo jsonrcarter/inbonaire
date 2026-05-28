@@ -4645,6 +4645,34 @@ export default function ProfilePage() {
                 <Separator />
 
                 <Button
+                  variant="outline"
+                  className="w-full justify-start text-left"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch('/api/users/me/data-export', { credentials: 'include' });
+                      if (!res.ok) throw new Error('Export failed');
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `inbonaire-data-export-${Date.now()}.json`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                    } catch {
+                      toast({ title: 'Export failed', description: 'Could not download your data. Please try again.', variant: 'destructive' });
+                    }
+                  }}
+                  data-testid="button-data-export"
+                >
+                  <Download className="mr-2 h-4 w-4" />
+                  {t('settings.downloadMyData', 'Download My Data')}
+                </Button>
+
+                <Separator />
+
+                <Button
                   variant="destructive"
                   className="w-full justify-start text-left"
                   onClick={() => {
