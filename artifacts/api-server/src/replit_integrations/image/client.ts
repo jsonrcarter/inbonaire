@@ -8,9 +8,14 @@ export const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+// Direct OpenAI client for image generation (gpt-image-2 requires direct API access)
+const openaiDirect = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+
 /**
  * Generate an image and return as Buffer.
- * Uses Flux model via Replicate API if configured, otherwise falls back to DALL-E 3.
+ * Uses Flux model via Replicate API if configured, otherwise falls back to gpt-image-2.
  */
 export async function generateImageBuffer(
   prompt: string,
@@ -21,14 +26,14 @@ export async function generateImageBuffer(
     try {
       return await generateWithFlux(prompt, size);
     } catch (error) {
-      logger.warn("Flux generation failed, falling back to DALL-E 3", { error: String(error) });
-      // Fall through to DALL-E fallback
+      logger.warn("Flux generation failed, falling back to gpt-image-2", { error: String(error) });
+      // Fall through to gpt-image-2 fallback
     }
   }
 
-  // Fallback to DALL-E 3 via OpenAI/Replit AI Integrations
-  const response = await openai.images.generate({
-    model: "gpt-image-1",
+  // Fallback to gpt-image-2 via direct OpenAI API
+  const response = await openaiDirect.images.generate({
+    model: "gpt-image-2",
     prompt,
     size,
   });
@@ -106,7 +111,7 @@ async function generateWithFlux(
 
 /**
  * Edit/combine multiple images into a composite.
- * Uses gpt-image-1 model via Replit AI Integrations.
+ * Uses gpt-image-2 model via direct OpenAI API.
  */
 export async function editImages(
   imageFiles: string[],
@@ -121,8 +126,8 @@ export async function editImages(
     )
   );
 
-  const response = await openai.images.edit({
-    model: "gpt-image-1",
+  const response = await openaiDirect.images.edit({
+    model: "gpt-image-2",
     image: images,
     prompt,
   });
