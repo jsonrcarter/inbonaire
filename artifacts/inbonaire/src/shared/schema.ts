@@ -925,6 +925,7 @@ export const businessServices = pgTable("business_services", {
   imageUrl: text("image_url"),
   requestCount: integer("request_count").default(0), // Tracks total times this service has been requested (for automatic Popular tag)
   isPopular: boolean("is_popular").default(false), // System-controlled Popular indicator
+  category: varchar("category", { length: 100 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

@@ -116,6 +116,7 @@ interface BusinessService {
   isActive: boolean;
   requiresPayment: boolean;
   maxCapacity: number;
+  category: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -344,6 +344,9 @@ export default function TeamsDashboardPage() {
       portalErrorObj.message.includes('403') ||
       portalErrorObj.message.toLowerCase().includes('authentication') ||
       portalErrorObj.message.toLowerCase().includes('not clocked') ||
+      portalErrorObj.message.toLowerCase().includes('clock-in') ||
+      portalErrorObj.message.toLowerCase().includes('clock in') ||
+      portalErrorObj.message.toLowerCase().includes('active clock') ||
       portalErrorObj.message.toLowerCase().includes('unauthorized')
     ))
   );

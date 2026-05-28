@@ -30313,7 +30313,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   });
 
   // Get employee's schedule
-  app.get('/api/teams/my-schedule', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+  app.get('/api/teams/my-schedule', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
       const schedules = await db.select().from(employeeSchedules).where(eq(employeeSchedules.employeeId, userId));
@@ -30593,7 +30593,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     return totalHours;
   }
 
-  app.get('/api/teams/my-employments', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+  app.get('/api/teams/my-employments', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
       const employments = await storage.getEmployeesByUserId(userId);
@@ -30768,7 +30768,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  app.get('/api/teams/time-off', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+  app.get('/api/teams/time-off', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
 
