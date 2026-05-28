@@ -50,7 +50,7 @@ inBonaire is a local marketplace and community platform for the island of Bonair
 ## Account ID Rules
 
 - Account ID is the **public-facing identifier** shown on profiles, QR codes, and search results. It is a numeric string, 1–6 digits, separate from the internal database row ID.
-- Users may pick their own ID or use the random generator (suggests from the lowest 700 available numbers: 102–801, skipping 666/777).
+- Users may pick their own ID or use the random generator (suggests a 5–6 digit number from 10000–999999, well clear of the reserved low range).
 - **Reserved ranges** (only SUPERADMIN may assign these; regular registration is blocked):
   - -2 through 101 inclusive
   - Specific numbers: 666, 777, 1134

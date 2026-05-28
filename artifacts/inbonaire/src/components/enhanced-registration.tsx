@@ -78,7 +78,7 @@ const languages = [
 
 // Step schemas
 const step1Schema = z.object({
-  accountId: z.string().max(6, "Account ID must be at most 6 digits").regex(/^\d{1,6}$/, "Account ID must be 1–6 digits").optional().or(z.literal("")),
+  accountId: z.string().regex(/^\d{1,6}$/, "Account ID must be 1–6 digits").optional().or(z.literal("")),
   username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username must be less than 20 characters"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -164,14 +164,13 @@ export default function EnhancedRegistration({
   const accountIdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const generateRandomAccountId = () => {
-    // Pick from the lowest 700 available numbers (102–801, skipping reserved 666 and 777)
-    const reserved = new Set([666, 777, 1134]);
+    // Pick a 5–6 digit number (10000–999999), skipping reserved 666, 777, 1134 (naturally out of range)
     let id: number;
     let attempts = 0;
     do {
-      id = Math.floor(Math.random() * 700) + 102; // 102 – 801
+      id = Math.floor(Math.random() * 990000) + 10000; // 10000 – 999999
       attempts++;
-    } while (reserved.has(id) && attempts < 100);
+    } while ((id === 666 || id === 777 || id === 1134) && attempts < 100);
     return id.toString();
   };
 
