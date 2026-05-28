@@ -32576,6 +32576,22 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Public endpoint: returns booked date ranges for a specific rental listing (no auth required)
+  app.get("/api/rental-listings/:id/booked-dates", async (req, res) => {
+    try {
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) return res.status(400).json({ error: "Invalid listing ID" });
+      const bookings = await storage.getRentalBookingsByListing(listingId);
+      const dates = bookings
+        .filter(b => !(["CANCELLED", "REJECTED"] as string[]).includes(b.status as string))
+        .map(b => ({ startDate: b.startDate, endDate: b.endDate }));
+      res.json(dates);
+    } catch (error) {
+      logRouteError("Error fetching booked dates for rental listing", error, req);
+      res.status(500).json({ error: "Failed to fetch booked dates" });
+    }
+  });
+
   // ============ RENTAL BOOKINGS ============
 
   app.get("/api/rental-bookings/my", authMiddleware, async (req, res) => {

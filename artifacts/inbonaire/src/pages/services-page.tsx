@@ -1,5 +1,5 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
@@ -62,7 +62,6 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
-import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { ViewServicesPopup } from "@/components/view-services-popup";
 
@@ -182,7 +181,6 @@ export default function ServicesPage() {
   const [lightboxPhotos, setLightboxPhotos] = useState<string[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [selectedRental, setSelectedRental] = useState<any>(null);
 
   // Clear business context and track pool payments on services page
   useCartVisibility({ isBusinessPage: false });
@@ -640,56 +638,6 @@ export default function ServicesPage() {
     }
 
     navigate("/business-dashboard");
-  };
-
-  const contactProviderMutation = useMutation({
-    mutationFn: async ({ recipientId, content }: { recipientId: number; content: string }) => {
-      return apiRequest("POST", "/api/messages", { recipientId, content });
-    },
-    onSuccess: (_data, variables) => {
-      toast({
-        title: t('services.contactRequestSent'),
-        description: t('services.contactRequestDesc'),
-      });
-      setSelectedRental(null);
-      navigate(`/chat?userId=${variables.recipientId}`);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: t('common.error'),
-        description: getUserFriendlyErrorMessage(error),
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleContactProvider = () => {
-    if (!user) {
-      toast({
-        title: t('services.loginRequired'),
-        description: t('services.loginToContact'),
-        variant: "destructive",
-      });
-      navigate("/auth");
-      return;
-    }
-
-    if (!selectedRental) return;
-
-    const recipientId = selectedRental.ownerId || selectedRental.userId || selectedRental.businessId;
-    if (!recipientId) {
-      toast({
-        title: t('common.error'),
-        description: "Unable to contact this provider. No owner information available.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    contactProviderMutation.mutate({
-      recipientId,
-      content: `Hi, I'm interested in your rental: ${selectedRental.title}. Could you provide more details?`,
-    });
   };
 
   return (
@@ -1594,78 +1542,6 @@ export default function ServicesPage() {
           <ArrowUp className="h-5 w-5" />
         </Button>
       )}
-
-      {/* Rental Detail Popup */}
-      <Dialog open={!!selectedRental} onOpenChange={(open) => !open && setSelectedRental(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{selectedRental?.title}</DialogTitle>
-          </DialogHeader>
-          {selectedRental && (
-            <div className="space-y-4">
-              <div className="aspect-video rounded-lg overflow-hidden">
-                <img 
-                  src={selectedRental.imageUrl} 
-                  alt={selectedRental.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xl text-green-600">{selectedRental.price}</span>
-                <Badge className={cn(
-                  selectedRental.available ? "bg-green-500" : "bg-orange-500"
-                )}>
-                  {selectedRental.available ? "Available" : selectedRental.type === 'housing' ? "Rented" : "Unavailable"}
-                </Badge>
-              </div>
-              
-              <div>
-                <h4 className="font-medium text-sm mb-2">Features</h4>
-                <div className="flex flex-wrap gap-2">
-                  {selectedRental.features?.map((f: string, i: number) => (
-                    <span key={i} className="text-sm px-2 py-1 bg-muted rounded">{f}</span>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="flex items-center text-muted-foreground">
-                <MapPin className="mr-2 h-4 w-4" />
-                <span>{selectedRental.location}</span>
-              </div>
-              
-              {selectedRental.type === 'vehicle' && (
-                <div className="pt-2 border-t">
-                  <h4 className="font-medium text-sm mb-2">Availability</h4>
-                  <p className="text-sm text-muted-foreground">Contact the provider for booking details and availability calendar.</p>
-                </div>
-              )}
-              
-              {selectedRental.type === 'housing' && (
-                <div className="pt-2 border-t">
-                  <h4 className="font-medium text-sm mb-2">Rental Terms</h4>
-                  <p className="text-sm text-muted-foreground">Contact the property owner for lease terms and viewing appointments.</p>
-                </div>
-              )}
-              
-              <Button 
-                className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white" 
-                onClick={handleContactProvider}
-                disabled={contactProviderMutation.isPending}
-              >
-                {contactProviderMutation.isPending ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Sending...
-                  </span>
-                ) : (
-                  'Contact Provider'
-                )}
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* View Services Popup */}
       <ViewServicesPopup

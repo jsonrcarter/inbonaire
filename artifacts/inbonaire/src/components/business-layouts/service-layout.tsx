@@ -242,12 +242,16 @@ export function ServiceLayout({
   });
 
   const { data: bookings = [] } = useQuery<any[]>({
-    queryKey: ["/api/rental-bookings", { businessId: business.id }],
-    enabled: !!business.id,
+    queryKey: ["/api/rental-listings", selectedRental?.id, "booked-dates"],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-listings/${selectedRental!.id}/booked-dates`);
+      if (!res.ok) throw new Error("Failed to fetch booked dates");
+      return res.json();
+    },
+    enabled: !!selectedRental?.id,
   });
 
   const bookedDates = bookings
-    .filter(b => b.status !== 'CANCELLED' && b.status !== 'REJECTED')
     .map(b => ({
       start: new Date(b.startDate),
       end: new Date(b.endDate)

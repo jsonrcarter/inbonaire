@@ -462,6 +462,7 @@ export interface IStorage {
   deleteRentalListing(id: number): Promise<void>;
   getRentalBookingsByUser(userId: number): Promise<RentalBooking[]>;
   getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]>;
+  getRentalBookingsByListing(listingId: number): Promise<RentalBooking[]>;
   getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]>;
   getRentalBooking(id: number): Promise<RentalBooking | undefined>;
   createRentalBooking(booking: InsertRentalBooking): Promise<RentalBooking>;
@@ -8184,6 +8185,10 @@ export class DatabaseStorage {
 
   async getRentalBookingsByBusiness(businessId: number): Promise<RentalBooking[]> {
     return await db.select().from(rentalBookings).where(eq(rentalBookings.businessId, businessId)).orderBy(desc(rentalBookings.createdAt));
+  }
+
+  async getRentalBookingsByListing(listingId: number): Promise<RentalBooking[]> {
+    return await db.select().from(rentalBookings).where(eq(rentalBookings.rentalListingId, listingId)).orderBy(desc(rentalBookings.createdAt));
   }
 
   async getRentalBookings(businessId?: number, userId?: number, status?: string): Promise<RentalBooking[]> {
