@@ -19264,6 +19264,25 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (startDate && isNaN(startDate.getTime())) return res.status(400).json({ error: 'Invalid startDate' });
       if (endDate && isNaN(endDate.getTime())) return res.status(400).json({ error: 'Invalid endDate' });
 
+      // Comparison period: explicit params or auto-computed prior equivalent period
+      let compareStart: Date | null = req.query.compareStart ? new Date(req.query.compareStart as string) : null;
+      let compareEnd: Date | null = req.query.compareEnd ? new Date(req.query.compareEnd as string) : null;
+      if (compareStart && isNaN(compareStart.getTime())) compareStart = null;
+      if (compareEnd && isNaN(compareEnd.getTime())) compareEnd = null;
+      if (!compareStart && !compareEnd) {
+        const now = new Date();
+        if (startDate && endDate) {
+          // Shift by the same duration
+          const durMs = endDate.getTime() - startDate.getTime() + 86400000;
+          compareEnd = new Date(startDate.getTime() - 1);
+          compareStart = new Date(compareEnd.getTime() - durMs + 1);
+        } else {
+          // Default: last calendar month
+          compareStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+          compareEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+        }
+      }
+
       let allOrders = await storage.getOrdersByBusinessId(businessId);
       if (startDate) {
         allOrders = allOrders.filter((o: any) => new Date(o.createdAt) >= startDate);
@@ -19463,6 +19482,35 @@ The image must be print-ready and commercially polished. Do not include any spel
         totalTicketsSold: totalEventTicketsSold,
       };
 
+      // Comparison period aggregation
+      const allOrdersUnfiltered = await storage.getOrdersByBusinessId(businessId);
+      const csEnd = compareEnd ? new Date(compareEnd) : null;
+      if (csEnd) csEnd.setHours(23, 59, 59, 999);
+      const compareOrders = allOrdersUnfiltered.filter((o: any) => {
+        const d = new Date(o.createdAt);
+        if (compareStart && d < compareStart) return false;
+        if (csEnd && d > csEnd) return false;
+        return true;
+      });
+      const cRevenue = compareOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
+      const cFees = compareOrders.reduce((sum: number, o: any) => {
+        const g = parseFloat(o.subtotal || o.totalAmount || 0);
+        return sum + parseFloat((g * getPlatformFeePercent(g) / 100).toFixed(2));
+      }, 0);
+      const cNetEarnings = Math.round((cRevenue - cFees) * 100) / 100;
+      const cAvgOrderValue = compareOrders.length > 0 ? Math.round((cRevenue / compareOrders.length) * 100) / 100 : 0;
+      const cCustomers = new Set(compareOrders.map((o: any) => o.userId).filter(Boolean)).size;
+
+      const comparison = {
+        totalOrders: compareOrders.length,
+        totalRevenue: Math.round(cRevenue * 100) / 100,
+        netEarnings: cNetEarnings,
+        totalCustomers: cCustomers,
+        avgOrderValue: cAvgOrderValue,
+        periodStart: compareStart ? compareStart.toISOString().split('T')[0] : null,
+        periodEnd: compareEnd ? compareEnd.toISOString().split('T')[0] : null,
+      };
+
       res.json({
         topItemsByRevenue,
         topItemsByQuantity,
@@ -19476,6 +19524,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         totalPlatformFees: Math.round(totalPlatformFees * 100) / 100,
         netEarnings,
         eventFeeMetrics,
+        comparison,
       });
     } catch (error) {
       logRouteError('Error fetching business analytics', error, req);

@@ -27,6 +27,26 @@ import { getPlatformFeePercent } from "@shared/pricing";
 
 const COLORS = ['#8884d8', '#82ca9d', '#f97316', '#ff8042', '#0088FE', '#00C49F', '#a855f7', '#ef4444'];
 
+function DeltaBadge({ current, previous, format = 'number', lowerIsBetter = false }: {
+  current: number;
+  previous: number;
+  format?: 'number' | 'currency' | 'percent';
+  lowerIsBetter?: boolean;
+}) {
+  if (previous === 0 && current === 0) return null;
+  const pct = previous === 0 ? (current > 0 ? 100 : 0) : Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+  const isUp = pct >= 0;
+  const isGood = lowerIsBetter ? !isUp : isUp;
+  const absVal = Math.abs(pct);
+  const label = absVal >= 1000 ? '>999%' : `${absVal.toFixed(1)}%`;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded-full ${isGood ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+      {isUp ? <ArrowUp className="h-2.5 w-2.5" /> : <ArrowDown className="h-2.5 w-2.5" />}
+      {label}
+    </span>
+  );
+}
+
 const getOrderFinancials = (order: any) => {
   const grossSales = parseFloat(order.subtotal || order.totalAmount || 0);
   const taxAmount = parseFloat(order.taxAmount || 0);
@@ -93,6 +113,24 @@ export default function BusinessAnalyticsPage() {
     const params = new URLSearchParams();
     if (appliedDateStart) params.set('startDate', appliedDateStart);
     if (appliedDateEnd) params.set('endDate', appliedDateEnd);
+    // Auto-compute comparison period on the client so it's visible to the user
+    if (appliedDateStart && appliedDateEnd) {
+      const start = new Date(appliedDateStart);
+      const end = new Date(appliedDateEnd);
+      const durMs = end.getTime() - start.getTime() + 86400000;
+      const cEnd = new Date(start.getTime() - 1);
+      const cStart = new Date(cEnd.getTime() - durMs + 1);
+      params.set('compareStart', cStart.toISOString().split('T')[0]);
+      params.set('compareEnd', cEnd.toISOString().split('T')[0]);
+    } else {
+      // Default comparison: last calendar month — backend computes this but
+      // we set it explicitly so the query key changes when month rolls over.
+      const now = new Date();
+      const cStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const cEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+      params.set('compareStart', cStart.toISOString().split('T')[0]);
+      params.set('compareEnd', cEnd.toISOString().split('T')[0]);
+    }
     return params.toString();
   }, [appliedDateStart, appliedDateEnd]);
 
@@ -369,6 +407,16 @@ export default function BusinessAnalyticsPage() {
   const returnMetrics = analytics?.returnMetrics || { totalReturns: 0, totalRefundAmount: 0, returnRate: 0, reasonBreakdown: [], resolutionBreakdown: [], topReturnedItems: [] };
   const peakHours = analytics?.peakHours || [];
   const peakDays = analytics?.peakDays || [];
+  const comparison = analytics?.comparison ?? null;
+
+  const comparisonLabel = useMemo(() => {
+    if (!comparison?.periodStart) return 'vs. last month';
+    const start = new Date(comparison.periodStart);
+    const end = comparison.periodEnd ? new Date(comparison.periodEnd) : null;
+    const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (end) return `vs. ${fmt(start)}–${fmt(end)}`;
+    return `vs. ${fmt(start)}`;
+  }, [comparison]);
 
   const customerPieData = [
     { name: 'New Customers', value: customerMetrics.newCustomers },
@@ -452,7 +500,7 @@ export default function BusinessAnalyticsPage() {
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="text-sm text-muted-foreground">Net Earnings</p>
                   {analyticsLoading ? (
                     <div className="h-8 w-24 bg-muted rounded animate-pulse mt-1" />
@@ -461,9 +509,17 @@ export default function BusinessAnalyticsPage() {
                   ) : (
                     <p className="text-2xl font-bold">${(analytics?.netEarnings ?? 0).toFixed(2)}</p>
                   )}
-                  <p className="text-xs text-muted-foreground mt-1">After platform fees{isDateRangeActive ? " · filtered" : ""}</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <p className="text-xs text-muted-foreground">After fees{isDateRangeActive ? " · filtered" : ""}</p>
+                    {!analyticsLoading && !analyticsError && comparison && (
+                      <DeltaBadge current={analytics?.netEarnings ?? 0} previous={comparison.netEarnings} />
+                    )}
+                  </div>
+                  {!analyticsLoading && !analyticsError && comparison && (
+                    <p className="text-xs text-muted-foreground/60 mt-0.5">{comparisonLabel}</p>
+                  )}
                 </div>
-                <DollarSign className="h-8 w-8 text-muted-foreground" />
+                <DollarSign className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
             </CardContent>
           </Card>
@@ -471,7 +527,7 @@ export default function BusinessAnalyticsPage() {
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="text-sm text-muted-foreground">Total Orders</p>
                   {analyticsLoading ? (
                     <div className="h-8 w-16 bg-muted rounded animate-pulse mt-1" />
@@ -480,11 +536,19 @@ export default function BusinessAnalyticsPage() {
                   ) : (
                     <p className="text-2xl font-bold">{analytics?.totalOrders ?? 0}</p>
                   )}
-                  {isDateRangeActive && !analyticsLoading && !analyticsError && (
-                    <p className="text-xs text-muted-foreground mt-1">In selected range</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    {isDateRangeActive && !analyticsLoading && !analyticsError && (
+                      <p className="text-xs text-muted-foreground">In range</p>
+                    )}
+                    {!analyticsLoading && !analyticsError && comparison && (
+                      <DeltaBadge current={analytics?.totalOrders ?? 0} previous={comparison.totalOrders} />
+                    )}
+                  </div>
+                  {!analyticsLoading && !analyticsError && comparison && (
+                    <p className="text-xs text-muted-foreground/60 mt-0.5">{comparisonLabel}</p>
                   )}
                 </div>
-                <ShoppingCart className="h-8 w-8 text-muted-foreground" />
+                <ShoppingCart className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
             </CardContent>
           </Card>
@@ -492,7 +556,7 @@ export default function BusinessAnalyticsPage() {
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="text-sm text-muted-foreground">Customers</p>
                   {analyticsLoading ? (
                     <div className="h-8 w-16 bg-muted rounded animate-pulse mt-1" />
@@ -501,11 +565,19 @@ export default function BusinessAnalyticsPage() {
                   ) : (
                     <p className="text-2xl font-bold">{customerMetrics.totalCustomers}</p>
                   )}
-                  {!analyticsLoading && !analyticsError && (
-                    <p className="text-xs text-muted-foreground mt-1">Avg order ${customerMetrics.avgOrderValue.toFixed(2)}</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    {!analyticsLoading && !analyticsError && (
+                      <p className="text-xs text-muted-foreground">Avg ${customerMetrics.avgOrderValue.toFixed(2)}</p>
+                    )}
+                    {!analyticsLoading && !analyticsError && comparison && (
+                      <DeltaBadge current={customerMetrics.totalCustomers} previous={comparison.totalCustomers} />
+                    )}
+                  </div>
+                  {!analyticsLoading && !analyticsError && comparison && (
+                    <p className="text-xs text-muted-foreground/60 mt-0.5">{comparisonLabel}</p>
                   )}
                 </div>
-                <Users className="h-8 w-8 text-muted-foreground" />
+                <Users className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
             </CardContent>
           </Card>
@@ -513,20 +585,28 @@ export default function BusinessAnalyticsPage() {
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Return Rate</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-muted-foreground">Revenue</p>
                   {analyticsLoading ? (
                     <div className="h-8 w-20 bg-muted rounded animate-pulse mt-1" />
                   ) : analyticsError ? (
                     <p className="text-2xl font-bold text-muted-foreground">—</p>
                   ) : (
-                    <p className="text-2xl font-bold">{returnMetrics.returnRate.toFixed(1)}%</p>
+                    <p className="text-2xl font-bold">${(analytics?.totalRevenue ?? 0).toFixed(2)}</p>
                   )}
-                  {!analyticsLoading && !analyticsError && (
-                    <p className="text-xs text-muted-foreground mt-1">{returnMetrics.totalReturns} returns</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    {!analyticsLoading && !analyticsError && (
+                      <p className="text-xs text-muted-foreground">Gross sales</p>
+                    )}
+                    {!analyticsLoading && !analyticsError && comparison && (
+                      <DeltaBadge current={analytics?.totalRevenue ?? 0} previous={comparison.totalRevenue} />
+                    )}
+                  </div>
+                  {!analyticsLoading && !analyticsError && comparison && (
+                    <p className="text-xs text-muted-foreground/60 mt-0.5">{comparisonLabel}</p>
                   )}
                 </div>
-                <RotateCcw className="h-8 w-8 text-muted-foreground" />
+                <TrendingUp className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
             </CardContent>
           </Card>
