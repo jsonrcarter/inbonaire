@@ -2110,6 +2110,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Email cannot be changed after registration" });
       }
 
+      if (req.body.accountId !== undefined) {
+        return res.status(403).json({ message: "Account ID cannot be changed after registration" });
+      }
+
       const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, phoneNumber, preferredLanguage } = req.body;
 
       const updates: any = {};
