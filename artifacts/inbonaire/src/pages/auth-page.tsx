@@ -248,14 +248,17 @@ export default function AuthPage() {
         const error = await response.json();
         throw new Error(error.message || 'Backend authentication failed');
       }
-      
+
+      const userData = await response.json();
+
       toast({
         title: t('toasts.loginSuccessful'),
         description: `${t('toasts.signedInWith')} Google`,
         variant: "default",
       });
-      
-      window.location.href = '/';
+
+      const businessRoles = ['BUSINESS', 'MANAGER', 'STAFF'];
+      window.location.href = businessRoles.includes(userData?.role) ? '/business-dashboard' : '/';
     } catch (error: any) {
       toast({
         title: t('toasts.loginFailed'),

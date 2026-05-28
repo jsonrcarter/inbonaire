@@ -961,67 +961,119 @@ export default function BusinessDashboardPage() {
         </div>
       );
     }
-    return (
+    {
+      const isNewRegistrant = (() => {
+        if (!user?.createdAt) return false;
+        const created = new Date(user.createdAt).getTime();
+        const thirtyMinutes = 30 * 60 * 1000;
+        return Date.now() - created < thirtyMinutes;
+      })();
+
+      return (
       <div className="min-h-screen bg-background">
         <AppHeader />
         <div className="container mx-auto px-4 py-12 max-w-lg">
           <div className="text-center mb-8">
             <Building2 className="h-14 w-14 mx-auto text-muted-foreground mb-4" />
             <h2 className="text-xl font-semibold mb-2">
-              {t('business.dashboard.noBusinessAccount', 'No Business Account Found')}
+              {isNewRegistrant
+                ? 'One more step — check your email'
+                : t('business.dashboard.noBusinessAccount', 'No Business Account Found')}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {t('business.dashboard.noBusinessExplain', "We couldn't find a business linked to your account.")}
+              {isNewRegistrant
+                ? "We sent a verification link to your inbox. Click it and then log back in to access your dashboard."
+                : t('business.dashboard.noBusinessExplain', "We couldn't find a business linked to your account.")}
             </p>
           </div>
 
           <div className="space-y-3">
-            {/* New registration: still need to verify */}
-            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 text-sm">
-              <p className="font-medium text-amber-800 dark:text-amber-300 mb-1">
-                Just registered? Check your email first
-              </p>
-              <p className="text-amber-700 dark:text-amber-400">
-                If you signed up as a business owner, you need to verify your email before your dashboard is accessible. Check your inbox (and spam folder) for the verification link, then log back in.
-              </p>
-            </div>
+            {isNewRegistrant ? (
+              <>
+                {/* Primary action for new registrants: check email */}
+                <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-5 text-sm">
+                  <p className="font-semibold text-base mb-2 flex items-center gap-2">
+                    <Mail className="h-5 w-5 text-primary" />
+                    Check your inbox
+                  </p>
+                  <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                    <li>Open the verification email from inBonaire</li>
+                    <li>Click the verification link</li>
+                    <li>Come back here and log in — you'll go straight to your dashboard</li>
+                  </ol>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Don't see it? Check your spam or junk folder.
+                  </p>
+                </div>
 
-            {/* Set up a new business */}
-            <button
-              onClick={() => navigate("/business-setup")}
-              className="w-full flex items-center justify-between rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors p-4 text-left"
-            >
-              <div>
-                <p className="font-medium text-sm">
-                  {t('business.dashboard.createBusinessAccount', 'Set up a new business')}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Create a business profile to start using the dashboard
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
-            </button>
+                {/* Secondary: contact support */}
+                <a
+                  href="mailto:support@inbonaire.com"
+                  className="w-full flex items-center justify-between rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors p-4 text-left"
+                >
+                  <div>
+                    <p className="font-medium text-sm flex items-center gap-2">
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                      {t('business.dashboard.contactSupport', 'Contact support')}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Didn't receive the email? We can help
+                    </p>
+                  </div>
+                  <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                </a>
+              </>
+            ) : (
+              <>
+                {/* Existing account with no business: show all options */}
+                <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 text-sm">
+                  <p className="font-medium text-amber-800 dark:text-amber-300 mb-1">
+                    Just registered? Check your email first
+                  </p>
+                  <p className="text-amber-700 dark:text-amber-400">
+                    If you signed up as a business owner, you need to verify your email before your dashboard is accessible. Check your inbox (and spam folder) for the verification link, then log back in.
+                  </p>
+                </div>
 
-            {/* Contact support */}
-            <a
-              href="mailto:support@inbonaire.com"
-              className="w-full flex items-center justify-between rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors p-4 text-left"
-            >
-              <div>
-                <p className="font-medium text-sm flex items-center gap-2">
-                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                  {t('business.dashboard.contactSupport', 'Contact support')}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  If your business was removed or you can't access your account, we can help
-                </p>
-              </div>
-              <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
-            </a>
+                {/* Set up a new business */}
+                <button
+                  onClick={() => navigate("/business-setup")}
+                  className="w-full flex items-center justify-between rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors p-4 text-left"
+                >
+                  <div>
+                    <p className="font-medium text-sm">
+                      {t('business.dashboard.createBusinessAccount', 'Set up a new business')}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Create a business profile to start using the dashboard
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                </button>
+
+                {/* Contact support */}
+                <a
+                  href="mailto:support@inbonaire.com"
+                  className="w-full flex items-center justify-between rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors p-4 text-left"
+                >
+                  <div>
+                    <p className="font-medium text-sm flex items-center gap-2">
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                      {t('business.dashboard.contactSupport', 'Contact support')}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      If your business was removed or you can't access your account, we can help
+                    </p>
+                  </div>
+                  <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>
     );
+    }
   }
 
   const businessType = business?.businessType;
