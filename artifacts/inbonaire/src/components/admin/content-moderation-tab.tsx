@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, AlertTriangle, Users, ChevronLeft, ChevronRight, XCircle, AlertOctagon, Trash2, Ban, CheckCircle, Clock, History, Flag, Star } from "lucide-react";
+import { Shield, AlertTriangle, Users, ChevronLeft, ChevronRight, XCircle, AlertOctagon, Trash2, Ban, CheckCircle, Clock, History, Flag, Star, Image, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -662,6 +662,129 @@ export function ContentModerationTab() {
       </div>
 
       <FlaggedReviewsSection />
+      <FlaggedMediaSection />
     </div>
+  );
+}
+
+interface FlaggedPhoto {
+  id: number;
+  photoId: number;
+  reporterId: number | null;
+  reason: string | null;
+  status: string;
+  createdAt: string;
+}
+
+function FlaggedMediaSection() {
+  const { toast } = useToast();
+
+  const { data = [], isLoading, refetch } = useQuery<FlaggedPhoto[]>({
+    queryKey: ['/api/admin/flagged-photos'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/flagged-photos', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const actionMutation = useMutation({
+    mutationFn: async ({ flagId, action }: { flagId: number; action: 'approve' | 'remove' }) => {
+      const res = await apiRequest('POST', `/api/admin/flagged-photos/${flagId}/action`, { action });
+      return res.json();
+    },
+    onSuccess: (_, { action }) => {
+      toast({ title: action === 'remove' ? 'Photo removed' : 'Flag dismissed' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/flagged-photos'] });
+    },
+    onError: () => {
+      toast({ title: 'Action failed', variant: 'destructive' });
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Image className="h-5 w-5" />
+              Flagged Photos &amp; Media
+            </CardTitle>
+            <CardDescription>User-reported vibes photos awaiting review</CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="h-4 w-4 mr-1" />
+            Refresh
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="space-y-2">
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+          </div>
+        ) : data.length === 0 ? (
+          <div className="flex flex-col items-center py-8 text-center text-muted-foreground">
+            <CheckCircle className="h-8 w-8 mb-2 text-green-500 opacity-70" />
+            <p className="text-sm">No flagged media pending review</p>
+          </div>
+        ) : (
+          <ScrollArea className="max-h-[400px]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Flag ID</TableHead>
+                  <TableHead>Photo ID</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead>Reported</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.map((flag) => (
+                  <TableRow key={flag.id}>
+                    <TableCell className="font-mono text-xs">#{flag.id}</TableCell>
+                    <TableCell className="font-mono text-xs">#{flag.photoId}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs capitalize">
+                        {flag.reason || 'No reason given'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {flag.createdAt ? formatDistanceToNow(new Date(flag.createdAt), { addSuffix: true }) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-green-600 hover:text-green-700 text-xs h-7"
+                          disabled={actionMutation.isPending}
+                          onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'approve' })}
+                        >
+                          <CheckCircle className="h-3 w-3 mr-1" />
+                          Dismiss
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="text-xs h-7"
+                          disabled={actionMutation.isPending}
+                          onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'remove' })}
+                        >
+                          <Trash2 className="h-3 w-3 mr-1" />
+                          Remove Photo
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        )}
+      </CardContent>
+    </Card>
   );
 }

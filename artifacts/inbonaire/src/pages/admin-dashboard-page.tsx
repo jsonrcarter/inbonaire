@@ -61,6 +61,7 @@ import {
   Filter,
   Type,
   Ticket,
+  CreditCard,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare } from "lucide-react";
@@ -1983,6 +1984,7 @@ function SystemMonitoringTab() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [broadcastMsg, setBroadcastMsg] = useState("");
+  const [broadcastSegment, setBroadcastSegment] = useState("all");
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
     refetchInterval: 30000,
@@ -1994,16 +1996,23 @@ function SystemMonitoringTab() {
   });
 
   const broadcastMutation = useMutation({
-    mutationFn: async (message: string) => {
-      return await apiRequest('POST', '/api/admin/messages/broadcast', { message });
+    mutationFn: async ({ message, segment }: { message: string; segment: string }) => {
+      const res = await apiRequest('POST', '/api/admin/messages/broadcast', {
+        message,
+        businessType: segment !== 'all' ? segment : undefined,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || 'Failed to send broadcast');
+      }
+      return res.json();
     },
-    onSuccess: async (res) => {
-      const data = await res.json();
+    onSuccess: (data) => {
       toast({ title: t('admin.broadcastSent', 'Broadcast Sent'), description: `Message delivered to ${data.results?.successful || 0} business owners.` });
       setBroadcastMsg("");
     },
-    onError: () => {
-      toast({ title: t('common.error', 'Error'), description: t('admin.broadcastFailed', 'Failed to send broadcast'), variant: 'destructive' });
+    onError: (err: Error) => {
+      toast({ title: t('common.error', 'Error'), description: err.message || t('admin.broadcastFailed', 'Failed to send broadcast'), variant: 'destructive' });
     }
   });
 
@@ -2124,6 +2133,16 @@ function SystemMonitoringTab() {
                   <span key={key} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${color}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
                     {label}: {status}
+                    {key === 'mail' && (status === 'unconfigured' || status === 'error') && (
+                      <a
+                        href="https://replit.com/@username/project#integrations"
+                        onClick={(e) => { e.preventDefault(); window.open('/api/admin/system/health', '_blank'); }}
+                        className="ml-1 underline hover:no-underline font-medium"
+                        title="Configure Gmail integration"
+                      >
+                        Configure
+                      </a>
+                    )}
                   </span>
                 );
               })}
@@ -2141,6 +2160,22 @@ function SystemMonitoringTab() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
+              <Label>{t('admin.broadcastSegment', 'Recipient Segment')}</Label>
+              <select
+                className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                value={broadcastSegment}
+                onChange={(e) => setBroadcastSegment(e.target.value)}
+              >
+                <option value="all">All Businesses</option>
+                <option value="restaurant">Restaurants</option>
+                <option value="shop">Shops</option>
+                <option value="service">Services</option>
+                <option value="hotel">Hotels</option>
+                <option value="tour">Tours</option>
+                <option value="rental">Rentals</option>
+              </select>
+            </div>
+            <div className="space-y-2">
               <Label>{t('admin.broadcastMessage', 'Message')}</Label>
               <Textarea 
                 placeholder={t('admin.enterBroadcastMessage', 'Enter message to broadcast to all business owners...')}
@@ -2152,7 +2187,7 @@ function SystemMonitoringTab() {
             <Button 
               className="w-full" 
               disabled={!broadcastMsg.trim() || broadcastMutation.isPending}
-              onClick={() => broadcastMutation.mutate(broadcastMsg.trim())}
+              onClick={() => broadcastMutation.mutate({ message: broadcastMsg.trim(), segment: broadcastSegment })}
             >
               {broadcastMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
               {broadcastMutation.isPending ? t('admin.sending', 'Sending...') : t('admin.sendBroadcast', 'Send Broadcast')}
@@ -2263,6 +2298,7 @@ function DisputeResolutionTab() {
   const [selectedDispute, setSelectedDispute] = useState<Dispute | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [resolution, setResolution] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
   const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
   const [newAssigneeId, setNewAssigneeId] = useState("");
   const [assigneeSearch, setAssigneeSearch] = useState("");
@@ -2672,14 +2708,32 @@ function DisputeResolutionTab() {
                 )}
 
                 {selectedDispute.status !== 'RESOLVED' && selectedDispute.status !== 'CLOSED' && (
-                  <div className="space-y-2">
-                    <Label>{t('admin.resolutionNotes', 'Resolution Notes')}</Label>
-                    <Textarea
-                      placeholder={t('admin.enterResolution', 'Enter resolution details...')}
-                      value={resolution}
-                      onChange={(e) => setResolution(e.target.value)}
-                      rows={3}
-                    />
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label>{t('admin.resolutionNotes', 'Resolution Notes')}</Label>
+                      <Textarea
+                        placeholder={t('admin.enterResolution', 'Enter resolution details...')}
+                        value={resolution}
+                        onChange={(e) => setResolution(e.target.value)}
+                        rows={3}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('admin.refundAmount', 'Refund to Wallet (optional)')}</Label>
+                      <div className="relative w-48">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          className="pl-7"
+                          value={refundAmount}
+                          onChange={(e) => setRefundAmount(e.target.value)}
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">If set, this amount will be credited to the customer's wallet upon resolution.</p>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2704,13 +2758,19 @@ function DisputeResolutionTab() {
                   <Button
                     onClick={() => {
                       if (selectedDispute) {
-                        resolveMutation.mutate({ disputeId: selectedDispute.id, resolution });
+                        resolveMutation.mutate({
+                          disputeId: selectedDispute.id,
+                          resolution,
+                          ...(refundAmount && parseFloat(refundAmount) > 0 ? { refundAmount: parseFloat(refundAmount) } : {}),
+                        });
                       }
                     }}
                     disabled={resolveMutation.isPending || !resolution}
                   >
                     {resolveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    {t('admin.resolveDispute', 'Resolve Dispute')}
+                    {refundAmount && parseFloat(refundAmount) > 0
+                      ? t('admin.resolveWithRefund', 'Resolve & Refund to Wallet')
+                      : t('admin.resolveDispute', 'Resolve Dispute')}
                   </Button>
                 </>
               )}
@@ -2930,6 +2990,10 @@ function SubscriptionManagementTab() {
   // Rename business state
   const [renameDialogBiz, setRenameDialogBiz] = useState<any | null>(null);
   const [renameValue, setRenameValue] = useState('');
+
+  // Grant trial dialog state
+  const [grantTrialDialogBiz, setGrantTrialDialogBiz] = useState<any | null>(null);
+  const [grantTrialDays, setGrantTrialDays] = useState("30");
 
   // Assign Account ID state
   const [bizAssignIdDialogOpen, setBizAssignIdDialogOpen] = useState(false);
@@ -3334,18 +3398,35 @@ function SubscriptionManagementTab() {
             />
           </div>
 
-          <Button
-            onClick={handleSendBreak}
-            disabled={sendBreakMutation.isPending}
-            className="w-full sm:w-auto"
-          >
-            {sendBreakMutation.isPending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4 mr-2" />
-            )}
-            Send Subscription Break
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                disabled={sendBreakMutation.isPending}
+                className="w-full sm:w-auto"
+              >
+                {sendBreakMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                Send Subscription Break
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Send Subscription Break?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will apply a subscription break to the selected businesses and notify them. This action cannot be easily undone. Are you sure you want to proceed?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleSendBreak}>
+                  Yes, Send Break
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardContent>
       </Card>
 
@@ -3594,9 +3675,9 @@ function SubscriptionManagementTab() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => grantTrialMutation.mutate({ businessId: biz.id, durationDays: 30 })}
+                            onClick={() => { setGrantTrialDialogBiz(biz); setGrantTrialDays("30"); }}
                             disabled={grantTrialMutation.isPending}
-                            title="Grant 30-day free trial"
+                            title="Grant free trial"
                           >
                             <Gift className="h-3 w-3" />
                           </Button>
@@ -3841,6 +3922,50 @@ function SubscriptionManagementTab() {
         </DialogContent>
       </Dialog>
 
+      {/* Grant Trial Dialog (A7) */}
+      <Dialog open={!!grantTrialDialogBiz} onOpenChange={(open) => { if (!open) setGrantTrialDialogBiz(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-purple-500" />
+              Grant Free Trial
+            </DialogTitle>
+            <DialogDescription>
+              Grant a free trial to <strong>{grantTrialDialogBiz?.name}</strong>. Choose the trial duration.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label>Trial Duration (days)</Label>
+              <Input
+                type="number"
+                min={1}
+                max={365}
+                value={grantTrialDays}
+                onChange={(e) => setGrantTrialDays(e.target.value)}
+                placeholder="30"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGrantTrialDialogBiz(null)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                if (!grantTrialDialogBiz) return;
+                const days = parseInt(grantTrialDays);
+                if (!days || days <= 0) return;
+                grantTrialMutation.mutate({ businessId: grantTrialDialogBiz.id, durationDays: days });
+                setGrantTrialDialogBiz(null);
+              }}
+              disabled={grantTrialMutation.isPending || !grantTrialDays || parseInt(grantTrialDays) <= 0}
+            >
+              {grantTrialMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Gift className="h-4 w-4 mr-2" />}
+              Grant Trial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!tierDialogBiz} onOpenChange={(open) => { if (!open) setTierDialogBiz(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -4078,6 +4203,97 @@ export function AdminPosterUsageTab() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* A3: Admin Credit Management */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-purple-500" />
+            Poster Credit Management
+          </CardTitle>
+          <CardDescription>Reset a user's monthly poster usage or grant extra free credits to a specific user.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PosterCreditManagementPanel />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PosterCreditManagementPanel() {
+  const { toast } = useToast();
+  const [userId, setUserId] = useState('');
+  const [credits, setCredits] = useState('');
+
+  const resetMutation = useMutation({
+    mutationFn: async (uid: string) => {
+      const res = await apiRequest('POST', '/api/admin/poster-usage/reset', { userId: parseInt(uid) });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Failed'); }
+      return res.json();
+    },
+    onSuccess: (data) => toast({ title: 'Usage Reset', description: data.message }),
+    onError: (err: Error) => toast({ title: 'Error', description: err.message, variant: 'destructive' }),
+  });
+
+  const grantMutation = useMutation({
+    mutationFn: async ({ uid, count }: { uid: string; count: string }) => {
+      const res = await apiRequest('POST', '/api/admin/poster-usage/grant', { userId: parseInt(uid), credits: parseInt(count) });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Failed'); }
+      return res.json();
+    },
+    onSuccess: (data) => toast({ title: 'Credits Granted', description: data.message }),
+    onError: (err: Error) => toast({ title: 'Error', description: err.message, variant: 'destructive' }),
+  });
+
+  const isLoading = resetMutation.isPending || grantMutation.isPending;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-3 items-end">
+        <div className="space-y-1">
+          <Label className="text-xs">User ID</Label>
+          <Input
+            type="number"
+            placeholder="e.g. 42"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            className="w-28"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Credits to Grant</Label>
+          <Input
+            type="number"
+            min={1}
+            placeholder="e.g. 5"
+            value={credits}
+            onChange={(e) => setCredits(e.target.value)}
+            className="w-28"
+          />
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isLoading || !userId}
+          onClick={() => resetMutation.mutate(userId)}
+        >
+          {resetMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null}
+          Reset This Month
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isLoading || !userId || !credits}
+          onClick={() => grantMutation.mutate({ uid: userId, count: credits })}
+        >
+          {grantMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null}
+          Grant Credits
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        "Reset" zeroes out the user's free generation count for the current month. "Grant Credits" reduces it by the specified amount, effectively giving them more free uses.
+      </p>
     </div>
   );
 }
@@ -5755,6 +5971,10 @@ function PlatformPricingSettings() {
             Ad & Subscription Pricing
           </CardTitle>
           <CardDescription>These prices are charged to business owners for ad placements and monthly subscriptions.</CardDescription>
+          <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>Changes apply to future orders only. Existing subscriptions and active ads will not be affected.</span>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -6380,7 +6600,7 @@ function BusinessEditHistoryTab() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">Business Edit Audit Log</h2>
-          <p className="text-sm text-muted-foreground">All superadmin edits to business data are recorded here.</p>
+          <p className="text-sm text-muted-foreground">All superadmin edits to business data are recorded here. Audit logging was introduced in 2024 — edits made before that date are not available.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
           <RefreshCw className="h-4 w-4 mr-2" />

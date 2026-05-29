@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -4809,6 +4809,115 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (error.name === 'ZodError') {
         return res.status(400).json({ message: "Invalid settings values", errors: error.errors });
       }
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: reset a user's poster generation usage for the current month
+  app.post("/api/admin/poster-usage/reset", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user!.role !== 'SUPERADMIN') return res.sendStatus(403);
+    try {
+      const { userId } = req.body;
+      if (!userId || isNaN(parseInt(userId))) {
+        return res.status(400).json({ message: "userId is required" });
+      }
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      await db.insert(posterGenerationUsage).values({
+        userId: parseInt(userId),
+        monthYear,
+        generationsUsed: 0,
+        paidGenerations: 0,
+        totalGenerationCost: '0.00',
+      }).onConflictDoUpdate({
+        target: [posterGenerationUsage.userId, posterGenerationUsage.monthYear],
+        set: { generationsUsed: 0, paidGenerations: 0, totalGenerationCost: '0.00' },
+      });
+      logger.info(`SUPERADMIN (${req.user?.username}) reset poster usage for user ${userId}`);
+      res.json({ success: true, message: `Poster usage reset for user ${userId}` });
+    } catch (error: any) {
+      logRouteError('Error resetting poster usage', error, req);
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: grant extra poster credits (reduce used count) for a user
+  app.post("/api/admin/poster-usage/grant", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user!.role !== 'SUPERADMIN') return res.sendStatus(403);
+    try {
+      const { userId, credits } = req.body;
+      if (!userId || isNaN(parseInt(userId))) {
+        return res.status(400).json({ message: "userId is required" });
+      }
+      const creditCount = parseInt(credits) || 0;
+      if (creditCount <= 0) return res.status(400).json({ message: "credits must be a positive number" });
+      const now = new Date();
+      const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      await db.insert(posterGenerationUsage).values({
+        userId: parseInt(userId),
+        monthYear,
+        generationsUsed: 0,
+        paidGenerations: 0,
+        totalGenerationCost: '0.00',
+      }).onConflictDoUpdate({
+        target: [posterGenerationUsage.userId, posterGenerationUsage.monthYear],
+        set: {
+          generationsUsed: sql`GREATEST(0, ${posterGenerationUsage.generationsUsed} - ${creditCount})`,
+        },
+      });
+      logger.info(`SUPERADMIN (${req.user?.username}) granted ${creditCount} poster credits to user ${userId}`);
+      res.json({ success: true, message: `Granted ${creditCount} poster credit(s) to user ${userId}` });
+    } catch (error: any) {
+      logRouteError('Error granting poster credits', error, req);
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: get flagged vibes photos awaiting review
+  app.get("/api/admin/flagged-photos", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const flags = await db
+        .select({
+          id: photoFlags.id,
+          photoId: photoFlags.photoId,
+          reporterId: photoFlags.reporterId,
+          reason: photoFlags.reason,
+          status: photoFlags.status,
+          createdAt: photoFlags.createdAt,
+        })
+        .from(photoFlags)
+        .where(eq(photoFlags.status, 'pending'))
+        .orderBy(desc(photoFlags.createdAt))
+        .limit(100);
+      res.json(flags);
+    } catch (error: any) {
+      logRouteError('Error fetching flagged photos', error, req);
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Admin: approve or remove a flagged photo
+  app.post("/api/admin/flagged-photos/:id/action", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const flagId = parseInt(req.params.id);
+      const { action } = req.body; // 'approve' | 'remove'
+      if (isNaN(flagId) || !['approve', 'remove'].includes(action)) {
+        return res.status(400).json({ message: "Invalid request" });
+      }
+      const [flag] = await db.select().from(photoFlags).where(eq(photoFlags.id, flagId));
+      if (!flag) return res.status(404).json({ message: "Flag not found" });
+      if (action === 'remove') {
+        // Delete the photo itself (it exists in eventPhotos/vibes table)
+        await db.delete(eventPhotos).where(eq(eventPhotos.id, flag.photoId)).catch(() => {});
+      }
+      await db.update(photoFlags)
+        .set({ status: action === 'remove' ? 'actioned' : 'dismissed' })
+        .where(eq(photoFlags.id, flagId));
+      res.json({ success: true, action });
+    } catch (error: any) {
+      logRouteError('Error actioning flagged photo', error, req);
       res.status(500).json({ message: error.message });
     }
   });
@@ -25774,7 +25883,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Send message broadcast to businesses
   app.post('/api/admin/messages/broadcast', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const { message, businessIds } = req.body;
+      const { message, businessIds, businessType } = req.body;
       
       if (!message) {
         return res.status(400).json({ error: 'Message is required' });
@@ -25788,8 +25897,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         );
         targetBusinesses = targetBusinesses.filter(b => b !== undefined);
       } else {
-        // Send to all businesses
-        targetBusinesses = await storage.getBusinesses();
+        // Send to all businesses (optionally filtered by type)
+        const allBusinesses = await storage.getBusinesses();
+        if (businessType && typeof businessType === 'string' && businessType !== 'all') {
+          targetBusinesses = allBusinesses.filter((b: any) => b.businessType === businessType);
+        } else {
+          targetBusinesses = allBusinesses;
+        }
       }
       
       const results = {

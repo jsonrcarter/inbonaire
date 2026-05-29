@@ -61,7 +61,9 @@ export function SecureQRCode({
       return response.json();
     },
     onSuccess: (data: QrToken) => {
-      setQrValue(data.token);
+      const base = window.location.origin;
+      const deepLink = `${base}/scan?token=${encodeURIComponent(data.token)}&type=${encodeURIComponent(data.qrType)}`;
+      setQrValue(deepLink);
       onTokenCreated?.(data.token);
       queryClient.invalidateQueries({ queryKey: ['/api/qr/tokens', qrType, referenceId] });
     }
@@ -80,7 +82,9 @@ export function SecureQRCode({
 
   useEffect(() => {
     if (existingToken?.token) {
-      setQrValue(existingToken.token);
+      const base = window.location.origin;
+      const deepLink = `${base}/scan?token=${encodeURIComponent(existingToken.token)}&type=${encodeURIComponent(existingToken.qrType)}`;
+      setQrValue(deepLink);
     } else if (!isLoadingToken && !existingToken && !createTokenMutation.isPending) {
       createTokenMutation.mutate();
     }
