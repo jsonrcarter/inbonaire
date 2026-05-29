@@ -4446,3 +4446,14 @@ export const insertPayoutSchema = createInsertSchema(payouts).omit({
 
 export type Payout = typeof payouts.$inferSelect;
 export type InsertPayout = z.infer<typeof insertPayoutSchema>;
+
+// ==================== RATE LIMITING ====================
+// Stores sliding-window rate-limit buckets so counters are shared across
+// all autoscale server instances (each instance queries this table instead
+// of maintaining its own in-memory Map).
+
+export const rateLimitBuckets = pgTable("rate_limit_buckets", {
+  key: text("key").primaryKey(),
+  timestamps: jsonb("timestamps").$type<number[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
