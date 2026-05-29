@@ -138,10 +138,11 @@ export function printFormattedReceipt(data: ReceiptData) {
       <td>Discount</td>
       <td style="text-align:right;">-$${data.discount.toFixed(2)}</td>
     </tr>` : ''}
+    ${data.tax > 0 ? `
     <tr>
-      <td>Tax (${(data.taxRate * 100).toFixed(1)}%)</td>
+      <td>${data.taxRate > 0 ? `Tax (${(data.taxRate * 100).toFixed(1)}%)` : 'Tax'}</td>
       <td style="text-align:right;">$${data.tax.toFixed(2)}</td>
-    </tr>
+    </tr>` : ''}
     <tr class="total-row">
       <td style="border-top:1px solid #000;">TOTAL</td>
       <td style="text-align:right;border-top:1px solid #000;">$${data.total.toFixed(2)}</td>

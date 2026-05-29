@@ -211,7 +211,7 @@ export default function BusinessAnalyticsPage() {
     sections.push([escapeCSV('FINANCIAL SUMMARY')]);
     sections.push([escapeCSV('Metric'), escapeCSV('Amount (USD)')]);
     sections.push([escapeCSV('Gross Sales (subtotal of items)'), escapeCSV(financialTotals.grossSales.toFixed(2))]);
-    sections.push([escapeCSV('Tax Collected (Bonaire expenditure tax)'), escapeCSV(financialTotals.taxCollected.toFixed(2))]);
+    sections.push([escapeCSV('Tax Collected'), escapeCSV(financialTotals.taxCollected.toFixed(2))]);
     sections.push([escapeCSV('Platform Fees Paid'), escapeCSV(financialTotals.platformFees.toFixed(2))]);
     sections.push([escapeCSV('Net Earnings'), escapeCSV(financialTotals.netEarnings.toFixed(2))]);
     sections.push([escapeCSV('Total Orders (period)'), escapeCSV(financialOrders.length)]);
@@ -258,7 +258,7 @@ export default function BusinessAnalyticsPage() {
     });
     sections.push([]);
 
-    sections.push([escapeCSV('NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.')]);
+    sections.push([escapeCSV('NOTE: If tax was collected on orders, businesses are responsible for remitting that amount to the relevant tax authority per local regulations.')]);
 
     const csvContent = sections.map(row => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -301,7 +301,7 @@ export default function BusinessAnalyticsPage() {
     doc.setFont("helvetica", "normal");
     const summaryRows = [
       ["Gross Sales (items subtotal)", `$${financialTotals.grossSales.toFixed(2)}`],
-      ["Tax Collected (Bonaire expenditure tax)", `$${financialTotals.taxCollected.toFixed(2)}`],
+      ["Tax Collected", `$${financialTotals.taxCollected.toFixed(2)}`],
       ["Platform Fees Paid", `$${financialTotals.platformFees.toFixed(2)}`],
       ["Net Earnings", `$${financialTotals.netEarnings.toFixed(2)}`],
       ["Total Orders", String(financialOrders.length)],
@@ -375,7 +375,7 @@ export default function BusinessAnalyticsPage() {
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
     const noteLines = doc.splitTextToSize(
-      "NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority. Net Earnings = Gross Sales minus Platform Fees (excludes tax, as tax is collected on behalf of customers).",
+      "NOTE: If tax was collected on orders, businesses are responsible for remitting that amount to the relevant tax authority per local regulations. Net Earnings = Gross Sales minus Platform Fees (excludes tax, as tax is collected on behalf of customers).",
       170
     );
     noteLines.forEach((line: string) => {
@@ -1044,7 +1044,7 @@ export default function BusinessAnalyticsPage() {
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                <strong>Bonaire Expenditure Tax Reminder:</strong> The "Tax Collected" amounts below were collected from customers on your behalf. You are responsible for remitting this to the Bonaire tax authority. This report can be used as supporting documentation.
+                <strong>Tax Reminder:</strong> If you collect tax on orders, the amounts below reflect what was collected from customers on your behalf. You are responsible for remitting applicable taxes to the relevant authority per your local regulations. This report can be used as supporting documentation.
               </AlertDescription>
             </Alert>
 
@@ -1086,7 +1086,7 @@ export default function BusinessAnalyticsPage() {
                     </div>
                   </div>
                   <p className="text-2xl font-bold">${financialTotals.taxCollected.toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Remit to Bonaire tax authority</p>
+                  <p className="text-xs text-muted-foreground mt-1">Collected from customers</p>
                 </CardContent>
               </Card>
 
@@ -1121,10 +1121,10 @@ export default function BusinessAnalyticsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
-                  Monthly Tax Summary
+                  Monthly Financial Summary
                 </CardTitle>
                 <CardDescription>
-                  Grouped by calendar month — use this for periodic tax filing
+                  Grouped by calendar month — use this for periodic reporting
                 </CardDescription>
               </CardHeader>
               <CardContent>

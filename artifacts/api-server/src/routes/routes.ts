@@ -4226,6 +4226,8 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         layoutStyle: z.string().optional(),
         displayMode: z.string().optional(),
         taxRate: z.number().optional(),
+        taxRateEnabled: z.boolean().optional(),
+        taxLabel: z.string().optional(),
         videoEnabled: z.boolean().optional(),
         videoUrl: z.string().optional(),
         mainCategory: z.string().optional(),
@@ -13810,8 +13812,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const taxRate = business?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
-      const taxAmount = subtotal * taxRate;
+      const taxRateEnabled = (business as any)?.taxRateEnabled === true;
+      const businessTaxRate = taxRateEnabled && business?.taxRate ? parseFloat(business.taxRate) : 0;
+      const taxAmount = subtotal * businessTaxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
       let promoDiscountAmount = 0;
@@ -14476,7 +14479,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const groupBusiness = await storage.getBusiness(mainOrder.businessId);
-      const groupTaxRate = groupBusiness?.businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+      const groupTaxRateEnabled = (groupBusiness as any)?.taxRateEnabled === true;
+      const groupTaxRate = groupTaxRateEnabled && groupBusiness?.taxRate ? parseFloat(groupBusiness.taxRate) : 0;
       const taxAmount = subtotal * groupTaxRate;
       const groupServiceFee = calculateConsumerServiceFee(subtotal);
       const userTotal = subtotal + taxAmount + groupServiceFee;
@@ -14931,7 +14935,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (reportType === 'tax_report') {
         doc.moveDown();
         doc.fontSize(8).font('Helvetica-Oblique');
-        doc.text('NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.', 40, doc.y, { width: 515 });
+        doc.text('NOTE: If tax was collected on orders, businesses are responsible for remitting that amount to the relevant tax authority per local regulations.', 40, doc.y, { width: 515 });
       }
 
       doc.end();

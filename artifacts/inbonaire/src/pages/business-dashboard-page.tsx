@@ -203,7 +203,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
     rows.push([`Generated: ${new Date().toLocaleDateString()}`]);
     rows.push([]);
     rows.push(['Gross Sales', thisMonthOrders.reduce((s: number, o: any) => s + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0).toFixed(2)]);
-    rows.push(['Tax Collected', thisMonthTax.toFixed(2)]);
+    rows.push(['Tax Collected (if applicable)', thisMonthTax.toFixed(2)]);
     rows.push(['Net Earnings', thisMonthNet.toFixed(2)]);
     rows.push(['Orders', thisMonthOrders.length]);
     rows.push([]);
@@ -339,7 +339,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Receipt className="h-4 w-4" />
-            Financial Reports & Tax
+            Financial Reports
           </CardTitle>
           <CardDescription>This month's financial snapshot</CardDescription>
         </CardHeader>
@@ -350,7 +350,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
                 <Percent className="h-3 w-3" /> Tax Collected
               </p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${thisMonthTax.toFixed(2)}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Must remit to tax authority</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Collected from customers</p>
             </div>
             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-200 dark:border-green-800">
               <p className="text-xs text-muted-foreground flex items-center gap-1 mb-1">

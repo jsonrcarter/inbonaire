@@ -199,7 +199,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
     }
 
     if (reportType === "tax_report") {
-      rows.push([escapeCSV('NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.')]);
+      rows.push([escapeCSV('NOTE: If tax was collected on orders, businesses are responsible for remitting that amount to the relevant tax authority per local regulations.')]);
     }
 
     return rows.map(r => r.join(',')).join('\n');
@@ -357,7 +357,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
       doc.setFontSize(8);
       doc.setFont("helvetica", "italic");
       const noteLines = doc.splitTextToSize(
-        "NOTE: Tax amounts represent Bonaire expenditure tax collected from customers. Businesses are responsible for remitting this amount to the Bonaire tax authority.",
+        "NOTE: If tax was collected on orders, businesses are responsible for remitting that amount to the relevant tax authority per local regulations.",
         170
       );
       noteLines.forEach((line: string) => {

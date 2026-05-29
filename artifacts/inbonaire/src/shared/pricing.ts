@@ -8,16 +8,6 @@ export const PRICING = {
   MINIMUM_ORDER_AMOUNT: 2.50,
 
   /**
-   * Tax Rates (Bonaire)
-   * Source: Bonaire expenditure tax regulations
-   */
-  TAX_RATES: {
-    GOODS: 0.08, // 8% tax rate for supply of goods
-    SERVICES: 0.06, // 6% tax rate for rendering of services
-    description: "Bonaire expenditure tax rates - 8% for goods, 6% for services"
-  },
-
-  /**
    * Consumer App Payment Rules
    * Consumer accounts can ONLY pay via inWallet (preloaded funds).
    * Direct card payments are NOT available for consumer app orders.

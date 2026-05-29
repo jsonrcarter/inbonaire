@@ -9,8 +9,10 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { CATEGORY_OPTIONS } from "@/lib/utils/constants";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { FinancialExportSection } from "@/components/business/financial-export-section";
@@ -33,7 +35,7 @@ import { queryClient } from "@/lib/queryClient";
 import {
   Lock, Settings, Wallet, BarChart3, ShoppingCart, Download,
   Building2, Calendar, DollarSign, Globe, CreditCard, LogOut, Loader2,
-  Pencil, Image, Clock, Phone, FileText, Star, Tag
+  Pencil, Image, Clock, Phone, FileText, Star, Tag, Percent
 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -48,6 +50,11 @@ export default function MyBusinessPage() {
   const initialTab = params.get("tab") || "settings";
 
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  const [taxRateEnabled, setTaxRateEnabled] = useState(false);
+  const [taxRateInput, setTaxRateInput] = useState('');
+  const [taxLabelInput, setTaxLabelInput] = useState('');
+  const [taxSettingsSaved, setTaxSettingsSaved] = useState(false);
 
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
@@ -99,6 +106,46 @@ export default function MyBusinessPage() {
   });
 
   const [shopCategoryError, setShopCategoryError] = useState<string | null>(null);
+
+  // Initialize tax settings from business data
+  useEffect(() => {
+    if (business) {
+      setTaxRateEnabled((business as any).taxRateEnabled ?? false);
+      const rate = (business as any).taxRate;
+      setTaxRateInput(rate ? (parseFloat(rate) * 100).toFixed(2) : '');
+      setTaxLabelInput((business as any).taxLabel ?? '');
+    }
+  }, [business?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveTaxSettingsMutation = useMutation({
+    mutationFn: async () => {
+      const rateValue = taxRateEnabled && taxRateInput ? parseFloat(taxRateInput) / 100 : null;
+      const res = await fetch(`/api/businesses/${business!.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          taxRateEnabled,
+          taxRate: rateValue,
+          taxLabel: taxLabelInput || null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to save tax settings');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setTaxSettingsSaved(true);
+      setTimeout(() => setTaxSettingsSaved(false), 3000);
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      toast({ title: 'Tax settings saved' });
+    },
+    onError: (err: any) => {
+      toast({ title: err.message || 'Failed to save tax settings', variant: 'destructive' });
+    },
+  });
 
   const toggleShopCategory = useCallback((catValue: string) => {
     setShopCategories(prev => {
@@ -209,6 +256,82 @@ export default function MyBusinessPage() {
                       businessLogoUrl={business?.logoUrl}
                       businessName={business?.name}
                     />
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Percent className="h-5 w-5" />
+                          Tax Settings
+                        </CardTitle>
+                        <CardDescription>
+                          Configure whether tax is applied to orders and how it appears on receipts. Disable if your business does not collect tax.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <Label htmlFor="tax-rate-enabled" className="text-sm font-medium">Enable Tax on Orders</Label>
+                            <p className="text-xs text-muted-foreground mt-0.5">When enabled, tax will be calculated and shown on customer receipts</p>
+                          </div>
+                          <Switch
+                            id="tax-rate-enabled"
+                            checked={taxRateEnabled}
+                            onCheckedChange={setTaxRateEnabled}
+                          />
+                        </div>
+
+                        {taxRateEnabled && (
+                          <>
+                            <Separator />
+                            <div className="space-y-4">
+                              <div className="space-y-1.5">
+                                <Label htmlFor="tax-rate-input">Tax Rate (%)</Label>
+                                <div className="flex items-center gap-2">
+                                  <Input
+                                    id="tax-rate-input"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    placeholder="e.g. 6"
+                                    value={taxRateInput}
+                                    onChange={(e) => setTaxRateInput(e.target.value)}
+                                    className="w-36"
+                                  />
+                                  <span className="text-sm text-muted-foreground">%</span>
+                                </div>
+                                <p className="text-xs text-muted-foreground">Enter the percentage rate (e.g. 6 for 6%)</p>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <Label htmlFor="tax-label-input">Tax Label (optional)</Label>
+                                <Input
+                                  id="tax-label-input"
+                                  type="text"
+                                  placeholder="e.g. VAT, Sales Tax, GST"
+                                  value={taxLabelInput}
+                                  onChange={(e) => setTaxLabelInput(e.target.value)}
+                                  className="w-64"
+                                />
+                                <p className="text-xs text-muted-foreground">How this tax appears on receipts and invoices</p>
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        <div className="flex items-center gap-3 pt-1">
+                          <Button
+                            onClick={() => saveTaxSettingsMutation.mutate()}
+                            disabled={saveTaxSettingsMutation.isPending}
+                            size="sm"
+                          >
+                            {saveTaxSettingsMutation.isPending ? (
+                              <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving…</>
+                            ) : taxSettingsSaved ? 'Saved!' : 'Save Tax Settings'}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
 
                     <Card>
                       <CardHeader>

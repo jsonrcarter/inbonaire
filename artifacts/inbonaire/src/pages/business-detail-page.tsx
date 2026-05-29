@@ -241,7 +241,9 @@ export default function BusinessDetailPage() {
       mobileServiceFee: business?.mobileServiceFee ?? null,
       enableOnlineBooking: business?.hasBookingCalendar ?? false,
       tabsEnabled: business?.tabsEnabled ?? false,
-      businessHours: business?.hours || []
+      businessHours: business?.hours || [],
+      taxRateEnabled: business?.taxRateEnabled ?? false,
+      taxRate: business?.taxRate ?? null,
     };
   };
   

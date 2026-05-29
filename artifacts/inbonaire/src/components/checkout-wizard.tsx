@@ -5,9 +5,6 @@ import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms-and-conditions';
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 
-function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE'): number {
-  return businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
-}
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -102,6 +99,8 @@ export interface BusinessCapabilities {
   mobileServiceFee?: number | string | null;
   tabsEnabled?: boolean;
   businessHours?: BusinessHoursData[];
+  taxRateEnabled?: boolean;
+  taxRate?: string | number | null;
 }
 
 export interface CheckoutWizardProps {
@@ -430,10 +429,11 @@ export function CheckoutWizard({
     [promoCodeApplied, loyaltyReward, giftCardApplied]
   );
 
-  const taxRate = useMemo(() => 
-    isBusinessPOS ? 0 : getTaxRate(capabilities.businessType),
-    [isBusinessPOS, capabilities.businessType]
-  );
+  const taxRate = useMemo(() => {
+    if (isBusinessPOS) return 0;
+    if (capabilities.taxRateEnabled && capabilities.taxRate) return parseFloat(String(capabilities.taxRate));
+    return 0;
+  }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate]);
   
   const taxAmount = useMemo(() => {
     if (isBusinessPOS) return 0;

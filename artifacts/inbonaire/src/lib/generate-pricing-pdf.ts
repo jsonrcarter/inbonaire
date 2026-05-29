@@ -62,9 +62,8 @@ export function generatePricingPDF() {
   addLine('2.8% + $0.15 per transaction', 5);
   yPosition += 5;
 
-  addSection('Tax Rates (Bonaire Expenditure Tax)');
-  addLine('Goods (products, shopping): 8%', 5);
-  addLine('Services (restaurants, bookings, rentals): 6%', 5);
+  addSection('Tax');
+  addLine('Tax rates are configured per business in the business settings.', 5);
   yPosition += 5;
 
   addSection('Subscription Plans');
