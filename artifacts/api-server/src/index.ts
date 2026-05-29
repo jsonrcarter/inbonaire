@@ -1,3 +1,7 @@
+// ⚠️  Sentry must be initialised before any other imports so it can instrument them.
+import { initSentry, applySentryErrorHandler } from "./instrument";
+initSentry();
+
 import app from "./app";
 import { logger } from "./logger";
 import { registerRoutes } from "./routes/routes";
@@ -87,6 +91,34 @@ process.on("unhandledRejection", (reason) => {
 
   app.use("/api/firestore", firestoreRoutes);
   app.use("/api", uploadRoutes);
+
+  // Sentry error handler must be registered after all routes and before any
+  // custom error handler so it can capture unhandled errors from route handlers.
+  applySentryErrorHandler(app);
+
+  // Final catch-all error handler — catches errors from registerRoutes et al.
+  app.use((err: any, req: any, res: any, _next: any) => {
+    let status = 500;
+    let message = "Internal Server Error";
+    try {
+      status = err?.status || err?.statusCode || 500;
+      message = safeErrorMessage(err) || "Internal Server Error";
+    } catch { /* safe defaults */ }
+
+    if (status >= 500) {
+      try {
+        logger.error(`[Express] Server error on ${req.method} ${req.path}`, {
+          status,
+          message,
+          stack: safeErrorStack(err),
+        });
+      } catch { /* prevent crash */ }
+    }
+
+    if (!res.headersSent) {
+      res.status(status).json({ message });
+    }
+  });
 
   startBillingJobs();
   startVibesJobs();
