@@ -34,6 +34,7 @@ import {
   Trash2,
   BellOff,
   Flag,
+  ImagePlus,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
@@ -220,6 +221,8 @@ interface MessageInputProps {
 
 function MessageInput({ selectedChat, onSendText, sendIsPending, inputRef }: MessageInputProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const { sendMessage: wsSendMessage, isConnected: wsIsConnected } = useWebSocket();
   const [message, setMessage] = useState('');
   const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
   const [activeStickerCategory, setActiveStickerCategory] = useState('Smileys');
@@ -229,6 +232,44 @@ function MessageInput({ selectedChat, onSendText, sendIsPending, inputRef }: Mes
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingMimeTypeRef = useRef<string>('audio/webm');
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const isTypingRef = useRef(false);
+  const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const sendImageMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('recipientId', String(selectedChat));
+      const res = await fetch('/api/messages/image', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to send image');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to send image', variant: 'destructive' });
+    },
+  });
+
+  const handleTypingInput = (value: string) => {
+    setMessage(value);
+    if (!wsIsConnected || selectedChat == null || !user) return;
+    if (!isTypingRef.current) {
+      isTypingRef.current = true;
+      wsSendMessage({ type: 'TYPING_START', data: { recipientId: selectedChat, senderId: user.id, senderName: user.fullName || user.username } });
+    }
+    if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
+    typingDebounceRef.current = setTimeout(() => {
+      isTypingRef.current = false;
+      wsSendMessage({ type: 'TYPING_STOP', data: { recipientId: selectedChat, senderId: user.id } });
+    }, 2000);
+  };
 
   const sendVoiceMessageMutation = useMutation({
     mutationFn: async (data: { audio: Blob; recipientId: number; duration: number }) => {
@@ -390,12 +431,36 @@ function MessageInput({ selectedChat, onSendText, sendIsPending, inputRef }: Mes
           </PopoverContent>
         </Popover>
 
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-full shrink-0 transition-colors"
+          onClick={() => imageInputRef.current?.click()}
+          disabled={selectedChat == null || sendImageMutation.isPending}
+          title="Send image"
+        >
+          <ImagePlus className="h-5 w-5" />
+        </Button>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && selectedChat != null) {
+              sendImageMutation.mutate(file);
+              e.target.value = '';
+            }
+          }}
+        />
+
         <div className="flex-1 relative">
           <Input
             ref={inputRef}
             placeholder="Type a message…"
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => handleTypingInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -633,9 +698,10 @@ interface ChatViewProps {
   onReport: () => void;
   onNavigate: (path: string) => void;
   onNewChat: () => void;
+  typingUser?: { name: string } | null;
 }
 
-function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate, onNewChat }: ChatViewProps) {
+function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate, onNewChat, typingUser }: ChatViewProps) {
   if (!currentChat && !selectedChat) {
     return (
       <div className="hidden md:flex flex-col items-center justify-center h-full bg-muted/20 text-center px-8">
@@ -866,6 +932,18 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
                 </div>
               );
             })}
+            {typingUser && (
+              <div className="flex items-center gap-2 px-3 pb-1">
+                <div className="flex gap-1 items-center bg-muted/60 rounded-2xl rounded-bl-sm px-3 py-2">
+                  <span className="text-xs text-muted-foreground italic">{typingUser.name} is typing</span>
+                  <span className="flex gap-0.5">
+                    <span className="w-1 h-1 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1 h-1 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1 h-1 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </span>
+                </div>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         )}
@@ -1000,6 +1078,8 @@ export default function ChatPage() {
   const [showList, setShowList] = useState(true);
   const [showNewChat, setShowNewChat] = useState(false);
   const [markedAsReadIds, setMarkedAsReadIds] = React.useState<Set<number>>(new Set());
+  const [typingUser, setTypingUser] = React.useState<{ name: string } | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -1021,6 +1101,39 @@ export default function ChatPage() {
     });
     return unsubscribe;
   }, [subscribe]);
+
+  React.useEffect(() => {
+    const unsubTyping = subscribe('TYPING_START', (msg: any) => {
+      const senderId = msg.data?.senderId ?? msg.senderId;
+      if (senderId !== selectedChat) return;
+      const name = msg.data?.senderName ?? 'Someone';
+      setTypingUser({ name });
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => setTypingUser(null), 3000);
+    });
+    const unsubStop = subscribe('TYPING_STOP', (msg: any) => {
+      const senderId = msg.data?.senderId ?? msg.senderId;
+      if (senderId !== selectedChat) return;
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      setTypingUser(null);
+    });
+    return () => { unsubTyping(); unsubStop(); };
+  }, [subscribe, selectedChat]);
+
+  React.useEffect(() => {
+    const handleFocus = () => {
+      if (!selectedChat || !messagesData || !Array.isArray(messagesData)) return;
+      const unreadIds = messagesData
+        .filter((msg: APIMessage) => msg.senderId === selectedChat && !msg.isRead && !markedAsReadIds.has(msg.id))
+        .map((msg: APIMessage) => msg.id);
+      if (unreadIds.length > 0) {
+        setMarkedAsReadIds(prev => { const s = new Set(prev); unreadIds.forEach(id => s.add(id)); return s; });
+        markReadBatchMutation.mutate(unreadIds);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [selectedChat, messagesData, markedAsReadIds]);
 
   const recipientIds = React.useMemo(() => {
     if (!selectedChat) return '';
@@ -1278,6 +1391,7 @@ export default function ChatPage() {
               onReport={() => toast({ title: 'User reported', description: 'Thank you for your report. We will review this conversation.' })}
               onNavigate={navigate}
               onNewChat={() => setShowNewChat(true)}
+              typingUser={typingUser}
             />
           </div>
           {selectedChat !== null && (

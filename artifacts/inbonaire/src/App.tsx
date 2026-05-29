@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { lazy, Suspense, useState, useEffect, Component } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, Component } from 'react';
 import { Router, Route, Switch, useLocation, Redirect } from 'wouter';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
@@ -162,9 +163,35 @@ function WalletRedirect() {
   return null;
 }
 
-// TODO: BookingReminderWrapper — admin-triggered booking reminder push notifications
-// are not yet implemented. Remove this placeholder once the feature is built
-// (see /api/bookings/:id/reminder route for future implementation).
+function BookingReminderWrapper() {
+  const { user } = useAuth();
+  const remindedRef = useRef<Set<number>>(new Set());
+
+  const { data: bookings } = useQuery<any[]>({
+    queryKey: ['/api/bookings'],
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+  });
+
+  useEffect(() => {
+    if (!bookings || !Array.isArray(bookings)) return;
+    const now = Date.now();
+    const in24h = now + 24 * 60 * 60 * 1000;
+
+    for (const booking of bookings) {
+      if (remindedRef.current.has(booking.id)) continue;
+      if (booking.status !== 'CONFIRMED' && booking.status !== 'PENDING') continue;
+      const startTime = new Date(booking.startTime || booking.date || booking.createdAt).getTime();
+      if (startTime > now && startTime <= in24h) {
+        remindedRef.current.add(booking.id);
+        apiRequest('POST', `/api/bookings/${booking.id}/reminder`).catch(() => {});
+      }
+    }
+  }, [bookings]);
+
+  return null;
+}
 
 function MyBusinessPageWrapper() {
   return <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>;
@@ -236,6 +263,7 @@ export default function App() {
                           <WebSocketOrderListener />
                           <FriendRequestNotificationListener />
                           <OrphanedSessionRecovery />
+                          <BookingReminderWrapper />
                           <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                             <div className="min-h-screen bg-background text-foreground">
                               <PasswordResetGuard>

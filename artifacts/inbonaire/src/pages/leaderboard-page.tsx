@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   Trophy,
   Medal,
@@ -57,9 +57,21 @@ const PAGE_SIZE = 20;
 
 export default function LeaderboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [timeframe, setTimeframe] = useState("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedChallengeId, setSelectedChallengeId] = useState<string>("overall");
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setDebouncedSearch(value);
+      setLbOffset(0);
+      setLbEntries([]);
+    }, 300);
+  };
   const { t } = useLanguage();
 
   useDocumentMeta({
@@ -82,9 +94,11 @@ export default function LeaderboardPage() {
   const [lbEntries, setLbEntries] = useState<LeaderboardEntry[]>([]);
 
   const { data: leaderboardPage, isLoading } = useQuery<{ entries: LeaderboardEntry[]; total: number; hasMore: boolean }>({
-    queryKey: ["/api/leaderboard", timeframe, lbOffset],
+    queryKey: ["/api/leaderboard", timeframe, lbOffset, debouncedSearch],
     queryFn: async () => {
-      const res = await fetch(`/api/leaderboard?timeframe=${timeframe}&limit=${PAGE_SIZE}&offset=${lbOffset}`);
+      const params = new URLSearchParams({ timeframe, limit: String(PAGE_SIZE), offset: String(lbOffset) });
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      const res = await fetch(`/api/leaderboard?${params}`);
       if (!res.ok) throw new Error('Failed to fetch leaderboard');
       return res.json();
     },
@@ -92,9 +106,12 @@ export default function LeaderboardPage() {
   });
 
   const { data: challengeLeaderboardData, isLoading: challengeLbLoading } = useQuery<{ entries: ChallengeLeaderboardEntry[]; prize: { description: string | null; value: string | null; type: string | null } | null }>({
-    queryKey: ['/api/challenges', selectedChallengeId, 'leaderboard'],
+    queryKey: ['/api/challenges', selectedChallengeId, 'leaderboard', debouncedSearch],
     queryFn: async () => {
-      const res = await fetch(`/api/challenges/${selectedChallengeId}/leaderboard`);
+      const params = new URLSearchParams();
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      const qs = params.toString() ? `?${params}` : '';
+      const res = await fetch(`/api/challenges/${selectedChallengeId}/leaderboard${qs}`);
       if (!res.ok) throw new Error('Failed to fetch');
       return res.json();
     },
@@ -120,11 +137,11 @@ export default function LeaderboardPage() {
     }
   }, [leaderboardPage, lbOffset]);
 
-  // Reset when timeframe or challenge changes
+  // Reset when timeframe, challenge, or search changes
   useEffect(() => {
     setLbOffset(0);
     setLbEntries([]);
-  }, [timeframe, selectedChallengeId]);
+  }, [timeframe, selectedChallengeId, debouncedSearch]);
 
   const overallFiltered = lbEntries.filter(entry =>
     entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -186,7 +203,7 @@ export default function LeaderboardPage() {
           <Input
             placeholder={t('leaderboard.searchPlaceholder')}
             value={searchQuery}
-            onChange={(e) => { setSearchQuery(e.target.value); setVisibleCount(PAGE_SIZE); }}
+            onChange={(e) => { handleSearchChange(e.target.value); setVisibleCount(PAGE_SIZE); }}
             className="pl-9 bg-background border-border"
           />
         </div>

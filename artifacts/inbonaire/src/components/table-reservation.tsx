@@ -43,6 +43,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 interface TimeSlot {
@@ -140,6 +141,20 @@ export function TableReservation({
     enabled: !!selectedDate && isOpen,
   });
 
+  const { data: businessServices = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${businessId}/services`],
+    enabled: isOpen,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const tableServiceId = React.useMemo(() => {
+    const svc = (businessServices as any[]).find((s: any) =>
+      (s.serviceType && s.serviceType.toString().toUpperCase().includes('TABLE')) ||
+      (s.name && s.name.toLowerCase().includes('table'))
+    );
+    return svc?.id ?? 0;
+  }, [businessServices]);
+
   useEffect(() => {
     if (isOpen && user) {
       setFormData(prev => ({
@@ -194,7 +209,7 @@ export function TableReservation({
 
       const payload = {
         businessId,
-        serviceId: 0, // 0 as placeholder for table reservation
+        serviceId: tableServiceId,
         fullName: formData.name,
         phone: formData.phone,
         email: formData.email,

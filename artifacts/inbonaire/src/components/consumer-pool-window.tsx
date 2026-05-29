@@ -461,6 +461,40 @@ export function ConsumerPoolWindow({
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
   
+  const notifiedExpiryRef = useRef<Set<number>>(new Set());
+  const { sendMessage: wsSendMessage, isConnected: wsIsConnected } = useWebSocket();
+
+  useEffect(() => {
+    const checkPoolExpiry = () => {
+      const items = pool?.items as any[] | undefined;
+      if (!items || !user?.id || !pool?.businessId) return;
+
+      for (const item of items) {
+        if (item.addedByUserId !== user.id) continue;
+        if (notifiedExpiryRef.current.has(item.id)) continue;
+
+        const addedAt = new Date(item.addedAt || item.createdAt);
+        const expiresAt = new Date(addedAt.getTime() + 4 * 60 * 1000);
+
+        if (Date.now() >= expiresAt.getTime()) {
+          notifiedExpiryRef.current.add(item.id);
+          if (wsIsConnected) {
+            wsSendMessage({
+              type: 'POOL_ITEM_REMOVAL_EXPIRED',
+              poolId: pool.id,
+              businessId: pool.businessId,
+              data: { itemId: item.id, itemName: item.itemName },
+            });
+          }
+        }
+      }
+    };
+
+    checkPoolExpiry();
+    const intervalId = setInterval(checkPoolExpiry, 15_000);
+    return () => clearInterval(intervalId);
+  }, [pool, user?.id, wsIsConnected, wsSendMessage]);
+
   // Remove item mutation
   const removeItemMutation = useMutation({
     mutationFn: async (itemId: number) => {

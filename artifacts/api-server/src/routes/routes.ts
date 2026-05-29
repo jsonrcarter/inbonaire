@@ -684,6 +684,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/config/tip-percentages", async (_req, res) => {
+    try {
+      const [r1, r2, r3] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_1')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_2')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_3')).limit(1),
+      ]);
+      res.json({
+        percentages: [
+          r1[0] ? parseInt(r1[0].value, 10) : 10,
+          r2[0] ? parseInt(r2[0].value, 10) : 15,
+          r3[0] ? parseInt(r3[0].value, 10) : 20,
+        ]
+      });
+    } catch {
+      res.json({ percentages: [10, 15, 20] });
+    }
+  });
+
   app.get("/api/business/:id/quick-messages", async (req, res) => {
     try {
       const businessId = parseInt(req.params.id);
@@ -15177,7 +15196,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         return true;
       });
       const enriched = await enrichTradingItemsWithSeller(visibleItems);
-      res.json(enriched);
+      const searchTerm = ((req.query.search as string) || '').toLowerCase().trim();
+      const results = searchTerm
+        ? enriched.filter((item: any) =>
+            (item.title || '').toLowerCase().includes(searchTerm) ||
+            (item.description || '').toLowerCase().includes(searchTerm)
+          )
+        : enriched;
+      res.json(results);
     } catch (error) {
       logRouteError('Error fetching trading items', error, req);
       res.status(500).json({ error: 'Failed to fetch trading items' });
@@ -16819,6 +16845,88 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.get('/api/wallet/linked-bank', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      const user = userRows[0];
+      const linkedBank = (user as any)?.linkedBankAccount ?? null;
+      res.json(linkedBank);
+    } catch {
+      res.json(null);
+    }
+  });
+
+  app.post('/api/messages/image', authMiddleware, uploadLimiter, async (req, res) => {
+    try {
+      const recipientId = parseInt(req.body.recipientId);
+      if (isNaN(recipientId)) {
+        return res.status(400).json({ error: 'Valid recipientId is required' });
+      }
+
+      const file = req.files && (req.files as any).image;
+      if (!file) {
+        return res.status(400).json({ error: 'Image file is required' });
+      }
+
+      const imageFile = Array.isArray(file) ? file[0] : file;
+
+      if (!imageFile.mimetype.startsWith('image/')) {
+        return res.status(400).json({ error: 'File must be an image' });
+      }
+
+      const maxSize = 10 * 1024 * 1024;
+      if (imageFile.size > maxSize) {
+        return res.status(400).json({ error: 'Image too large (max 10MB)' });
+      }
+
+      const timestamp = Date.now();
+      const ext = imageFile.name?.split('.').pop() || 'jpg';
+      const fileName = `chat-images/${req.user!.id}/${timestamp}-image.${ext}`;
+      const fileUrl = await uploadToFirebaseStorage(fileName, imageFile.data, imageFile.mimetype);
+
+      const newMessage = await storage.createMessage({
+        senderId: req.user!.id,
+        recipientId,
+        content: '📷 Image',
+        messageType: 'IMAGE',
+        fileUrl,
+        fileSize: imageFile.size,
+        fileType: imageFile.mimetype,
+        isRead: false,
+      });
+
+      const sender = await storage.getUser(req.user!.id);
+      const senderName = sender?.fullName || sender?.username || 'Someone';
+
+      broadcastToUser(recipientId, {
+        type: 'NEW_MESSAGE',
+        senderId: req.user!.id,
+        senderName,
+        messageId: newMessage.id,
+        messageType: 'IMAGE',
+      });
+      broadcastToUser(req.user!.id, {
+        type: 'NEW_MESSAGE',
+        senderId: req.user!.id,
+        recipientId,
+        messageId: newMessage.id,
+        messageType: 'IMAGE',
+      });
+      sendNotificationToUser(
+        recipientId,
+        `New image from ${senderName}`,
+        '📷 Image',
+        `/chat?userId=${req.user!.id}`
+      ).catch(err => logger.error('Failed to send image message push notification:', err));
+
+      res.json({ success: true, message: newMessage });
+    } catch (error) {
+      logRouteError('Error sending image message', error, req);
+      res.status(500).json({ error: 'Failed to send image message' });
+    }
+  });
+
   app.post('/api/messages/voice', authMiddleware, uploadLimiter, async (req, res) => {
     try {
       const recipientId = parseInt(req.body.recipientId);
@@ -17780,8 +17888,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         .innerJoin(users, eq(challengeLeaderboards.userId, users.id))
         .where(eq(challengeLeaderboards.challengeId, challengeId))
         .orderBy(challengeLeaderboards.rank);
+      const lbSearch = ((req.query.search as string) || '').toLowerCase().trim();
+      const filteredEntries = lbSearch
+        ? entries.filter(e =>
+            (e.username || '').toLowerCase().includes(lbSearch) ||
+            (e.fullName || '').toLowerCase().includes(lbSearch)
+          )
+        : entries;
       res.json({
-        entries,
+        entries: filteredEntries,
         prize: challenge ? {
           description: challenge.prizeDescription,
           value: challenge.prizeValue,
@@ -24477,8 +24592,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       leaderboard.sort((a, b) => b.completions - a.completions || b.participations - a.participations);
-      const total = leaderboard.length;
-      const page = leaderboard.slice(offset, offset + limit);
+      const search = ((req.query.search as string) || '').toLowerCase().trim();
+      const filtered = search
+        ? leaderboard.filter(e =>
+            e.username.toLowerCase().includes(search) ||
+            (e.displayName || '').toLowerCase().includes(search)
+          )
+        : leaderboard;
+      const total = filtered.length;
+      const page = filtered.slice(offset, offset + limit);
       const ranked = page.map((entry, index) => ({
         ...entry,
         id: entry.userId,

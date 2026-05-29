@@ -37,8 +37,14 @@ export function ReportReviewDialog({ reviewId, open, onOpenChange, onReported }:
       });
       return res.json();
     },
-    onSuccess: () => {
-      toast({ title: "Report submitted", description: "Thank you for helping keep our community safe." });
+    onSuccess: (data: any) => {
+      const reportId = data?.id ?? data?.reportId;
+      toast({
+        title: "Report submitted",
+        description: reportId
+          ? `Report #${reportId} received. Thank you for helping keep our community safe.`
+          : "Thank you for helping keep our community safe.",
+      });
       onReported();
       onOpenChange(false);
       setReason('');

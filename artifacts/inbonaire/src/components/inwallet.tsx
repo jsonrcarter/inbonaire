@@ -34,6 +34,67 @@ import {
   Trash2
 } from 'lucide-react';
 
+function LinkedBankAccountCard() {
+  const { data: linkedBank, isLoading } = useQuery<{ accountHolder: string; last4: string; bankName: string } | null>({
+    queryKey: ['/api/wallet/linked-bank'],
+    staleTime: 5 * 60 * 1000,
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Landmark className="w-5 h-5" />
+          Linked Bank Account
+        </CardTitle>
+        <CardDescription>Connect your bank account for faster top-ups</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Loading bank info…
+          </div>
+        ) : linkedBank ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Landmark className="w-4 h-4 text-primary" />
+                </div>
+                <div>
+                  <p className="font-medium text-sm">{linkedBank.bankName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {linkedBank.accountHolder} · •••• {linkedBank.last4}
+                  </p>
+                </div>
+              </div>
+              <CheckCircle className="w-5 h-5 text-green-500" />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Your bank account is linked and ready for instant top-ups.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 p-3 rounded-lg border border-dashed bg-muted/20">
+              <AlertCircle className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+              <p className="text-sm text-muted-foreground">
+                No bank account linked. Connect your bank to enable faster top-ups directly from your account.
+              </p>
+            </div>
+            <Button variant="outline" className="w-full" size="sm" disabled>
+              <Landmark className="w-4 h-4 mr-2" />
+              Connect Bank Account
+              <span className="ml-2 text-xs text-muted-foreground">(Coming soon)</span>
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // Interface for cart items
 interface CartItem {
   id: number;
@@ -799,6 +860,9 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
               </div>
             </CardContent>
           </Card>
+
+          {/* Linked Bank Account Card */}
+          <LinkedBankAccountCard />
 
           {/* Auto Top-Up Card */}
           <Card>

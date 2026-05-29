@@ -222,6 +222,12 @@ export function CheckoutWizard({
     enabled: !!user && open
   });
 
+  const { data: tipConfig } = useQuery<{ percentages: number[] }>({
+    queryKey: ['/api/config/tip-percentages'],
+    staleTime: 30 * 60 * 1000,
+  });
+  const tipOptions = tipConfig?.percentages ?? [10, 15, 20];
+
   const { data: taxRates } = useQuery<{ goods: number; services: number; consumerServiceFee: number }>({
     queryKey: ['/api/config/tax-rates'],
     staleTime: 30 * 60 * 1000,
@@ -1624,7 +1630,7 @@ export function CheckoutWizard({
                   <div className="space-y-3">
                     <Label className="text-sm font-medium">{t('checkout.addTip', 'Add Tip (Optional)')}</Label>
                     <div className="grid grid-cols-5 gap-2">
-                      {[10, 15, 20].map((pct) => (
+                      {(tipOptions as number[]).map((pct) => (
                         <Button key={pct} variant={tipPercentage === pct ? "default" : "outline"} size="sm"
                           onClick={() => { setTipPercentage(pct); setCustomTip(''); }} data-testid={`btn-tip-${pct}`}>
                           {pct}%

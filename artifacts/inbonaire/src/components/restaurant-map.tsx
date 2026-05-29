@@ -118,6 +118,7 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
     const lng = parseFloat(r.longitude);
     return !isNaN(lat) && !isNaN(lng);
   });
+  const hiddenCount = restaurants.length - validRestaurants.length;
 
   const validLocations = additionalLocations.filter(loc => {
     if (!loc.latitude || !loc.longitude) return false;
@@ -262,6 +263,14 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
               <MapContent />
             </MapContainer>
           </div>
+
+          {hiddenCount > 0 && validRestaurants.length > 0 && (
+            <div className="absolute bottom-2 left-2 z-[1000]">
+              <Badge variant="secondary" className="bg-white/90 text-muted-foreground text-xs shadow-sm border">
+                {hiddenCount} {hiddenCount === 1 ? 'business' : 'businesses'} not shown (no map location)
+              </Badge>
+            </div>
+          )}
 
           {validRestaurants.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center bg-muted/80 rounded-lg z-[500]">

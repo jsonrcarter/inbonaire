@@ -1007,6 +1007,8 @@ export default function TradingPage() {
 
   const [tab, setTab] = useState<TabMode>("browse");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [filterCondition, setFilterCondition] = useState("ALL");
   const [filterCategory, setFilterCategory] = useState("ALL");
   const [showFilters, setShowFilters] = useState(false);
@@ -1024,7 +1026,15 @@ export default function TradingPage() {
   const activeCategories = tradingOptions?.categories ?? DEFAULT_CATEGORIES;
 
   const { data: allItems = [], isLoading, isError, refetch } = useQuery<TradingItemWithSeller[]>({
-    queryKey: ["/api/trading/items"],
+    queryKey: ["/api/trading/items", debouncedSearch],
+    queryFn: async () => {
+      const url = debouncedSearch
+        ? `/api/trading/items?search=${encodeURIComponent(debouncedSearch)}`
+        : '/api/trading/items';
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch trading items');
+      return res.json();
+    },
   });
 
   const { data: myItems = [], isLoading: myLoading, refetch: refetchMine } = useQuery<TradingItemWithSeller[]>({
@@ -1157,7 +1167,7 @@ export default function TradingPage() {
   const filteredItems = useMemo(() => {
     const source = tab === "my-listings" ? activeMyItems : activeItems;
     return source.filter(item => {
-      if (searchQuery) {
+      if (tab === "my-listings" && searchQuery) {
         const q = searchQuery.toLowerCase();
         if (!item.title.toLowerCase().includes(q) && !item.description?.toLowerCase().includes(q)) {
           return false;
@@ -1167,7 +1177,7 @@ export default function TradingPage() {
       if (filterCategory !== "ALL" && item.category !== filterCategory) return false;
       return true;
     });
-  }, [tab, activeItems, myItems, searchQuery, filterCondition, filterCategory]);
+  }, [tab, activeItems, activeMyItems, searchQuery, filterCondition, filterCategory]);
 
   const handleItemClick = useCallback((item: TradingItem) => {
     setSelectedItem(item);
@@ -1268,7 +1278,13 @@ export default function TradingPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
+                onChange={e => {
+                  setSearchQuery(e.target.value);
+                  if (tab === "browse") {
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                    searchDebounceRef.current = setTimeout(() => setDebouncedSearch(e.target.value), 300);
+                  }
+                }}
                 placeholder="Search listings..."
                 className="pl-9"
               />
