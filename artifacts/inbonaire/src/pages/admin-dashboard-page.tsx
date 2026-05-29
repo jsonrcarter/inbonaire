@@ -1999,8 +1999,8 @@ function SystemMonitoringTab() {
 
   const broadcastMutation = useMutation({
     mutationFn: async ({ message, segment }: { message: string; segment: string }) => {
-      const isUserSegment = segment === 'all_users' || segment === 'consumers';
-      const isBusinessType = !isUserSegment && segment !== 'all';
+      const isUserSegment = segment === 'all_users' || segment === 'consumers' || segment.startsWith('consumers_');
+      const isBusinessType = !isUserSegment && !segment.startsWith('cat_') && segment !== 'all';
       const res = await apiRequest('POST', '/api/admin/messages/broadcast', {
         message,
         segment,
@@ -2008,6 +2008,9 @@ function SystemMonitoringTab() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        // A4: surface structured error codes
+        if (err.code === 'MAIL_UNCONFIGURED') throw new Error('Mail not configured: ' + (err.message || 'Gmail integration disconnected'));
+        if (err.code === 'PUSH_UNCONFIGURED') throw new Error('Push not configured: ' + (err.message || 'VAPID keys not set'));
         throw new Error(err.message || err.error || 'Failed to send broadcast');
       }
       return res.json();
@@ -2018,7 +2021,12 @@ function SystemMonitoringTab() {
       setBroadcastMsg("");
     },
     onError: (err: Error) => {
-      toast({ title: t('common.error', 'Error'), description: err.message || t('admin.broadcastFailed', 'Failed to send broadcast'), variant: 'destructive' });
+      const isConfigError = err.message.includes('not configured');
+      toast({
+        title: isConfigError ? 'Channel Not Configured' : t('common.error', 'Error'),
+        description: err.message || t('admin.broadcastFailed', 'Failed to send broadcast'),
+        variant: 'destructive',
+      });
     }
   });
 
@@ -2174,19 +2182,37 @@ function SystemMonitoringTab() {
                 <optgroup label="All Users">
                   <option value="all_users">All Registered Users</option>
                   <option value="consumers">Consumers Only (no business)</option>
+                  <option value="consumers_playa">Consumers — Playa / Kralendijk area</option>
+                  <option value="consumers_rincon">Consumers — Rincon area</option>
                 </optgroup>
-                <optgroup label="Business Owners">
+                <optgroup label="Business Owners — by Type">
                   <option value="all">All Business Owners</option>
                   <option value="restaurant">Restaurants</option>
                   <option value="shop">Shops</option>
                   <option value="service">Services</option>
-                  <option value="hotel">Hotels</option>
-                  <option value="tour">Tours</option>
-                  <option value="rental">Rentals</option>
+                </optgroup>
+                <optgroup label="Business Owners — by Category">
+                  <option value="cat_LOCAL_CUISINE">Category: Local Cuisine</option>
+                  <option value="cat_FAST_FOOD">Category: Fast Food</option>
+                  <option value="cat_BAKERY">Category: Bakery</option>
+                  <option value="cat_CLOTHING">Category: Clothing</option>
+                  <option value="cat_GROCERIES">Category: Groceries</option>
+                  <option value="cat_SOUVENIRS">Category: Souvenirs</option>
+                  <option value="cat_SPA_WELLNESS">Category: Spa &amp; Wellness</option>
+                  <option value="cat_DIVE_SHOPS">Category: Dive Shops</option>
+                  <option value="cat_TOUR_GUIDES">Category: Tour Guides</option>
+                  <option value="cat_RENTAL">Category: Rental</option>
+                  <option value="cat_CAR_RENTAL">Category: Car Rental</option>
+                  <option value="cat_REPAIR">Category: Repair</option>
+                  <option value="cat_CLEANING">Category: Cleaning</option>
+                  <option value="cat_DIGITAL">Category: Digital Services</option>
                 </optgroup>
               </select>
-              {(broadcastSegment === 'all_users' || broadcastSegment === 'consumers') && (
+              {(broadcastSegment === 'all_users' || broadcastSegment.startsWith('consumers')) && (
                 <p className="text-xs text-amber-600 dark:text-amber-400">Note: user-targeted broadcasts send to the user's in-app notification inbox.</p>
+              )}
+              {broadcastSegment.startsWith('consumers_') && (
+                <p className="text-xs text-muted-foreground">Region targeting uses the most recent order or business association to approximate user location.</p>
               )}
             </div>
             <div className="space-y-2">

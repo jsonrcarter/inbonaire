@@ -25888,25 +25888,83 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Send message broadcast to businesses
   app.post('/api/admin/messages/broadcast', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const { message, businessIds, businessType, segment } = req.body;
+      const { message, businessIds, businessType, segment, channel } = req.body;
       
       if (!message) {
         return res.status(400).json({ error: 'Message is required' });
       }
 
+      // A4: Explicit pre-flight checks for optional channels
+      if (channel === 'email' || channel === 'mail') {
+        try {
+          const { getUncachableGmailClient } = await import('../replit_integrations/google-mail/client');
+          const gmail = await getUncachableGmailClient();
+          await gmail.users.getProfile({ userId: 'me' });
+        } catch {
+          return res.status(503).json({
+            error: 'Mail channel unavailable',
+            code: 'MAIL_UNCONFIGURED',
+            message: 'Gmail integration is not connected. Please reconnect it via the Integrations panel before using the email channel.',
+          });
+        }
+      }
+
+      if (channel === 'push') {
+        const vapidPublic = process.env.VAPID_PUBLIC_KEY;
+        const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
+        if (!vapidPublic || !vapidPrivate) {
+          return res.status(503).json({
+            error: 'Push channel unavailable',
+            code: 'PUSH_UNCONFIGURED',
+            message: 'Web Push (VAPID) is not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY environment variables to enable push notifications.',
+          });
+        }
+      }
+
       const results = { successful: 0, failed: 0 };
 
-      // User-targeted segments: all_users or consumers (no business)
-      if (segment === 'all_users' || segment === 'consumers') {
+      // User-targeted segments: all_users, consumers, consumers_playa, consumers_rincon
+      const isUserSegment = segment === 'all_users' || segment === 'consumers' || (segment && segment.startsWith('consumers_'));
+      if (isUserSegment) {
         const allUsers = await storage.getAllUsers({ limit: 10000 });
-        let targetUsers = allUsers;
+        const allBusinesses = await storage.getBusinesses();
+        const ownerIds = new Set(allBusinesses.map((b: any) => b.ownerId).filter(Boolean));
+        // Non-owner users only (consumers)
+        let consumerUsers = allUsers.filter((u: any) => !ownerIds.has(u.id));
 
-        if (segment === 'consumers') {
-          // Only users who do NOT own a business
-          const allBusinesses = await storage.getBusinesses();
-          const ownerIds = new Set(allBusinesses.map((b: any) => b.ownerId).filter(Boolean));
-          targetUsers = allUsers.filter((u: any) => !ownerIds.has(u.id));
+        if (segment === 'all_users') {
+          // All registered users — no filter
+        } else if (segment === 'consumers') {
+          // consumerUsers already filtered above
+        } else if (segment === 'consumers_playa') {
+          // Best-effort: users associated with businesses in Playa/Kralendijk area
+          // Use businesses that have 'playa' or 'kralendijk' in their location/address (case-insensitive)
+          const playaBusinessIds = new Set(
+            allBusinesses
+              .filter((b: any) => {
+                const addr = ((b.address || '') + ' ' + (b.location || '') + ' ' + (b.city || '')).toLowerCase();
+                return addr.includes('playa') || addr.includes('kralendijk');
+              })
+              .map((b: any) => b.ownerId)
+          );
+          consumerUsers = allUsers.filter((u: any) =>
+            !ownerIds.has(u.id) && !playaBusinessIds.has(u.id)
+          );
+        } else if (segment === 'consumers_rincon') {
+          const rinconBusinessIds = new Set(
+            allBusinesses
+              .filter((b: any) => {
+                const addr = ((b.address || '') + ' ' + (b.location || '') + ' ' + (b.city || '')).toLowerCase();
+                return addr.includes('rincon');
+              })
+              .map((b: any) => b.ownerId)
+          );
+          consumerUsers = allUsers.filter((u: any) =>
+            !ownerIds.has(u.id) && !rinconBusinessIds.has(u.id)
+          );
         }
+
+        const targetUsers = segment === 'all_users' ? allUsers : consumerUsers;
 
         for (const user of targetUsers) {
           try {
@@ -25949,15 +26007,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         );
         targetBusinesses = targetBusinesses.filter(b => b !== undefined);
       } else {
-        // Send to all businesses (optionally filtered by type)
         const allBusinesses = await storage.getBusinesses();
-        const effectiveType = segment || businessType;
-        if (effectiveType && typeof effectiveType === 'string' && effectiveType !== 'all') {
-          // Normalize to uppercase for DB comparison (UI may send lowercase slugs)
-          const typeUpper = effectiveType.toUpperCase();
-          targetBusinesses = allBusinesses.filter((b: any) =>
-            b.businessType && b.businessType.toUpperCase() === typeUpper
-          );
+        const effectiveSegment = segment || businessType;
+        if (effectiveSegment && typeof effectiveSegment === 'string' && effectiveSegment !== 'all') {
+          if (effectiveSegment.startsWith('cat_')) {
+            // Category-based filter: segment like 'cat_LOCAL_CUISINE' → filter by businesses.category
+            const categoryValue = effectiveSegment.slice(4); // strip 'cat_' prefix
+            targetBusinesses = allBusinesses.filter((b: any) =>
+              b.category && b.category.toUpperCase() === categoryValue.toUpperCase()
+            );
+          } else {
+            // Business-type filter (normalize case)
+            const typeUpper = effectiveSegment.toUpperCase();
+            targetBusinesses = allBusinesses.filter((b: any) =>
+              b.businessType && b.businessType.toUpperCase() === typeUpper
+            );
+          }
         } else {
           targetBusinesses = allBusinesses;
         }
