@@ -113,7 +113,7 @@ vi.mock('../sentooClient', () => ({
 
 import { storage } from '../storage.js';
 import { db } from '../db.js';
-import { newOrders, payments, inventoryItems, posReturns } from '@workspace/db';
+import { newOrders, payments, inventoryItems, posReturns, menuItems, menuCategories, users } from '@workspace/db';
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from '../auth.js';
 import { registerRoutes } from '../routes/routes.js';
@@ -469,6 +469,142 @@ describe('Order lifecycle — real PostgreSQL', () => {
 
       const [after] = await db.select().from(inventoryItems).where(eq(inventoryItems.id, invItem.id));
       expect(after.currentStock).toBe(INITIAL_STOCK);
+    });
+  });
+
+  describe('POST /api/orders — stock validation at order creation', () => {
+    let testCategoryId: number;
+    const createdMenuItemIds: number[] = [];
+    // Single authenticated agent shared across all tests to avoid rate-limit hits
+    let authAgent: ReturnType<typeof supertest.agent>;
+
+    beforeAll(async () => {
+      const [cat] = await db.insert(menuCategories).values({
+        businessId: testBusinessId,
+        name: `Cat-${testTag}`,
+      }).returning();
+      testCategoryId = cat.id;
+
+      // Ensure the test user passes the email-verification gate
+      await db.update(users).set({ emailVerified: true }).where(eq(users.id, testUserId));
+
+      authAgent = supertest.agent(testApp);
+      await authAgent.post('/api/login')
+        .send({ username: `u_${testTag}`, password: TEST_PASSWORD })
+        .expect(200);
+    });
+
+    afterAll(async () => {
+      if (createdMenuItemIds.length > 0) {
+        await db.delete(menuItems).where(inArray(menuItems.id, createdMenuItemIds));
+      }
+      await db.delete(menuCategories).where(eq(menuCategories.id, testCategoryId));
+    });
+
+    async function insertMenuItem(overrides: Record<string, unknown> = {}) {
+      const [item] = await db.insert(menuItems).values({
+        businessId: testBusinessId,
+        categoryId: testCategoryId,
+        name: `MenuItem-${Date.now()}-${Math.random()}`,
+        price: '10.00',
+        ...overrides,
+      } as any).returning();
+      createdMenuItemIds.push(item.id);
+      return item;
+    }
+
+    it('returns 409 OUT_OF_STOCK when inStock is false', async () => {
+      const item = await insertMenuItem({ inStock: false });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 1, price: '10.00' }],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('OUT_OF_STOCK');
+      expect(res.body.outOfStockItems).toHaveLength(1);
+      expect(res.body.outOfStockItems[0].itemId).toBe(item.id);
+    });
+
+    it('returns 409 OUT_OF_STOCK for MANUAL mode with null availableQuantity', async () => {
+      const item = await insertMenuItem({ quantityMode: 'MANUAL', availableQuantity: null, inStock: true });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 1, price: '10.00' }],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('OUT_OF_STOCK');
+    });
+
+    it('returns 409 OUT_OF_STOCK for MANUAL mode with availableQuantity 0', async () => {
+      const item = await insertMenuItem({ quantityMode: 'MANUAL', availableQuantity: 0, inStock: false });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 1, price: '10.00' }],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('OUT_OF_STOCK');
+    });
+
+    it('returns 409 INSUFFICIENT_STOCK when requested quantity exceeds available', async () => {
+      const item = await insertMenuItem({ quantityMode: 'MANUAL', availableQuantity: 2, inStock: true });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 5, price: '10.00' }],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('INSUFFICIENT_STOCK');
+      expect(res.body.outOfStockItems[0].available).toBe(2);
+      expect(res.body.outOfStockItems[0].requested).toBe(5);
+    });
+
+    it('collects ALL out-of-stock items before rejecting (not just first)', async () => {
+      const itemA = await insertMenuItem({ inStock: false, name: `OOS-A-${testTag}` });
+      const itemB = await insertMenuItem({ inStock: false, name: `OOS-B-${testTag}` });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [
+          { id: itemA.id, quantity: 1, price: '10.00' },
+          { id: itemB.id, quantity: 1, price: '10.00' },
+        ],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.outOfStockItems).toHaveLength(2);
+    });
+
+    it('allows order when quantityMode is NEUTRAL and availableQuantity is null', async () => {
+      const item = await insertMenuItem({ quantityMode: 'NEUTRAL', availableQuantity: null, inStock: true });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 1, price: '10.00' }],
+        serviceType: 'PICKUP',
+        paymentMethod: 'cash',
+      });
+
+      // Should NOT be blocked by stock validation (409 with stock code)
+      // Cash orders go through but may fail for other reasons — we just ensure
+      // it's not rejected for stock reasons.
+      expect(res.status).not.toBe(409);
     });
   });
 

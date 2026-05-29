@@ -1224,19 +1224,47 @@ export function CheckoutWizard({
       }
     } catch (error: any) {
       console.error('Order placement error:', error);
-      const friendlyMsg = getUserFriendlyErrorMessage(error);
-      if (friendlyMsg.toLowerCase().includes('insufficient') || friendlyMsg.toLowerCase().includes('wallet')) {
-        toast({ 
-          title: "Insufficient Balance", 
-          description: "Your wallet balance is too low. Please top up your wallet and try again.", 
-          variant: "destructive" 
-        });
-      } else {
-        toast({ 
-          title: "Order Failed", 
-          description: friendlyMsg, 
-          variant: "destructive" 
-        });
+
+      // Try to detect stock errors from the structured API response first
+      let stockHandled = false;
+      try {
+        const parsed = JSON.parse(error.message);
+        if (parsed.code === 'OUT_OF_STOCK' || parsed.code === 'INSUFFICIENT_STOCK') {
+          const outItems: Array<{ name: string }> = parsed.outOfStockItems ?? [];
+          const nameList = outItems.length > 0
+            ? outItems.map((i) => i.name).join(', ')
+            : undefined;
+          const title = parsed.code === 'OUT_OF_STOCK'
+            ? t('checkout.itemOutOfStock', 'Item out of stock')
+            : t('checkout.insufficientStock', 'Not enough stock');
+          const description = nameList
+            ? `${nameList} — ${t('checkout.removeAndRetry', 'please remove from your cart and try again.')}`
+            : parsed.error;
+          toast({ title, description, variant: 'destructive' });
+          stockHandled = true;
+        }
+      } catch {
+        // error.message is not JSON — fall through to generic handling
+      }
+
+      if (!stockHandled) {
+        const friendlyMsg = getUserFriendlyErrorMessage(error);
+        const isWalletShortfall =
+          (friendlyMsg.toLowerCase().includes('insufficient') && friendlyMsg.toLowerCase().includes('fund')) ||
+          (friendlyMsg.toLowerCase().includes('wallet') && friendlyMsg.toLowerCase().includes('balance'));
+        if (isWalletShortfall) {
+          toast({ 
+            title: t('checkout.insufficientBalance', 'Insufficient Balance'), 
+            description: t('checkout.topUpWallet', 'Your wallet balance is too low. Please top up your wallet and try again.'), 
+            variant: "destructive" 
+          });
+        } else {
+          toast({ 
+            title: t('checkout.orderFailed', 'Order Failed'), 
+            description: friendlyMsg, 
+            variant: "destructive" 
+          });
+        }
       }
     } finally {
       setIsProcessing(false);

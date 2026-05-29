@@ -542,17 +542,27 @@ async function deductMenuStockInTx(tx: any, items: any[]): Promise<void> {
     const menuItemId: number | undefined = item.id ?? item.itemId;
     if (!menuItemId) continue;
     const [menuRow] = await tx
-      .select({ availableQuantity: menuItems.availableQuantity, inStock: menuItems.inStock, name: menuItems.name })
+      .select({ availableQuantity: menuItems.availableQuantity, inStock: menuItems.inStock, name: menuItems.name, quantityMode: menuItems.quantityMode })
       .from(menuItems)
       .where(eq(menuItems.id, menuItemId))
       .for('update');
-    if (!menuRow || menuRow.availableQuantity === null || menuRow.availableQuantity === undefined) continue;
+    if (!menuRow) continue;
     if (menuRow.inStock === false) {
       throw Object.assign(
         new Error(`"${menuRow.name}" is currently out of stock.`),
         { stockError: true, code: 'OUT_OF_STOCK', itemId: menuItemId }
       );
     }
+    // For MANUAL quantity mode: treat null/0 availableQuantity as out of stock
+    const isManualQty = menuRow.quantityMode === 'MANUAL';
+    if (isManualQty && (menuRow.availableQuantity === null || menuRow.availableQuantity === undefined || menuRow.availableQuantity <= 0)) {
+      throw Object.assign(
+        new Error(`"${menuRow.name}" is currently out of stock.`),
+        { stockError: true, code: 'OUT_OF_STOCK', itemId: menuItemId }
+      );
+    }
+    // Skip items with no quantity tracking (NEUTRAL/INFINITE modes with no availableQuantity set)
+    if (menuRow.availableQuantity === null || menuRow.availableQuantity === undefined) continue;
     if (menuRow.availableQuantity < item.quantity) {
       throw Object.assign(
         new Error(`Insufficient stock for "${menuRow.name}". Only ${menuRow.availableQuantity} available.`),
@@ -14150,7 +14160,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      // Validate stock availability before accepting order
+      // Validate stock availability before accepting order — collect ALL unavailable
+      // items before returning so the customer can see every problem at once.
+      const stockErrors: Array<{ name: string; itemId: any; code: string; available?: number; requested?: number }> = [];
       for (const item of items) {
         if (item.inventoryItemId) {
           const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
@@ -14158,12 +14170,12 @@ The image must be print-ready and commercially polished. Do not include any spel
             return res.status(400).json({ error: `Inventory item ${item.inventoryItemId} not found` });
           }
           if (invItem.currentStock !== null && invItem.currentStock !== undefined && invItem.currentStock < item.quantity) {
-            return res.status(400).json({
-              error: `Insufficient stock for "${invItem.name}". Only ${invItem.currentStock} available.`,
-              code: 'INSUFFICIENT_STOCK',
+            stockErrors.push({
+              name: invItem.name,
               itemId: item.inventoryItemId,
+              code: 'INSUFFICIENT_STOCK',
               available: invItem.currentStock,
-              requested: item.quantity
+              requested: item.quantity,
             });
           }
           continue;
@@ -14175,13 +14187,15 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (!product) {
             return res.status(400).json({ error: `Product ${item.itemId} not found` });
           }
-          if (!product.inStock || (product.stockQuantity !== null && product.stockQuantity !== undefined && product.stockQuantity < item.quantity)) {
-            return res.status(400).json({
-              error: `Insufficient stock for "${product.name}". Only ${product.stockQuantity ?? 0} available.`,
-              code: 'INSUFFICIENT_STOCK',
+          if (!product.inStock) {
+            stockErrors.push({ name: product.name, itemId: item.itemId, code: 'OUT_OF_STOCK' });
+          } else if (product.stockQuantity !== null && product.stockQuantity !== undefined && product.stockQuantity < item.quantity) {
+            stockErrors.push({
+              name: product.name,
               itemId: item.itemId,
-              available: product.stockQuantity ?? 0,
-              requested: item.quantity
+              code: 'INSUFFICIENT_STOCK',
+              available: product.stockQuantity,
+              requested: item.quantity,
             });
           }
           continue;
@@ -14192,23 +14206,40 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         // Reject if the item is explicitly marked out-of-stock
         if (menuItem.inStock === false) {
-          return res.status(409).json({
-            error: `"${menuItem.name}" is currently out of stock.`,
-            code: 'OUT_OF_STOCK',
-            itemId: item.id,
-          });
+          stockErrors.push({ name: menuItem.name, itemId: item.id, code: 'OUT_OF_STOCK' });
+          continue;
+        }
+        // For MANUAL quantity mode: treat null/0 availableQuantity as out of stock
+        const isManualQty = menuItem.quantityMode === 'MANUAL';
+        if (isManualQty && (menuItem.availableQuantity === null || menuItem.availableQuantity === undefined || menuItem.availableQuantity <= 0)) {
+          stockErrors.push({ name: menuItem.name, itemId: item.id, code: 'OUT_OF_STOCK' });
+          continue;
         }
         if (menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
           if (menuItem.availableQuantity < item.quantity) {
-            return res.status(409).json({ 
-              error: `Insufficient stock for "${menuItem.name}". Only ${menuItem.availableQuantity} available.`,
-              code: 'INSUFFICIENT_STOCK',
+            stockErrors.push({
+              name: menuItem.name,
               itemId: item.id,
+              code: 'INSUFFICIENT_STOCK',
               available: menuItem.availableQuantity,
-              requested: item.quantity
+              requested: item.quantity,
             });
           }
         }
+      }
+      if (stockErrors.length > 0) {
+        const allOutOfStock = stockErrors.every(e => e.code === 'OUT_OF_STOCK');
+        const names = stockErrors.map(e => `"${e.name}"`).join(', ');
+        const errorMsg = stockErrors.length === 1
+          ? (stockErrors[0].code === 'OUT_OF_STOCK'
+              ? `${names} is currently out of stock.`
+              : `Not enough stock for ${names}. Only ${stockErrors[0].available} available.`)
+          : `${stockErrors.length} items are unavailable: ${names}. Please remove them from your cart and try again.`;
+        return res.status(409).json({
+          error: errorMsg,
+          code: allOutOfStock ? 'OUT_OF_STOCK' : 'INSUFFICIENT_STOCK',
+          outOfStockItems: stockErrors,
+        });
       }
 
       for (const item of items) {
