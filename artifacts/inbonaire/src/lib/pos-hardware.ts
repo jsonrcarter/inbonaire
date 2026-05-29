@@ -15,6 +15,7 @@ interface ReceiptData {
   subtotal: number;
   tax: number;
   taxRate: number;
+  taxLabel?: string;
   discount?: number;
   total: number;
   paymentMethod: string;
@@ -140,7 +141,7 @@ export function printFormattedReceipt(data: ReceiptData) {
     </tr>` : ''}
     ${data.tax > 0 ? `
     <tr>
-      <td>${data.taxRate > 0 ? `Tax (${(data.taxRate * 100).toFixed(1)}%)` : 'Tax'}</td>
+      <td>${data.taxLabel ? escapeHtml(data.taxLabel) : (data.taxRate > 0 ? `Tax (${(data.taxRate * 100).toFixed(1)}%)` : 'Tax')}</td>
       <td style="text-align:right;">$${data.tax.toFixed(2)}</td>
     </tr>` : ''}
     <tr class="total-row">

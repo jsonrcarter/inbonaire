@@ -211,14 +211,14 @@ export default function BusinessAnalyticsPage() {
     sections.push([escapeCSV('FINANCIAL SUMMARY')]);
     sections.push([escapeCSV('Metric'), escapeCSV('Amount (USD)')]);
     sections.push([escapeCSV('Gross Sales (subtotal of items)'), escapeCSV(financialTotals.grossSales.toFixed(2))]);
-    sections.push([escapeCSV('Tax Collected'), escapeCSV(financialTotals.taxCollected.toFixed(2))]);
+    sections.push([escapeCSV('Tax (if applicable)'), escapeCSV(financialTotals.taxCollected.toFixed(2))]);
     sections.push([escapeCSV('Platform Fees Paid'), escapeCSV(financialTotals.platformFees.toFixed(2))]);
     sections.push([escapeCSV('Net Earnings'), escapeCSV(financialTotals.netEarnings.toFixed(2))]);
     sections.push([escapeCSV('Total Orders (period)'), escapeCSV(financialOrders.length)]);
     sections.push([]);
 
     sections.push([escapeCSV('MONTHLY TAX SUMMARY')]);
-    sections.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax Collected'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
+    sections.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
     monthlyTaxSummary.forEach(row => {
       sections.push([
         escapeCSV(row.month), escapeCSV(row.orders), escapeCSV(row.grossSales.toFixed(2)),
@@ -301,7 +301,7 @@ export default function BusinessAnalyticsPage() {
     doc.setFont("helvetica", "normal");
     const summaryRows = [
       ["Gross Sales (items subtotal)", `$${financialTotals.grossSales.toFixed(2)}`],
-      ["Tax Collected", `$${financialTotals.taxCollected.toFixed(2)}`],
+      ["Tax (if applicable)", `$${financialTotals.taxCollected.toFixed(2)}`],
       ["Platform Fees Paid", `$${financialTotals.platformFees.toFixed(2)}`],
       ["Net Earnings", `$${financialTotals.netEarnings.toFixed(2)}`],
       ["Total Orders", String(financialOrders.length)],
@@ -327,7 +327,7 @@ export default function BusinessAnalyticsPage() {
       doc.text("Month", 20, y);
       doc.text("Orders", 70, y);
       doc.text("Gross Sales", 90, y);
-      doc.text("Tax Collected", 120, y);
+      doc.text("Tax", 120, y);
       doc.text("Platform Fees", 152, y);
       doc.text("Net Earnings", 183, y);
       y += 2;
@@ -1080,7 +1080,7 @@ export default function BusinessAnalyticsPage() {
               <Card className="border-amber-200 dark:border-amber-800">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium text-muted-foreground">Tax Collected</p>
+                    <p className="text-sm font-medium text-muted-foreground">Tax (if applicable)</p>
                     <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
                       <Percent className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                     </div>
@@ -1141,7 +1141,7 @@ export default function BusinessAnalyticsPage() {
                           <TableHead>Month</TableHead>
                           <TableHead className="text-right">Orders</TableHead>
                           <TableHead className="text-right">Gross Sales</TableHead>
-                          <TableHead className="text-right">Tax Collected</TableHead>
+                          <TableHead className="text-right">Tax</TableHead>
                           <TableHead className="text-right">Platform Fees</TableHead>
                           <TableHead className="text-right">Net Earnings</TableHead>
                         </TableRow>

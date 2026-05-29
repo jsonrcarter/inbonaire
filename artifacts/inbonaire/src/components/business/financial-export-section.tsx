@@ -140,7 +140,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
       rows.push([escapeCSV('FINANCIAL SUMMARY')]);
       rows.push([escapeCSV('Metric'), escapeCSV('Amount (USD)')]);
       rows.push([escapeCSV('Total Revenue (Gross Sales)'), escapeCSV(summaryData.grossSales.toFixed(2))]);
-      rows.push([escapeCSV('Tax Collected'), escapeCSV(summaryData.taxCollected.toFixed(2))]);
+      rows.push([escapeCSV('Tax (if applicable)'), escapeCSV(summaryData.taxCollected.toFixed(2))]);
       rows.push([escapeCSV('Platform Fees'), escapeCSV(summaryData.platformFees.toFixed(2))]);
       rows.push([escapeCSV('Net Earnings'), escapeCSV(summaryData.netEarnings.toFixed(2))]);
       rows.push([escapeCSV('Total Orders'), escapeCSV(summaryData.totalOrders)]);
@@ -148,7 +148,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
 
       if (summaryData.monthlyBreakdown.length > 0) {
         rows.push([escapeCSV('MONTHLY BREAKDOWN')]);
-        rows.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax Collected'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
+        rows.push([escapeCSV('Month'), escapeCSV('Orders'), escapeCSV('Gross Sales'), escapeCSV('Tax'), escapeCSV('Platform Fees'), escapeCSV('Net Earnings')]);
         summaryData.monthlyBreakdown.forEach(row => {
           rows.push([
             escapeCSV(row.month), escapeCSV(row.orders),
@@ -258,7 +258,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
       doc.setFont("helvetica", "normal");
       const summaryRows = [
         ["Total Revenue (Gross Sales)", `$${summaryData.grossSales.toFixed(2)}`],
-        ["Tax Collected", `$${summaryData.taxCollected.toFixed(2)}`],
+        ["Tax (if applicable)", `$${summaryData.taxCollected.toFixed(2)}`],
         ["Platform Fees", `$${summaryData.platformFees.toFixed(2)}`],
         ["Net Earnings", `$${summaryData.netEarnings.toFixed(2)}`],
         ["Total Orders", String(summaryData.totalOrders)],
@@ -475,7 +475,7 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Percent className="h-4 w-4 text-amber-600" />
-                  <p className="text-xs text-muted-foreground">Tax Collected</p>
+                  <p className="text-xs text-muted-foreground">Tax (if applicable)</p>
                 </div>
                 <p className="text-xl font-bold">${summaryData.taxCollected.toFixed(2)}</p>
               </CardContent>

@@ -203,7 +203,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
     rows.push([`Generated: ${new Date().toLocaleDateString()}`]);
     rows.push([]);
     rows.push(['Gross Sales', thisMonthOrders.reduce((s: number, o: any) => s + (Number(o.subtotal) || Number(o.totalAmount) || 0), 0).toFixed(2)]);
-    rows.push(['Tax Collected (if applicable)', thisMonthTax.toFixed(2)]);
+    rows.push(['Tax (if applicable)', thisMonthTax.toFixed(2)]);
     rows.push(['Net Earnings', thisMonthNet.toFixed(2)]);
     rows.push(['Orders', thisMonthOrders.length]);
     rows.push([]);
@@ -347,7 +347,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
           <div className="grid grid-cols-2 gap-3 mb-4">
             <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 border border-amber-200 dark:border-amber-800">
               <p className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                <Percent className="h-3 w-3" /> Tax Collected
+                <Percent className="h-3 w-3" /> Tax (if applicable)
               </p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${thisMonthTax.toFixed(2)}</p>
               <p className="text-xs text-muted-foreground mt-0.5">Collected from customers</p>
