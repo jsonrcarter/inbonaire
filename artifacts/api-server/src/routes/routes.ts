@@ -6804,6 +6804,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   // Create event (auth required, SERVICE business owner or SUPERADMIN/ADMIN)
   // Event posting is free — no payment required
+  // Accepts optional ticketTiers array; if provided, event + tiers are saved atomically.
   app.post("/api/events", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -6847,7 +6848,71 @@ The image must be print-ready and commercially polished. Do not include any spel
           eventData.businessId = bizAccount.businessId;
         }
       }
-      const newEvent = await storage.createEvent(eventData);
+
+      // Validate ticket tiers if provided
+      const validTicketTypes = ['EARLY_BIRD', 'GENERAL', 'VIP'];
+      const rawTiers: any[] = Array.isArray(req.body.ticketTiers) ? req.body.ticketTiers : [];
+      if (rawTiers.length > 0) {
+        const tierErrors: Record<number, string> = {};
+        for (let i = 0; i < rawTiers.length; i++) {
+          const tier = rawTiers[i];
+          const label = tier.ticketType || `Tier ${i + 1}`;
+          if (!tier.ticketType || !validTicketTypes.includes(tier.ticketType)) {
+            tierErrors[i] = `${label}: ticket type must be EARLY_BIRD, GENERAL, or VIP`;
+          } else if (tier.price === undefined || tier.price === null || tier.price === '' || isNaN(parseFloat(tier.price)) || parseFloat(tier.price) < 0) {
+            tierErrors[i] = `${label}: price must be a non-negative number`;
+          } else if (!tier.totalAvailable || isNaN(parseInt(tier.totalAvailable)) || parseInt(tier.totalAvailable) < 1) {
+            tierErrors[i] = `${label}: total available must be at least 1`;
+          }
+        }
+        if (Object.keys(tierErrors).length > 0) {
+          return res.status(422).json({
+            message: "One or more ticket tiers have validation errors",
+            tierErrors,
+          });
+        }
+      }
+
+      // Ghost-event guard for creation: a paid event with no tiers cannot be publicly visible.
+      // Auto-downgrade status to 'draft' instead of blocking, so the creator can add tiers later.
+      // Treat missing status as 'active' (the DB column default) when evaluating.
+      const CREATE_PUBLIC_STATUSES = ['active', 'published'];
+      const effectiveCreateStatus = eventData.status || 'active';
+      if (rawTiers.length === 0 && CREATE_PUBLIC_STATUSES.includes(effectiveCreateStatus)) {
+        const creationPrice = eventData.price !== undefined ? eventData.price : '0';
+        const creationTicketsAvailable = eventData.ticketsAvailable !== false;
+        const isPaidEvent = parseFloat(String(creationPrice)) > 0 && creationTicketsAvailable;
+        if (isPaidEvent) {
+          eventData.status = 'draft';
+        }
+      }
+
+      // Save event + tiers atomically when tiers are provided
+      let newEvent: any;
+      if (rawTiers.length > 0) {
+        await db.transaction(async (tx) => {
+          const [insertedEvent] = await tx.insert(events).values({
+            ...eventData,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }).returning();
+          newEvent = insertedEvent;
+          for (const tier of rawTiers) {
+            await tx.insert(eventTicketTypes).values({
+              eventId: insertedEvent.id,
+              ticketType: tier.ticketType,
+              price: String(tier.price),
+              totalAvailable: parseInt(tier.totalAvailable),
+              maxPerUser: tier.maxPerUser ? parseInt(tier.maxPerUser) : 10,
+              description: tier.description || null,
+              soldCount: 0,
+              createdAt: new Date(),
+            });
+          }
+        });
+      } else {
+        newEvent = await storage.createEvent(eventData);
+      }
 
       sendNewEventNotification(newEvent.id).catch(err =>
         logger.error('Failed to send new event push notifications:', err)
@@ -6909,6 +6974,30 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ message: "End date must be after start date" });
         }
       }
+
+      // Ghost event guard: prevent the effective post-write state from being public+paid+no tiers.
+      // This covers: (a) status transitions to active/published, and (b) price changes on already-public events.
+      {
+        const UPDATE_PUBLIC_STATUSES = ['active', 'published'];
+        const existingEvent = await storage.getEvent(id);
+        if (existingEvent) {
+          const effectiveStatus = updateData.status || existingEvent.status || 'draft';
+          const effectivePrice = updateData.price !== undefined ? updateData.price : existingEvent.price;
+          const effectiveTicketsAvailable = updateData.ticketsAvailable !== undefined ? updateData.ticketsAvailable : existingEvent.ticketsAvailable;
+          const wouldBePublic = UPDATE_PUBLIC_STATUSES.includes(effectiveStatus);
+          const isFreeOrRsvp = !effectivePrice || parseFloat(String(effectivePrice)) === 0 || effectiveTicketsAvailable === false;
+          if (wouldBePublic && !isFreeOrRsvp) {
+            const existingTiers = await storage.getEventTicketTypes(id);
+            if (existingTiers.length === 0) {
+              return res.status(422).json({
+                message: "Cannot save a paid public event with no ticket tiers. Add at least one ticket tier first.",
+                code: 'NO_TICKET_TIERS',
+              });
+            }
+          }
+        }
+      }
+
       const updated = await storage.updateEvent(id, updateData);
       res.json(updated);
     } catch (error) {

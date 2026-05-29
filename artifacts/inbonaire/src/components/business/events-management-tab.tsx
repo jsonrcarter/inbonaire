@@ -136,6 +136,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [showTicketTiers, setShowTicketTiers] = useState(false);
   const [ticketTiers, setTicketTiers] = useState<TicketTier[]>([]);
+  const [tierValidationErrors, setTierValidationErrors] = useState<Record<number, string>>({});
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [refundEventId, setRefundEventId] = useState<number | null>(null);
   const [scannerEventId, setScannerEventId] = useState<number | null>(null);
@@ -185,32 +186,76 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     enabled: !!business?.id,
   });
 
-  const createMutation = useMutation({
-    mutationFn: async (data: any) => {
-      const res = await apiRequest("POST", "/api/events", { ...data, businessId: business?.id });
+  // Batch-fetch ticket types for all loaded events to detect ghost events
+  const eventIds = events.map((e) => e.id);
+  const { data: batchTicketTypes = [] } = useQuery<any[]>({
+    queryKey: ["/api/events/ticket-types-batch", eventIds.join(",")],
+    queryFn: async () => {
+      if (eventIds.length === 0) return [];
+      const res = await fetch(`/api/events/ticket-types-batch?eventIds=${eventIds.join(",")}`, { credentials: "include" });
+      if (!res.ok) return [];
       return res.json();
     },
-    onSuccess: async (newEvent) => {
-      if (ticketTiers.length > 0 && newEvent?.id) {
-        for (const tier of ticketTiers) {
-          try {
-            await apiRequest("POST", `/api/events/${newEvent.id}/ticket-types`, {
-              ticketType: tier.ticketType,
-              price: tier.price,
-              totalAvailable: tier.totalAvailable,
-              maxPerUser: tier.maxPerUser || "10",
-              description: tier.description || null,
-            });
-          } catch {}
-        }
+    enabled: eventIds.length > 0,
+    staleTime: 60_000,
+  });
+
+  const ticketTypesByEvent = (batchTicketTypes as any[]).reduce<Record<number, any[]>>((acc, tt) => {
+    if (!acc[tt.eventId]) acc[tt.eventId] = [];
+    acc[tt.eventId].push(tt);
+    return acc;
+  }, {});
+
+  const isGhostEvent = (event: EventItem) => {
+    const price = event.price ? parseFloat(event.price) : 0;
+    const needsTickets = price > 0 && event.ticketsAvailable !== false;
+    if (!needsTickets) return false;
+    const tiers = ticketTypesByEvent[event.id] ?? [];
+    return tiers.length === 0;
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const activeTiers = ticketTiers.filter((t) => !t._deleted);
+      const payload: any = { ...data, businessId: business?.id };
+      if (activeTiers.length > 0) {
+        payload.ticketTiers = activeTiers.map((t) => ({
+          ticketType: t.ticketType,
+          price: t.price,
+          totalAvailable: t.totalAvailable,
+          maxPerUser: t.maxPerUser || "10",
+          description: t.description || null,
+        }));
       }
+      const res = await fetch("/api/events", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
+        if (res.status === 422 && body.tierErrors) {
+          const errors = body.tierErrors as Record<string, string>;
+          setTierValidationErrors(
+            Object.fromEntries(Object.entries(errors).map(([k, v]) => [Number(k), v]))
+          );
+          setShowTicketTiers(true);
+          const messages = Object.values(errors).join("\n");
+          throw new Error(messages || body.message || "Ticket tier validation failed");
+        }
+        throw new Error(body.message || "Failed to create event");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events/business", business?.id] });
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       toast({ title: "Event created successfully" });
       closeForm();
     },
-    onError: () => {
-      toast({ title: "Failed to create event", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Failed to create event", description: error.message, variant: "destructive" });
     },
   });
 
@@ -271,6 +316,7 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     setShowUrlInput(false);
     setShowTicketTiers(false);
     setTicketTiers([]);
+    setTierValidationErrors({});
   };
 
   const openCreateForm = () => {
@@ -408,6 +454,13 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
     setTicketTiers((prev) =>
       prev.map((tier, i) => (i === index ? { ...tier, [field]: value } : tier))
     );
+    if (tierValidationErrors[index]) {
+      setTierValidationErrors((prev) => {
+        const next = { ...prev };
+        delete next[index];
+        return next;
+      });
+    }
   };
 
   const removeTicketTier = (index: number) => {
@@ -500,6 +553,13 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                         {event.status || "active"}
                       </Badge>
                     </div>
+
+                    {isGhostEvent(event) && (
+                      <div className="mb-3 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                        <Ticket className="h-3.5 w-3.5 flex-shrink-0" />
+                        <span>No ticket tiers — customers can't buy tickets. <button type="button" className="underline font-medium" onClick={() => openEditForm(event)}>Add tickets to publish</button></span>
+                      </div>
+                    )}
 
                     <div className="space-y-2 text-sm text-muted-foreground mb-4">
                       <div className="flex items-center gap-2">
@@ -836,16 +896,23 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
               {showTicketTiers && (
                 <div className="space-y-3">
                   {ticketTiers.map((tier, actualIndex) => ({ tier, actualIndex })).filter(({ tier }) => !tier._deleted).map(({ tier, actualIndex }, i) => {
+                    const tierError = tierValidationErrors[actualIndex];
                     return (
-                    <div key={actualIndex} className="border rounded p-3 space-y-2 bg-muted/30">
+                    <div key={actualIndex} className={`border rounded p-3 space-y-2 bg-muted/30 ${tierError ? 'border-destructive' : ''}`}>
                       <div className="flex items-center justify-between">
                         <Label className="text-xs font-medium">{tier.id ? `${tier.ticketType.replace('_', ' ')}` : `Tier ${i + 1}`}</Label>
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeTicketTier(actualIndex)}>
                           <X className="h-3 w-3" />
                         </Button>
                       </div>
+                      {tierError && (
+                        <p className="text-xs text-destructive flex items-center gap-1">
+                          <XCircle className="h-3 w-3 flex-shrink-0" />
+                          {tierError}
+                        </p>
+                      )}
                       <Select value={tier.ticketType} onValueChange={(val) => updateTicketTier(actualIndex, "ticketType", val)} disabled={!!tier.id}>
-                        <SelectTrigger className="h-8 text-xs">
+                        <SelectTrigger className={`h-8 text-xs ${tierError && !tier.ticketType ? 'border-destructive' : ''}`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -857,11 +924,11 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
                       <div className="grid grid-cols-3 gap-2">
                         <div>
                           <Label className="text-xs">Price ($)</Label>
-                          <Input className="h-8 text-xs" type="number" min="0" step="0.01" value={tier.price} onChange={(e) => updateTicketTier(actualIndex, "price", e.target.value)} />
+                          <Input className={`h-8 text-xs ${tierError && tierError.includes('price') ? 'border-destructive' : ''}`} type="number" min="0" step="0.01" value={tier.price} onChange={(e) => updateTicketTier(actualIndex, "price", e.target.value)} />
                         </div>
                         <div>
                           <Label className="text-xs">Qty</Label>
-                          <Input className="h-8 text-xs" type="number" min="1" value={tier.totalAvailable} onChange={(e) => updateTicketTier(actualIndex, "totalAvailable", e.target.value)} />
+                          <Input className={`h-8 text-xs ${tierError && tierError.includes('available') ? 'border-destructive' : ''}`} type="number" min="1" value={tier.totalAvailable} onChange={(e) => updateTicketTier(actualIndex, "totalAvailable", e.target.value)} />
                         </div>
                         <div>
                           <Label className="text-xs">Max/User</Label>
