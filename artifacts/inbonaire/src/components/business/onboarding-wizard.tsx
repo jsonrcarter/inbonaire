@@ -5,10 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { uploadToServer } from "@/lib/upload";
 import {
   CheckCircle2,
+  Circle,
   ChevronRight,
   X,
   Store,
@@ -26,6 +28,8 @@ import {
   Wallet,
   Banknote,
   Landmark,
+  AlertCircle,
+  ArrowLeft,
 } from "lucide-react";
 
 interface Props {
@@ -47,13 +51,12 @@ const DEFAULT_HOURS: Record<string, { open: string; close: string; closed: boole
   Sunday:    { open: "10:00", close: "21:00", closed: false },
 };
 
-const STEP_LABELS = [
-  "Welcome",
-  "Business Info",
-  "First Listing",
-  "Opening Hours",
-  "Payments",
-  "Go Live!",
+const STEPS = [
+  { id: 1, label: "Business Info", icon: Store },
+  { id: 2, label: "First Listing", icon: Package },
+  { id: 3, label: "Hours", icon: Clock },
+  { id: 4, label: "Payments", icon: CreditCard },
+  { id: 5, label: "Go Live", icon: Sparkles },
 ];
 
 export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStepSaved }: Props) {
@@ -76,8 +79,74 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     business?.operatingHours ?? DEFAULT_HOURS
   );
 
-  // Step 4 state — informational, no required DB save
-  const [paymentAcknowledged, setPaymentAcknowledged] = React.useState(savedStep >= 4);
+  // Listing count query — used by both step 2 and the step 5 launch gate
+  const { data: menuItems = [], refetch: refetchItems } = useQuery<any[]>({
+    queryKey: ["/api/business/menu-items"],
+    enabled: business?.businessType === "RESTAURANT" && isOpen,
+    staleTime: 30_000,
+  });
+
+  const { data: products = [], refetch: refetchProducts } = useQuery<any[]>({
+    queryKey: ["/api/products", business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/products?businessId=${business.id}`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: business?.businessType === "RETAIL" && !!business?.id && isOpen,
+    staleTime: 30_000,
+  });
+
+  const { data: services = [], refetch: refetchServices } = useQuery<any[]>({
+    queryKey: ["/api/business/services", business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business.id}/services`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: business?.businessType === "SERVICE" && !!business?.id && isOpen,
+    staleTime: 30_000,
+  });
+
+  const listingCount =
+    business?.businessType === "RESTAURANT" ? menuItems.length :
+    business?.businessType === "RETAIL" ? products.length :
+    business?.businessType === "SERVICE" ? services.length : 0;
+
+  const listingLabel =
+    business?.businessType === "RESTAURANT" ? "menu item" :
+    business?.businessType === "RETAIL" ? "product" : "service";
+
+  const listingTabLabel =
+    business?.businessType === "RESTAURANT" ? "Menu" :
+    business?.businessType === "RETAIL" ? "Products" : "Services";
+
+  // Readiness checks for launch gate (step 5)
+  const readinessChecks = [
+    {
+      label: "Business description or logo added",
+      done: !!(description.trim() || logoUrl),
+      step: 1,
+    },
+    {
+      label: `At least one ${listingLabel} added`,
+      done: listingCount > 0,
+      step: 2,
+    },
+    {
+      label: "Opening hours configured",
+      done: !!(business?.operatingHours && Object.keys(business.operatingHours).length > 0) ||
+            Object.values(hours).some((h) => !h.closed),
+      step: 3,
+    },
+    {
+      label: "Payment options reviewed",
+      done: localStep >= 4,
+      step: 4,
+    },
+  ];
+  const allReady = readinessChecks.every((c) => c.done);
+  const incompleteChecks = readinessChecks.filter((c) => !c.done);
 
   React.useEffect(() => {
     if (business) {
@@ -87,9 +156,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       setWebsite(business.website ?? "");
       setLogoUrl(business.logoUrl ?? "");
       setHours(business.operatingHours ?? DEFAULT_HOURS);
-      const step = business.onboardingStep ?? 0;
-      setLocalStep(step);
-      setPaymentAcknowledged(step >= 4);
+      setLocalStep(business.onboardingStep ?? 0);
     }
   }, [business?.id]);
 
@@ -113,6 +180,10 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     }
   };
 
+  const goToStep = (step: number) => {
+    if (step < localStep || step === localStep) setLocalStep(step);
+  };
+
   const handleLogoUpload = async (file: File) => {
     if (!business?.id) return;
     setUploadingLogo(true);
@@ -128,12 +199,16 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
 
   const handleStep1Save = async () => {
     await advanceTo(2, {
-      description: description.trim() || undefined,
-      address: address.trim() || undefined,
-      phone: phone.trim() || undefined,
-      website: website.trim() || undefined,
-      logoUrl: logoUrl || undefined,
+      ...(description.trim() ? { description: description.trim() } : {}),
+      ...(address.trim() ? { address: address.trim() } : {}),
+      ...(phone.trim() ? { phone: phone.trim() } : {}),
+      ...(website.trim() ? { website: website.trim() } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
     });
+  };
+
+  const handleStep2Advance = async () => {
+    await advanceTo(3);
   };
 
   const handleStep3Save = async () => {
@@ -141,6 +216,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
   };
 
   const handleGoLive = async () => {
+    if (!allReady) return;
     setSaving(true);
     try {
       await patchBusiness({ onboardingStep: 5, isActive: true });
@@ -159,15 +235,18 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       try {
         await patchBusiness({ onboardingStep: 1 });
         onStepSaved(1);
-      } catch { /* ignore */ } finally {
+      } catch { /* best-effort */ } finally {
         setSaving(false);
       }
     }
     onClose();
   };
 
-  const progressSteps = STEP_LABELS.slice(1);
-  const progressIdx = Math.min(localStep - 1, progressSteps.length - 1);
+  const refetchListings = () => {
+    if (business?.businessType === "RESTAURANT") refetchItems();
+    else if (business?.businessType === "RETAIL") refetchProducts();
+    else refetchServices();
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) dismiss(); }}>
@@ -179,7 +258,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
         <div className="sticky top-0 z-10 bg-background border-b px-6 py-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-medium text-muted-foreground">
-              {localStep === 0 ? "Welcome to inBonaire!" : `Step ${localStep} of 5`}
+              {localStep === 0 ? "Welcome to inBonaire!" : `Step ${localStep} of 5 — ${STEPS[localStep - 1]?.label}`}
             </span>
             <button
               onClick={dismiss}
@@ -190,19 +269,33 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
             </button>
           </div>
 
+          {/* Step chips — shown from step 1 onward; completed steps are clickable */}
           {localStep > 0 && (
-            <div className="flex gap-1">
-              {progressSteps.map((label, i) => {
-                const done = i < progressIdx;
-                const active = i === progressIdx;
+            <div className="flex gap-1.5">
+              {STEPS.map((step) => {
+                const done = step.id < localStep;
+                const active = step.id === localStep;
+                const locked = step.id > localStep;
                 return (
-                  <div key={label} className="flex-1 flex flex-col gap-1">
-                    <div
-                      className={`h-1.5 rounded-full transition-colors ${
-                        done ? "bg-green-500" : active ? "bg-primary" : "bg-muted"
-                      }`}
-                    />
-                  </div>
+                  <button
+                    key={step.id}
+                    disabled={locked}
+                    onClick={() => goToStep(step.id)}
+                    className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-lg border text-xs font-medium transition-all
+                      ${done ? "border-green-300 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 cursor-pointer" : ""}
+                      ${active ? "border-primary bg-primary/5 text-primary" : ""}
+                      ${locked ? "border-muted bg-transparent text-muted-foreground/40 cursor-not-allowed" : ""}
+                    `}
+                    aria-label={done ? `Go back to step ${step.id}: ${step.label}` : step.label}
+                  >
+                    {done ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Circle className={`h-3.5 w-3.5 ${active ? "text-primary" : "text-muted-foreground/30"}`} />
+                    )}
+                    <span className="hidden sm:block truncate">{step.label}</span>
+                    <span className="sm:hidden">{step.id}</span>
+                  </button>
                 );
               })}
             </div>
@@ -211,7 +304,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
 
         {/* Body */}
         <div className="px-6 py-6">
-          {/* STEP 0: Welcome */}
+          {/* ── STEP 0: Welcome ── */}
           {localStep === 0 && (
             <div className="text-center space-y-6 py-4">
               <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
@@ -220,16 +313,16 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
               <div>
                 <h2 className="text-2xl font-bold mb-2">Welcome to inBonaire!</h2>
                 <p className="text-muted-foreground">
-                  Congratulations, <strong>{business?.name}</strong> has been approved. Let's get you set up and ready to trade in just a few steps.
+                  Congratulations — <strong>{business?.name}</strong> has been approved. Let's get you set up and ready to trade in just 5 steps.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                 {[
-                  { icon: Store, label: "Business Info & Logo", desc: "Add your description, contact details, and photo" },
-                  { icon: Package, label: "First Listing", desc: "Add your first menu item, product, or service" },
-                  { icon: Clock, label: "Opening Hours", desc: "Let customers know when you're open" },
-                  { icon: CreditCard, label: "Payments", desc: "Learn about payment options available to you" },
+                  { icon: Store, label: "Business Info & Logo", desc: "Description, contact details, and photo" },
+                  { icon: Package, label: "First Listing", desc: "Add a menu item, product, or service" },
+                  { icon: Clock, label: "Opening Hours", desc: "Tell customers when you're open" },
+                  { icon: CreditCard, label: "Payment Options", desc: "Understand what payment methods you accept" },
                 ].map(({ icon: Icon, label, desc }) => (
                   <div key={label} className="flex gap-3 p-3 rounded-lg border bg-muted/20">
                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
@@ -254,7 +347,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
             </div>
           )}
 
-          {/* STEP 1: Business Info */}
+          {/* ── STEP 1: Business Info ── */}
           {localStep === 1 && (
             <div className="space-y-6">
               <div>
@@ -351,64 +444,100 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
 
               <div className="flex gap-3 justify-between pt-2">
                 <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
-                <Button onClick={handleStep1Save} disabled={saving} className="gap-2">
-                  {saving ? "Saving..." : "Save & continue"} <ChevronRight className="h-4 w-4" />
+                <Button onClick={handleStep1Save} disabled={saving || uploadingLogo} className="gap-2">
+                  {saving ? "Saving..." : "Save & continue"} {!saving && <ChevronRight className="h-4 w-4" />}
                 </Button>
               </div>
             </div>
           )}
 
-          {/* STEP 2: First Listing */}
+          {/* ── STEP 2: First Listing ── */}
           {localStep === 2 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-xl font-bold mb-1">Add Your First Listing</h2>
+                <h2 className="text-xl font-bold mb-1">Add Your First {listingLabel.charAt(0).toUpperCase() + listingLabel.slice(1)}</h2>
                 <p className="text-sm text-muted-foreground">
-                  Give customers something to browse. Add your first{" "}
-                  {business?.businessType === "RESTAURANT" ? "menu item" : business?.businessType === "RETAIL" ? "product" : "service"}.
+                  Give customers something to browse. Use the <strong>{listingTabLabel}</strong> tab in your dashboard to add one.
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-muted/20 p-6 text-center space-y-4">
-                {business?.businessType === "RESTAURANT" ? (
-                  <Utensils className="h-12 w-12 mx-auto text-primary/60" />
-                ) : business?.businessType === "RETAIL" ? (
-                  <Package className="h-12 w-12 mx-auto text-primary/60" />
-                ) : (
-                  <Briefcase className="h-12 w-12 mx-auto text-primary/60" />
-                )}
-                <div>
-                  <p className="font-medium mb-1">
-                    {business?.businessType === "RESTAURANT"
-                      ? "Menu Items & Categories"
-                      : business?.businessType === "RETAIL"
-                      ? "Products & Inventory"
-                      : "Services"}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Use the{" "}
-                    <strong>
-                      {business?.businessType === "RESTAURANT"
-                        ? "Menu"
-                        : business?.businessType === "RETAIL"
-                        ? "Products"
-                        : "Services"}
-                    </strong>{" "}
-                    tab in your dashboard to add and manage your listings. You can always come back to this wizard after adding one.
-                  </p>
+              {/* Real-time listing status */}
+              <div
+                className={`rounded-xl border p-5 flex items-center gap-4 ${
+                  listingCount > 0
+                    ? "border-green-300 bg-green-50 dark:bg-green-900/20"
+                    : "border-muted bg-muted/20"
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                    listingCount > 0
+                      ? "bg-green-100 dark:bg-green-900/40"
+                      : "bg-muted"
+                  }`}
+                >
+                  {business?.businessType === "RESTAURANT" ? (
+                    <Utensils className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
+                  ) : business?.businessType === "RETAIL" ? (
+                    <Package className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
+                  ) : (
+                    <Briefcase className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
+                  )}
                 </div>
+                <div className="flex-1 min-w-0">
+                  {listingCount > 0 ? (
+                    <>
+                      <p className="font-semibold text-green-700 dark:text-green-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4" />
+                        {listingCount} {listingLabel}{listingCount !== 1 ? "s" : ""} added
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">You can add more from the {listingTabLabel} tab at any time.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-medium text-sm">No {listingLabel}s yet</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Add at least one {listingLabel} so customers have something to browse. Open the <strong>{listingTabLabel}</strong> tab in your dashboard, then come back here.
+                      </p>
+                    </>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={refetchListings}
+                >
+                  Refresh
+                </Button>
               </div>
 
               <div className="flex gap-3 justify-between pt-2">
-                <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
-                <Button onClick={() => advanceTo(3)} disabled={saving} className="gap-2">
-                  {saving ? "Saving..." : "I've added a listing, continue"} <ChevronRight className="h-4 w-4" />
+                <Button variant="outline" className="gap-1.5" onClick={() => goToStep(1)}>
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
                 </Button>
+                <div className="flex gap-2">
+                  <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
+                  <Button
+                    onClick={handleStep2Advance}
+                    disabled={saving || listingCount === 0}
+                    className="gap-2"
+                    title={listingCount === 0 ? `Add at least one ${listingLabel} first` : undefined}
+                  >
+                    {saving ? "Saving..." : "Continue"} {!saving && <ChevronRight className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
+
+              {listingCount === 0 && (
+                <p className="text-xs text-center text-muted-foreground">
+                  You need at least one {listingLabel} to continue. Add one in the <strong>{listingTabLabel}</strong> tab, then click Refresh.
+                </p>
+              )}
             </div>
           )}
 
-          {/* STEP 3: Opening Hours */}
+          {/* ── STEP 3: Opening Hours ── */}
           {localStep === 3 && (
             <div className="space-y-6">
               <div>
@@ -424,7 +553,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                       <div className="w-24 shrink-0">
                         <p className="text-sm font-medium">{day.slice(0, 3)}</p>
                       </div>
-                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={h.closed}
@@ -462,15 +591,20 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
               </div>
 
               <div className="flex gap-3 justify-between pt-2">
-                <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
-                <Button onClick={handleStep3Save} disabled={saving} className="gap-2">
-                  {saving ? "Saving..." : "Save & continue"} <ChevronRight className="h-4 w-4" />
+                <Button variant="outline" className="gap-1.5" onClick={() => goToStep(2)}>
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
                 </Button>
+                <div className="flex gap-2">
+                  <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
+                  <Button onClick={handleStep3Save} disabled={saving} className="gap-2">
+                    {saving ? "Saving..." : "Save & continue"} {!saving && <ChevronRight className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
 
-          {/* STEP 4: Payment Methods */}
+          {/* ── STEP 4: Payment Methods ── */}
           {localStep === 4 && (
             <div className="space-y-6">
               <div>
@@ -487,34 +621,35 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                     color: "text-green-600",
                     bg: "bg-green-50 dark:bg-green-900/20",
                     badge: "Ready",
+                    badgeColor: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
                   },
                   {
                     icon: Banknote,
                     title: "Cash & Card (POS)",
-                    desc: "Accept cash or physical card payments through your POS terminal. No configuration needed for cash.",
+                    desc: "Accept cash or physical card payments at your counter. No gateway configuration required.",
                     color: "text-blue-600",
                     bg: "bg-blue-50 dark:bg-blue-900/20",
                     badge: "Ready",
+                    badgeColor: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
                   },
                   {
                     icon: Landmark,
                     title: "Sentoo (Local Bank Transfer)",
-                    desc: "Let customers pay directly from their BES bank account via QR. Contact inBonaire to enable this for your account.",
+                    desc: "Let customers pay from their BES bank account via QR. Contact inBonaire to enable this.",
                     color: "text-purple-600",
                     bg: "bg-purple-50 dark:bg-purple-900/20",
                     badge: "Contact us",
+                    badgeColor: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
                   },
-                ].map(({ icon: Icon, title, desc, color, bg, badge }) => (
+                ].map(({ icon: Icon, title, desc, color, bg, badge, badgeColor }) => (
                   <div key={title} className={`flex gap-4 p-4 rounded-xl border ${bg}`}>
-                    <div className={`w-10 h-10 rounded-lg bg-white/70 dark:bg-black/20 flex items-center justify-center shrink-0`}>
+                    <div className="w-10 h-10 rounded-lg bg-white/70 dark:bg-black/20 flex items-center justify-center shrink-0">
                       <Icon className={`h-5 w-5 ${color}`} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-semibold">{title}</p>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${badge === "Ready" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"}`}>
-                          {badge}
-                        </span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${badgeColor}`}>{badge}</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
                     </div>
@@ -523,57 +658,106 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
               </div>
 
               <div className="flex gap-3 justify-between pt-2">
-                <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
-                <Button
-                  onClick={async () => {
-                    setPaymentAcknowledged(true);
-                    await advanceTo(5);
-                  }}
-                  disabled={saving}
-                  className="gap-2"
-                >
-                  {saving ? "Saving..." : "Got it, continue"} <ChevronRight className="h-4 w-4" />
+                <Button variant="outline" className="gap-1.5" onClick={() => goToStep(3)}>
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
                 </Button>
+                <div className="flex gap-2">
+                  <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
+                  <Button
+                    onClick={async () => { await advanceTo(5); }}
+                    disabled={saving}
+                    className="gap-2"
+                  >
+                    {saving ? "Saving..." : "Got it, continue"} {!saving && <ChevronRight className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
 
-          {/* STEP 5: Go Live */}
+          {/* ── STEP 5: Go Live ── */}
           {localStep === 5 && (
-            <div className="space-y-6 text-center py-4">
-              <div className="w-20 h-20 rounded-2xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
-              </div>
-
-              <div>
-                <h2 className="text-2xl font-bold mb-2">You're all set!</h2>
-                <p className="text-muted-foreground">
-                  <strong>{business?.name}</strong> is ready to go live on inBonaire. Customers across Bonaire will be able to discover and order from you.
+            <div className="space-y-6 py-2">
+              <div className="text-center">
+                <div
+                  className={`w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
+                    allReady ? "bg-green-100 dark:bg-green-900/30" : "bg-amber-100 dark:bg-amber-900/30"
+                  }`}
+                >
+                  {allReady ? (
+                    <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
+                  ) : (
+                    <AlertCircle className="h-10 w-10 text-amber-600 dark:text-amber-400" />
+                  )}
+                </div>
+                <h2 className="text-2xl font-bold mb-2">
+                  {allReady ? "You're all set!" : "Almost there!"}
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  {allReady
+                    ? `${business?.name} is ready to go live. Customers across Bonaire will be able to discover and order from you.`
+                    : "A few things still need attention before you can go live."}
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-muted/20 p-5 text-left space-y-3">
-                <p className="text-sm font-semibold">Setup summary</p>
-                {[
-                  { label: "Business info & logo", done: !!(business?.description || business?.logoUrl) },
-                  { label: "First listing added", done: true },
-                  { label: "Opening hours set", done: !!business?.operatingHours },
-                  { label: "Payment methods reviewed", done: true },
-                ].map(({ label, done }) => (
+              {/* Readiness checklist */}
+              <div className="rounded-xl border bg-muted/10 p-5 space-y-3">
+                <p className="text-sm font-semibold mb-1">Setup checklist</p>
+                {readinessChecks.map(({ label, done, step }) => (
                   <div key={label} className="flex items-center gap-3">
-                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${done ? "text-green-500" : "text-muted-foreground/40"}`} />
-                    <span className={`text-sm ${done ? "" : "text-muted-foreground"}`}>{label}</span>
+                    {done ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+                    )}
+                    <span className={`text-sm flex-1 ${done ? "" : "text-amber-700 dark:text-amber-400"}`}>{label}</span>
+                    {!done && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 h-7 text-xs"
+                        onClick={() => {
+                          if (step === 2) refetchListings();
+                          goToStep(step);
+                        }}
+                      >
+                        Fix this
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Button size="lg" onClick={handleGoLive} disabled={saving} className="gap-2 bg-green-600 hover:bg-green-700">
-                  {saving ? "Going live..." : "Go live!"} <Sparkles className="h-4 w-4" />
+              {!allReady && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-3 flex gap-2">
+                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                    Complete the {incompleteChecks.length} item{incompleteChecks.length !== 1 ? "s" : ""} above to go live. Click "Fix this" to jump to that step.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-3 justify-between pt-2">
+                <Button variant="outline" className="gap-1.5" onClick={() => goToStep(4)}>
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
                 </Button>
-                <Button variant="ghost" size="lg" onClick={dismiss} disabled={saving}>
-                  Review later
-                </Button>
+                <div className="flex gap-3">
+                  {allReady && (
+                    <Button variant="ghost" onClick={dismiss} disabled={saving}>
+                      Review later
+                    </Button>
+                  )}
+                  <Button
+                    size="lg"
+                    onClick={handleGoLive}
+                    disabled={saving || !allReady}
+                    className={`gap-2 ${allReady ? "bg-green-600 hover:bg-green-700" : ""}`}
+                    title={!allReady ? "Complete all checklist items first" : undefined}
+                  >
+                    {saving ? "Going live..." : allReady ? "Go live!" : "Fix issues above"}
+                    {!saving && allReady && <Sparkles className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
