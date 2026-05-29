@@ -52,7 +52,8 @@ const productSchema = z.object({
   isAgeRestricted: z.boolean().default(false),
   minimumAge: z.number().int().min(1).max(99).optional().default(18),
   createInventoryItem: z.boolean().optional().default(false),
-  taxCategory: z.enum(['TAXABLE', 'EXEMPT']).optional().default('TAXABLE')
+  taxCategory: z.enum(['TAXABLE', 'EXEMPT']).optional().default('TAXABLE'),
+  thumbnailUrl: z.string().optional().nullable()
 });
 
 // Product update schema (partial)

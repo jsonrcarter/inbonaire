@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { queryClient, apiRequest } from '@/lib/queryClient';
-import { uploadToServer } from '@/lib/upload';
+import { uploadToServerFull } from '@/lib/upload';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/hooks/use-language';
 import {
@@ -201,7 +201,7 @@ export function MenuItemForm({
 
   const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-  const uploadImage = async (): Promise<string | null> => {
+  const uploadImage = async (): Promise<{ url: string; thumbnailUrl: string | null } | null> => {
     if (!imageFile) return null;
     if (imageFile.size > MAX_IMAGE_SIZE) {
       toast({ title: t('common.error', 'Error'), description: t('business.menu.fileTooLarge', 'Image must be under 5MB'), variant: "destructive" });
@@ -209,7 +209,7 @@ export function MenuItemForm({
     }
     setIsUploadingImage(true);
     try {
-      return await uploadToServer(imageFile, 'menu-items', businessId);
+      return await uploadToServerFull(imageFile, 'menu-items', businessId);
     } catch {
       toast({ title: t('common.error', 'Error'), description: t('business.menu.uploadFailed', 'Failed to upload image'), variant: "destructive" });
       return null;
@@ -301,10 +301,12 @@ export function MenuItemForm({
     }
 
     let imageUrl = values.imageUrl;
+    let thumbnailUrl: string | null = null;
     if (imageFile) {
-      const uploadedUrl = await uploadImage();
-      if (uploadedUrl) {
-        imageUrl = uploadedUrl;
+      const uploaded = await uploadImage();
+      if (uploaded) {
+        imageUrl = uploaded.url;
+        thumbnailUrl = uploaded.thumbnailUrl;
       } else {
         return;
       }
@@ -323,6 +325,7 @@ export function MenuItemForm({
       ...values,
       price,
       imageUrl,
+      thumbnailUrl: thumbnailUrl || undefined,
       budgetEligible,
       sizeKidsAvailable: hasKidsPrice,
       sizeSmallAvailable: hasSmallPrice,

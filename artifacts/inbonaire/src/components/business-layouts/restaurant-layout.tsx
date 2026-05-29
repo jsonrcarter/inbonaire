@@ -111,6 +111,7 @@ interface MenuItem {
   dietaryTags?: string[];
   prepStation?: string;
   prepTimeMinutes?: number;
+  thumbnailUrl?: string | null;
 }
 
 interface CartItem {
@@ -739,7 +740,7 @@ export function RestaurantLayout({
           <ChefHat className="h-8 w-8 text-muted-foreground opacity-25" />
         </div>
         <img
-          src={item.image}
+          src={item.thumbnailUrl || item.image}
           alt={item.name}
           className="absolute inset-0 w-full h-full object-cover"
           loading="lazy"
@@ -1568,7 +1569,7 @@ export function RestaurantLayout({
                           >
                             <div className="flex gap-3">
                               <img 
-                                src={item.image}
+                                src={item.thumbnailUrl || item.image}
                                 alt={item.name}
                                 className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                                 loading="lazy"
@@ -1744,7 +1745,7 @@ export function RestaurantLayout({
                         >
                           <div className="flex gap-3">
                             <img 
-                              src={item.image}
+                              src={item.thumbnailUrl || item.image}
                               alt={item.name}
                               className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                               loading="lazy"

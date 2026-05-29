@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { uploadToServer } from "@/lib/upload";
+import { uploadToServer, uploadToServerFull } from "@/lib/upload";
 import {
   Form,
   FormControl,
@@ -318,9 +318,14 @@ export function ProductUploadForm({ businessId, initialData, onSuccess, taxEnabl
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const url = await uploadToServer(file, 'products', businessId);
+        const result = await uploadToServerFull(file, 'products', businessId);
+        const url = result.url;
         const currentImages = form.getValues("images");
         form.setValue("images", [...currentImages, url]);
+        // Persist thumbnail for the first (primary) image
+        if (currentImages.length === 0 && result.thumbnailUrl) {
+          form.setValue("thumbnailUrl" as any, result.thumbnailUrl);
+        }
         setImageUploadKey(prev => prev + 1);
         toast({
           title: "Image Uploaded",

@@ -79,6 +79,7 @@ interface Product {
   basePrice: number;
   images: string[];
   imageUrl?: string | null;
+  thumbnailUrl?: string | null;
   category: string;
   productCategoryId?: number | null;
   inStock: boolean;
@@ -562,8 +563,8 @@ export function RetailLayout({
                     <p className="text-sm font-medium mb-3">{t('businessProfile.recentlyAdded', 'Recently Added')}</p>
                     {products.slice(-3).reverse().map((prod) => (
                       <div key={`prod-new-${prod.id}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
-                        {(prod.imageUrl || prod.images?.[0]) && (
-                          <img src={prod.imageUrl || prod.images?.[0]} alt={prod.name} className="w-10 h-10 rounded-md object-cover flex-shrink-0" />
+                        {(prod.thumbnailUrl || prod.imageUrl || prod.images?.[0]) && (
+                          <img src={prod.thumbnailUrl || prod.imageUrl || prod.images?.[0]} alt={prod.name} className="w-10 h-10 rounded-md object-cover flex-shrink-0" />
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{prod.name}</p>

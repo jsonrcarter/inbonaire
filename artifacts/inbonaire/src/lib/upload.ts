@@ -20,12 +20,18 @@ const TYPE_MAP: Record<string, string> = {
   'support-attachments': 'support-attachments',
 };
 
-export async function uploadToServer(file: File, type?: string, businessId?: string | number): Promise<string> {
+export interface UploadResult {
+  url: string;
+  thumbnailUrl: string | null;
+}
+
+export async function uploadToServerFull(file: File, type?: string, businessId?: string | number, itemId?: string | number): Promise<UploadResult> {
   const normalizedType = type ? (TYPE_MAP[type] || type) : 'banner';
 
   const formData = new FormData();
   formData.append('file', file);
   if (businessId) formData.append('businessId', String(businessId));
+  if (itemId) formData.append('itemId', String(itemId));
 
   const response = await fetch(`/api/upload/${normalizedType}`, {
     method: 'POST',
@@ -39,7 +45,12 @@ export async function uploadToServer(file: File, type?: string, businessId?: str
   }
 
   const data = await response.json();
-  return data.url;
+  return { url: data.url, thumbnailUrl: data.thumbnailUrl ?? null };
+}
+
+export async function uploadToServer(file: File, type?: string, businessId?: string | number): Promise<string> {
+  const result = await uploadToServerFull(file, type, businessId);
+  return result.url;
 }
 
 

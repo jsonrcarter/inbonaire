@@ -1,5 +1,6 @@
 import type { Express, Request } from "express";
 import { uploadLimiter } from '../rate-limit';
+import { processUploadedImage } from '../image-processing';
 import { createServer, type Server } from "http";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -3424,6 +3425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         prepStation: z.string().optional().nullable(),
         prepTimeMinutes: z.number().int().min(0).optional().nullable(),
         taxCategory: z.enum(['TAXABLE', 'EXEMPT']).optional().default('TAXABLE'),
+        thumbnailUrl: z.string().optional().nullable(),
       });
 
       const parseResult = menuItemBodySchema.safeParse(req.body);
@@ -3479,6 +3481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         prepStation: rawData.prepStation,
         prepTimeMinutes: rawData.prepTimeMinutes,
         taxCategory: rawData.taxCategory ?? 'TAXABLE',
+        thumbnailUrl: rawData.thumbnailUrl,
         categoryId,
         businessId: businessAccount.businessId
       };
@@ -3542,7 +3545,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         'sizeKidsAvailable', 'sizeSmallAvailable', 'sizeLargeAvailable', 'ingredients',
         'availableQuantity', 'quantityMode', 'inventoryItemId', 'teamsSyncOverride',
         'displayOrder', 'itemType', 'budgetEligible', 'prepStation', 'prepTimeMinutes',
-        'taxCategory'
+        'taxCategory', 'thumbnailUrl'
       ];
       for (const field of allowedFields) {
         if (rawData[field] !== undefined) {
@@ -19253,7 +19256,27 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      // ── Image optimisation ───────────────────────────────────────────────
+      // For raster image uploads (not video / document), run through sharp:
+      //   • resize to a size-appropriate variant (card / logo / banner)
+      //   • produce a 240×240 WebP thumbnail for menu/product/logo types
+      //   • store both files; return thumbnailUrl alongside the main url
+      const isRasterImage = !isVideoFile && !isDocumentUpload;
+      let uploadBuffer = file.data as Buffer;
+      let uploadMime: string = file.mimetype;
+      let thumbnailUrl: string | null = null;
+
+      let processed;
+      if (isRasterImage) {
+        processed = await processUploadedImage(file.data as Buffer, file.mimetype, type);
+        uploadBuffer = processed.main.buffer;
+        uploadMime = processed.main.contentType;
+      }
+
+      // Use .webp extension for processed raster images, keep original ext otherwise
+      const rawExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const ext = (isRasterImage) ? 'webp' : rawExt;
+      const ts = Date.now();
       let fileName: string;
 
       // Generate appropriate file path based on type — always embed owner id for authz
@@ -19262,7 +19285,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'banner':
         case 'review-media':
         case 'trading-media':
-          fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${req.user!.id}-${ts}.${ext}`;
           break;
         case 'business-logo':
         case 'business-cover':
@@ -19270,28 +19293,34 @@ The image must be print-ready and commercially polished. Do not include any spel
         case 'manager-photo':
         case 'poster-ad':
         case 'gallery':
-          fileName = `${config.folder}/${businessId}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${businessId}-${ts}.${ext}`;
           break;
         case 'menu-item':
-          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${ts}.${ext}`;
           break;
         case 'event-image':
-          fileName = `${config.folder}/${itemId || req.user!.id}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${itemId || req.user!.id}-${ts}.${ext}`;
           break;
         case 'deal-image':
-          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${ts}.${ext}`;
           break;
         case 'product':
         case 'service':
         case 'rental':
-          fileName = `${config.folder}/${businessId}/${itemId || Date.now()}.${ext}`;
+          fileName = `${config.folder}/${businessId}/${itemId || ts}.${ext}`;
           break;
         default:
-          fileName = `${config.folder}/${req.user!.id}-${Date.now()}.${ext}`;
+          fileName = `${config.folder}/${req.user!.id}-${ts}.${ext}`;
       }
 
-      // Upload to Firebase Storage
-      const url = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
+      // Upload main (optimised) image
+      const url = await uploadToFirebaseStorage(fileName, uploadBuffer, uploadMime);
+
+      // Upload thumbnail variant if produced (menu items, products, logos)
+      if (isRasterImage && processed?.thumbnail) {
+        const thumbName = fileName.replace(/\.webp$/, '_thumb.webp');
+        thumbnailUrl = await uploadToFirebaseStorage(thumbName, processed.thumbnail.buffer, 'image/webp');
+      }
 
       // Update relevant record if needed
       if (type === 'profile') {
@@ -19299,7 +19328,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else if (type === 'banner') {
         await storage.updateUser(req.user!.id, { bannerImage: url });
       } else if (type === 'business-logo' && businessId) {
-        await storage.updateBusiness(parseInt(businessId), { logoUrl: url });
+        const logoUpdate: Record<string, string> = { logoUrl: url };
+        if (thumbnailUrl) logoUpdate.thumbnailUrl = thumbnailUrl;
+        await storage.updateBusiness(parseInt(businessId), logoUpdate);
         if (userRole === 'SUPERADMIN') {
           const bizForAudit = await storage.getBusiness(parseInt(businessId));
           if (bizForAudit && bizForAudit.ownerId !== req.user!.id) {
@@ -19319,6 +19350,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       res.json({ 
         success: true, 
         url,
+        thumbnailUrl,
         isVideo: isVideoFile,
         type,
         businessId: businessId || null,

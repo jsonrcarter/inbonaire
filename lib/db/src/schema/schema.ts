@@ -331,6 +331,9 @@ export const businesses = pgTable("businesses", {
 
   // Onboarding wizard progress (0=fresh/not started, 1-4=in progress, 5=completed)
   onboardingStep: smallint("onboarding_step").default(0),
+
+  // Image optimisation — WebP thumbnail (200x200) generated at upload time
+  thumbnailUrl: text("thumbnail_url"),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
@@ -1850,6 +1853,7 @@ export const menuItems = pgTable("menu_items", {
   prepTimeMinutes: integer("prep_time_minutes").default(10),
   orderCount: integer("order_count").default(0), // Tracks total times this item has been ordered (for automatic Popular tag)
   taxCategory: text("tax_category").default('TAXABLE'), // 'TAXABLE' | 'EXEMPT'
+  thumbnailUrl: text("thumbnail_url"), // 240x240 WebP thumbnail generated on upload
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1928,6 +1932,7 @@ export const products = pgTable("products", {
   isAgeRestricted: boolean("is_age_restricted").default(false),
   minimumAge: integer("minimum_age").default(18),
   taxCategory: text("tax_category").default('TAXABLE'), // 'TAXABLE' | 'EXEMPT'
+  thumbnailUrl: text("thumbnail_url"), // 240x240 WebP thumbnail generated on upload
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
