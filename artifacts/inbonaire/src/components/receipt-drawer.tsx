@@ -52,6 +52,8 @@ interface ReceiptData {
   deliveryFee: number;
   transactionFee: number;
   tipAmount: number;
+  discountAmount: number;
+  promoCode: string | null;
   totalAmount: number;
   refundAmount: number;
 }
@@ -259,6 +261,19 @@ export function ReceiptDrawer({ orderId, open, onClose }: ReceiptDrawerProps) {
                 <div className="flex justify-between text-muted-foreground">
                   <span>Tip</span>
                   <span>${receipt.tipAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {receipt.discountAmount > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span className="flex items-center gap-1">
+                    Discount
+                    {receipt.promoCode && (
+                      <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-mono">
+                        {receipt.promoCode}
+                      </span>
+                    )}
+                  </span>
+                  <span>− ${receipt.discountAmount.toFixed(2)}</span>
                 </div>
               )}
               <Separator className="my-1" />

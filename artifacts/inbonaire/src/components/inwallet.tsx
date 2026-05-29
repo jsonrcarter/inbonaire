@@ -328,10 +328,33 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
   const [txnOffset, setTxnOffset] = useState(0);
   const TXN_LIMIT = 20;
 
-  // Date filter state — year/month/day; null = no filter applied for that level
+  // Date filter state — initialised from URL search params so filters survive refresh / are shareable
   const currentYear = new Date().getFullYear();
-  const [filterYear, setFilterYear] = useState<string>('');
-  const [filterMonth, setFilterMonth] = useState<string>('');
+
+  const getInitialFilter = (key: string) => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get(key) || '';
+    }
+    return '';
+  };
+
+  const [filterYear, setFilterYear] = useState<string>(() => getInitialFilter('txYear'));
+  const [filterMonth, setFilterMonth] = useState<string>(() => getInitialFilter('txMonth'));
+  const [filterDay, setFilterDay] = useState<string>(() => getInitialFilter('txDay'));
+
+  // Sync filter state back to URL without triggering a navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (filterYear) sp.set('txYear', filterYear); else sp.delete('txYear');
+    if (filterYear && filterMonth) sp.set('txMonth', filterMonth); else sp.delete('txMonth');
+    if (filterYear && filterMonth && filterDay) sp.set('txDay', filterDay); else sp.delete('txDay');
+    const newSearch = sp.toString();
+    const newUrl = newSearch
+      ? `${window.location.pathname}?${newSearch}`
+      : window.location.pathname;
+    window.history.replaceState(null, '', newUrl);
+  }, [filterYear, filterMonth, filterDay]);
 
   // Receipt drawer state
   const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null);
@@ -346,13 +369,14 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
   const dateParams = new URLSearchParams();
   if (filterYear) dateParams.set('year', filterYear);
   if (filterYear && filterMonth) dateParams.set('month', filterMonth);
+  if (filterYear && filterMonth && filterDay) dateParams.set('day', filterDay);
   const dateParamStr = dateParams.toString();
 
   // Reset to page 0 when filters change
   useEffect(() => {
     setTxnOffset(0);
     setAllTransactions([]);
-  }, [filterYear, filterMonth]);
+  }, [filterYear, filterMonth, filterDay]);
 
   // Fetch real wallet transactions from API with pagination
   const { data: transactionResponse, isLoading: isLoadingTransactions, isFetching: isFetchingTransactions } = useQuery<{
@@ -366,6 +390,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
       const qs = new URLSearchParams({ limit: String(TXN_LIMIT), offset: String(txnOffset) });
       if (filterYear) qs.set('year', filterYear);
       if (filterYear && filterMonth) qs.set('month', filterMonth);
+      if (filterYear && filterMonth && filterDay) qs.set('day', filterDay);
       const res = await fetch(`/api/wallet/transactions/${user.id}?${qs}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch transactions');
       return res.json();
@@ -838,12 +863,12 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
         <TabsContent value="transactions" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Transaction History</h2>
-            {(filterYear || filterMonth) && (
+            {(filterYear || filterMonth || filterDay) && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="text-xs text-muted-foreground"
-                onClick={() => { setFilterYear(''); setFilterMonth(''); }}
+                onClick={() => { setFilterYear(''); setFilterMonth(''); setFilterDay(''); }}
               >
                 <X className="w-3 h-3 mr-1" />
                 Clear filter
@@ -851,9 +876,9 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
             )}
           </div>
 
-          {/* Date filters */}
+          {/* Date filters — year → month → day (each level unlocked by previous) */}
           <div className="flex gap-2">
-            <Select value={filterYear} onValueChange={(v) => { setFilterYear(v); setFilterMonth(''); }}>
+            <Select value={filterYear} onValueChange={(v) => { setFilterYear(v); setFilterMonth(''); setFilterDay(''); }}>
               <SelectTrigger className="flex-1 h-9 text-sm">
                 <SelectValue placeholder="All years" />
               </SelectTrigger>
@@ -866,15 +891,30 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
 
             <Select
               value={filterMonth}
-              onValueChange={setFilterMonth}
+              onValueChange={(v) => { setFilterMonth(v); setFilterDay(''); }}
               disabled={!filterYear}
             >
               <SelectTrigger className="flex-1 h-9 text-sm">
-                <SelectValue placeholder="All months" />
+                <SelectValue placeholder="Month" />
               </SelectTrigger>
               <SelectContent>
                 {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (
                   <SelectItem key={i + 1} value={String(i + 1)}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={filterDay}
+              onValueChange={setFilterDay}
+              disabled={!filterYear || !filterMonth}
+            >
+              <SelectTrigger className="flex-1 h-9 text-sm">
+                <SelectValue placeholder="Day" />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
+                  <SelectItem key={d} value={String(d)}>{d}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

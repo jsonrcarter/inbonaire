@@ -15169,8 +15169,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!order) return res.status(404).json({ error: 'Order not found' });
 
       const isOwner = order.userId === req.user!.id;
-      const isPrivileged = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any)?.role || '');
-      if (!isOwner && !isPrivileged) return res.status(403).json({ error: 'Access denied' });
+      const isSuperAdmin = (req.user as any)?.role === 'SUPERADMIN';
+      if (!isOwner && !isSuperAdmin) return res.status(403).json({ error: 'Access denied' });
 
       const business = await storage.getBusiness((order as any).businessId);
 
@@ -15190,6 +15190,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       const tipAmount   = parseFloat((order as any).tipAmount || '0');
       const totalAmount = parseFloat((order as any).totalAmount || '0');
       const refundAmount = parseFloat((order as any).refundAmount || '0');
+
+      // Derive discount: any positive gap between item subtotal + fees and the charged total
+      const expectedTotal = subtotal + taxAmount + deliveryFee + transactionFee + tipAmount;
+      const discountAmount = Math.max(0, parseFloat((expectedTotal - totalAmount).toFixed(2)));
+      const promoCode: string | null = (order as any).promoCode || null;
 
       res.json({
         orderId: order.id,
@@ -15214,6 +15219,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         deliveryFee,
         transactionFee,
         tipAmount,
+        discountAmount,
+        promoCode,
         totalAmount,
         refundAmount,
       });
