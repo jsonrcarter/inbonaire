@@ -183,7 +183,7 @@ export const updateInventoryItem = async (req: Request, res: Response): Promise<
         quantity: stockDifference,
         transactionType: 'RESTOCK',
         notes: 'Automatic restock transaction from inventory update',
-        performedBy: req.user?.id
+        performedBy: (req as any).user?.id
       });
     }
 
@@ -286,8 +286,8 @@ export const createInventoryTransaction = async (req: Request, res: Response): P
     }
     
     // Add user info if authenticated
-    if (req.user?.id) {
-      transactionData.performedBy = req.user.id;
+    if ((req as any).user?.id) {
+      transactionData.performedBy = (req as any).user.id;
     }
     
     const newTransaction = await (storage as unknown as IStorage).createInventoryTransaction(transactionData);

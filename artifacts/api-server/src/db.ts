@@ -20,9 +20,9 @@ class SafeWebSocket extends ws {
           listener(event);
         }
       };
-      super.addEventListener(type, safeListener as any, options as any);
+      super.addEventListener(type as any, safeListener as any, options as any);
     } else {
-      super.addEventListener(type, listener as any, options as any);
+      super.addEventListener(type as any, listener as any, options as any);
     }
   }
 }
@@ -45,7 +45,7 @@ export const pool = new Pool({
   connectionTimeoutMillis: isProduction ? 10000 : 5000,
 });
 
-pool.on('error', (err) => {
+pool.on('error', (err: Error) => {
   logger.error('[DB Pool] Unexpected error on idle client:', { message: err.message });
 });
 

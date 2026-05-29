@@ -64,7 +64,7 @@ const updateProductSchema = productSchema.partial().omit({ businessId: true });
  */
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
+    const businessId = Number(req.params.businessId as string);
     
     if (isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid business ID' });
@@ -84,8 +84,8 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
  */
 export const getProduct = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
-    const productId = Number(req.params.productId);
+    const businessId = Number(req.params.businessId as string);
+    const productId = Number(req.params.productId as string);
     
     if (isNaN(businessId) || isNaN(productId)) {
       res.status(400).json({ error: 'Invalid ID parameters' });
@@ -209,8 +209,8 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
  */
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
   try {
-    const productId = Number(req.params.productId);
-    const businessId = Number(req.params.businessId);
+    const productId = Number(req.params.productId as string);
+    const businessId = Number(req.params.businessId as string);
     
     if (isNaN(productId) || isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid ID parameters' });
@@ -271,8 +271,8 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
  */
 export const deleteProduct = async (req: Request, res: Response): Promise<void> => {
   try {
-    const productId = Number(req.params.productId);
-    const businessId = Number(req.params.businessId);
+    const productId = Number(req.params.productId as string);
+    const businessId = Number(req.params.businessId as string);
     
     if (isNaN(productId) || isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid ID parameters' });
@@ -317,8 +317,8 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
  */
 export const getProductsByCategory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
-    const category = req.params.category;
+    const businessId = Number(req.params.businessId as string);
+    const category = req.params.category as string;
     
     if (isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid business ID' });
@@ -338,8 +338,8 @@ export const getProductsByCategory = async (req: Request, res: Response): Promis
  */
 export const updateProductStock = async (req: Request, res: Response): Promise<void> => {
   try {
-    const productId = Number(req.params.productId);
-    const businessId = Number(req.params.businessId);
+    const productId = Number(req.params.productId as string);
+    const businessId = Number(req.params.businessId as string);
     const { stockQuantity, inStock } = req.body;
     
     if (isNaN(productId) || isNaN(businessId)) {
@@ -380,7 +380,7 @@ export const updateProductStock = async (req: Request, res: Response): Promise<v
  */
 export const getProductCategories = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
+    const businessId = Number(req.params.businessId as string);
     
     if (isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid business ID' });
@@ -400,7 +400,7 @@ export const getProductCategories = async (req: Request, res: Response): Promise
  */
 export const createProductCategory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
+    const businessId = Number(req.params.businessId as string);
     
     if (isNaN(businessId)) {
       res.status(400).json({ error: 'Invalid business ID' });
@@ -449,8 +449,8 @@ export const createProductCategory = async (req: Request, res: Response): Promis
  */
 export const updateProductCategory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
-    const categoryId = Number(req.params.categoryId);
+    const businessId = Number(req.params.businessId as string);
+    const categoryId = Number(req.params.categoryId as string);
     
     if (isNaN(businessId) || isNaN(categoryId)) {
       res.status(400).json({ error: 'Invalid ID parameters' });
@@ -504,8 +504,8 @@ export const updateProductCategory = async (req: Request, res: Response): Promis
  */
 export const deleteProductCategory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
-    const categoryId = Number(req.params.categoryId);
+    const businessId = Number(req.params.businessId as string);
+    const categoryId = Number(req.params.categoryId as string);
     
     if (isNaN(businessId) || isNaN(categoryId)) {
       res.status(400).json({ error: 'Invalid ID parameters' });
@@ -535,8 +535,8 @@ export const deleteProductCategory = async (req: Request, res: Response): Promis
  */
 export const assignProductToCategory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = Number(req.params.businessId);
-    const productId = Number(req.params.productId);
+    const businessId = Number(req.params.businessId as string);
+    const productId = Number(req.params.productId as string);
     const { categoryId } = req.body;
     
     if (isNaN(businessId) || isNaN(productId)) {

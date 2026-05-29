@@ -10,26 +10,26 @@ export function registerAudioRoutes(app: Express): void {
   app.get("/api/audio/conversations", async (req: Request, res: Response) => {
     try {
       const conversations = await chatStorage.getAllConversations();
-      res.json(conversations);
+      return res.json(conversations);
     } catch (error) {
       logger.error("Error fetching conversations:", error);
-      res.status(500).json({ error: "Failed to fetch conversations" });
+      return res.status(500).json({ error: "Failed to fetch conversations" });
     }
   });
 
   app.get("/api/audio/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid conversation ID" });
       const conversation = await chatStorage.getConversation(id);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
       }
       const messages = await chatStorage.getMessagesByConversation(id);
-      res.json({ ...conversation, messages });
+      return res.json({ ...conversation, messages });
     } catch (error) {
       logger.error("Error fetching conversation:", error);
-      res.status(500).json({ error: "Failed to fetch conversation" });
+      return res.status(500).json({ error: "Failed to fetch conversation" });
     }
   });
 
@@ -37,28 +37,28 @@ export function registerAudioRoutes(app: Express): void {
     try {
       const { title } = req.body;
       const conversation = await chatStorage.createConversation(title || "New Chat");
-      res.status(201).json(conversation);
+      return res.status(201).json(conversation);
     } catch (error) {
       logger.error("Error creating conversation:", error);
-      res.status(500).json({ error: "Failed to create conversation" });
+      return res.status(500).json({ error: "Failed to create conversation" });
     }
   });
 
   app.delete("/api/audio/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid conversation ID" });
       await chatStorage.deleteConversation(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logger.error("Error deleting conversation:", error);
-      res.status(500).json({ error: "Failed to delete conversation" });
+      return res.status(500).json({ error: "Failed to delete conversation" });
     }
   });
 
   app.post("/api/audio/conversations/:id/messages", audioBodyParser, async (req: Request, res: Response) => {
     try {
-      const conversationId = parseInt(req.params.id);
+      const conversationId = parseInt(req.params.id as string);
       if (isNaN(conversationId)) return res.status(400).json({ error: "Invalid conversation ID" });
       const { audio, voice = "alloy" } = req.body;
 
@@ -119,14 +119,14 @@ export function registerAudioRoutes(app: Express): void {
       await chatStorage.createMessage(conversationId, "assistant", assistantTranscript);
 
       res.write(`data: ${JSON.stringify({ type: "done", transcript: assistantTranscript })}\n\n`);
-      res.end();
+      return res.end();
     } catch (error) {
       logger.error("Error processing voice message:", error);
       if (res.headersSent) {
         res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to process voice message" })}\n\n`);
-        res.end();
+        return res.end();
       } else {
-        res.status(500).json({ error: "Failed to process voice message" });
+        return res.status(500).json({ error: "Failed to process voice message" });
       }
     }
   });

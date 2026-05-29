@@ -380,7 +380,7 @@ export function setupAuth(app: Express) {
       // Auto-login the user immediately so they land on their dashboard.
       // The email verification banner is shown in-app when emailVerified is false.
       await new Promise<void>((resolve, reject) => {
-        req.login(user, (err) => {
+        return req.login(user, (err) => {
           if (err) reject(err);
           else resolve();
         });
@@ -394,7 +394,7 @@ export function setupAuth(app: Express) {
         emailSendFailed: !user.emailVerified && emailSendFailed,
       });
     } catch (error) {
-      next(error);
+      return next(error);
     }
   });
 
@@ -403,7 +403,7 @@ export function setupAuth(app: Express) {
     if (!parseResult.success) {
       return res.status(400).json({ error: parseResult.error.issues[0].message });
     }
-    passport.authenticate("local", (err: any, user: any, info: any) => {
+    return passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
       if (!user) {
         logSecurityEvent('auth.login_failed', {
@@ -458,7 +458,7 @@ export function setupAuth(app: Express) {
         // so the client knows to redirect to the change-password screen.
       }
 
-      req.login(user, (loginErr) => {
+      return req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
 
         // Check if user wants to stay logged in
@@ -480,7 +480,7 @@ export function setupAuth(app: Express) {
 
         // Remove password from the response
         const userResponse = { ...user, password: undefined };
-        res.status(200).json(userResponse);
+        return res.status(200).json(userResponse);
       });
     })(req, res, next);
   });
@@ -513,10 +513,10 @@ export function setupAuth(app: Express) {
         userAgent: req.get('user-agent') || undefined,
       });
 
-      res.json({ success: true, message: "Password changed successfully" });
+      return res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
       logger.error('Error in forced password change', { error: String(error), userId: req.user?.id });
-      res.status(500).json({ message: "Error changing password" });
+      return res.status(500).json({ message: "Error changing password" });
     }
   });
 
@@ -565,17 +565,17 @@ export function setupAuth(app: Express) {
         userId: user.id,
         ip: req.ip,
       });
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logger.error('Error in public resend-verification:', error);
-      res.json({ success: true });
+      return res.json({ success: true });
     }
   });
 
   app.post("/api/logout", (req, res, next) => {
-    req.logout((err) => {
+    return req.logout((err) => {
       if (err) return next(err);
-      res.sendStatus(200);
+      return res.sendStatus(200);
     });
   });
 
@@ -611,7 +611,7 @@ export function setupAuth(app: Express) {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     // Remove password from the response
     const userResponse = { ...req.user, password: undefined };
-    res.json(userResponse);
+    return res.json(userResponse);
   });
 
   // Get business account information for the current user
@@ -655,14 +655,14 @@ export function setupAuth(app: Express) {
       const categories = await storage.getBusinessCategories(business.id);
       const currentCategoryValue = categories.length > 0 ? categories[0].category : null;
 
-      res.json({
+      return res.json({
         businessAccount,
         business,
         currentCategoryValue
       });
     } catch (error) {
       logger.error("Error fetching business account", { error, method: req.method, path: req.originalUrl, userId: (req as any).user?.id });
-      res.status(500).json({ message: "Error fetching business account" });
+      return res.status(500).json({ message: "Error fetching business account" });
     }
   });
 
@@ -822,7 +822,7 @@ export function setupAuth(app: Express) {
       }
 
       // Create session using passport login
-      req.login(user, (err) => {
+      return req.login(user, (err) => {
         if (err) {
           logger.error("Session creation error:", err);
           return res.status(500).json({ message: "Session creation failed" });
@@ -831,7 +831,7 @@ export function setupAuth(app: Express) {
         // Include profileComplete so the frontend knows whether to show the
         // "Finish Your Profile" onboarding screen.
         const profileComplete = (user as any).profileComplete !== false;
-        res.json({ 
+        return res.json({ 
           user: {
             id: user.id,
             email: user.email,
@@ -847,7 +847,7 @@ export function setupAuth(app: Express) {
       });
     } catch (error) {
       logger.error("Social authentication error:", error);
-      res.status(500).json({ message: "Authentication failed" });
+      return res.status(500).json({ message: "Authentication failed" });
     }
   });
 
@@ -873,27 +873,27 @@ export function setupAuth(app: Express) {
       });
 
       // Log out the user and destroy session before sending response
-      req.logout((logoutErr) => {
+      return req.logout((logoutErr) => {
         if (logoutErr) {
           logger.error("Logout error during account deletion:", logoutErr);
         }
         
         if (req.session) {
-          req.session.destroy((sessionErr) => {
+          return req.session.destroy((sessionErr) => {
             if (sessionErr) {
               logger.error("Session destroy error:", sessionErr);
             }
             res.clearCookie('inbonaire.sid');
-            res.json({ message: "Account deleted successfully" });
+            return res.json({ message: "Account deleted successfully" });
           });
         } else {
           res.clearCookie('inbonaire.sid');
-          res.json({ message: "Account deleted successfully" });
+          return res.json({ message: "Account deleted successfully" });
         }
       });
     } catch (error) {
       logger.error("Account deletion error:", error);
-      res.status(500).json({ message: "Failed to delete account" });
+      return res.status(500).json({ message: "Failed to delete account" });
     }
   });
 
@@ -939,13 +939,13 @@ export function setupAuth(app: Express) {
       }
 
       // Create session using passport login
-      req.login(user, (err) => {
+      return req.login(user, (err) => {
         if (err) {
           logger.error("Session creation error:", err);
           return res.status(500).json({ message: "Session creation failed" });
         }
 
-        res.json({ 
+        return res.json({ 
           user: {
             id: user.id,
             email: user.email,
@@ -957,7 +957,7 @@ export function setupAuth(app: Express) {
       });
     } catch (error) {
       logger.error("Business authentication error:", error);
-      res.status(500).json({ message: "Authentication failed" });
+      return res.status(500).json({ message: "Authentication failed" });
     }
   });
 
@@ -1054,10 +1054,10 @@ export function setupAuth(app: Express) {
         }
       }
 
-      res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      return res.json({ message: "If an account exists with that email, a reset link has been sent." });
     } catch (error) {
       logger.error("Forgot password error:", error);
-      res.status(500).json({ message: "Failed to process reset request" });
+      return res.status(500).json({ message: "Failed to process reset request" });
     }
   });
 
@@ -1109,38 +1109,38 @@ export function setupAuth(app: Express) {
         ip: req.ip,
         userAgent: req.get('user-agent') || undefined,
       });
-      res.json({ message: "Password has been reset successfully. You can now log in." });
+      return res.json({ message: "Password has been reset successfully. You can now log in." });
     } catch (error) {
       logger.error("Reset password error:", error);
-      res.status(500).json({ message: "Failed to reset password" });
+      return res.status(500).json({ message: "Failed to reset password" });
     }
   });
 
   app.get("/api/check-username/:username", async (req: Request, res: Response) => {
     try {
-      const { username } = req.params;
+      const { username } = req.params as Record<string, string>;
       if (!username || username.length < 3) {
         return res.json({ available: false });
       }
       const existing = await storage.getUserByUsername(username);
-      res.json({ available: !existing });
+      return res.json({ available: !existing });
     } catch (error) {
       logger.error("Check username error:", error);
-      res.status(500).json({ available: false });
+      return res.status(500).json({ available: false });
     }
   });
 
   app.get("/api/check-email/:email", async (req: Request, res: Response) => {
     try {
-      const { email } = req.params;
+      const { email } = req.params as Record<string, string>;
       if (!email || !email.includes("@")) {
         return res.json({ available: false });
       }
       const existing = await storage.getUserByEmail(email);
-      res.json({ available: !existing });
+      return res.json({ available: !existing });
     } catch (error) {
       logger.error("Check email error:", error);
-      res.status(500).json({ available: false });
+      return res.status(500).json({ available: false });
     }
   });
 
@@ -1163,10 +1163,10 @@ export function setupAuth(app: Express) {
         return res.json({ valid: false, message: "Reset link has expired" });
       }
 
-      res.json({ valid: true, email: user.email });
+      return res.json({ valid: true, email: user.email });
     } catch (error) {
       logger.error("Validate reset token error:", error);
-      res.status(500).json({ valid: false, message: "Failed to validate token" });
+      return res.status(500).json({ valid: false, message: "Failed to validate token" });
     }
   });
 }

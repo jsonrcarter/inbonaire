@@ -34,10 +34,10 @@ const router = Router();
 function requireFirestore(req: Request, res: Response, next: Function) {
   try {
     initializeFirestoreAdmin();
-    next();
+    return next();
   } catch (error) {
     logger.error('Firestore not available:', error);
-    res.status(503).json({ error: 'Firestore service unavailable' });
+    return res.status(503).json({ error: 'Firestore service unavailable' });
   }
 }
 
@@ -45,7 +45,7 @@ function requireAuth(req: Request, res: Response, next: Function) {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ error: 'Authentication required' });
   }
-  next();
+  return next();
 }
 
 function currentUserId(req: Request): string {
@@ -104,59 +104,59 @@ router.use(requireFirestore);
 router.post('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (uid !== req.params.userId && !isAdminOrSuperadmin(req)) {
+    if (uid !== req.params.userId as string && !isAdminOrSuperadmin(req)) {
       return denyAccess(res, 'create user profile', uid);
     }
     const validatedData = InsertUserSchema.parse(req.body);
-    await accountsRepository.createUser(req.params.userId, validatedData as any);
-    res.status(201).json({ success: true, userId: req.params.userId });
+    await accountsRepository.createUser(req.params.userId as string, validatedData as any);
+    return res.status(201).json({ success: true, userId: req.params.userId as string });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating user:', error);
-    res.status(500).json({ error: 'Failed to create user' });
+    return res.status(500).json({ error: 'Failed to create user' });
   }
 });
 
 router.get('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
-    const user = await accountsRepository.getUser(req.params.userId);
+    const user = await accountsRepository.getUser(req.params.userId as string);
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.json(user);
+    return res.json(user);
   } catch (error) {
     logger.error('Error getting user:', error);
-    res.status(500).json({ error: 'Failed to get user' });
+    return res.status(500).json({ error: 'Failed to get user' });
   }
 });
 
 router.patch('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (uid !== req.params.userId && !isAdminOrSuperadmin(req)) {
-      return denyAccess(res, `update user ${req.params.userId}`, uid);
+    if (uid !== req.params.userId as string && !isAdminOrSuperadmin(req)) {
+      return denyAccess(res, `update user ${req.params.userId as string}`, uid);
     }
-    await accountsRepository.updateUser(req.params.userId, req.body);
-    res.json({ success: true });
+    await accountsRepository.updateUser(req.params.userId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating user:', error);
-    res.status(500).json({ error: 'Failed to update user' });
+    return res.status(500).json({ error: 'Failed to update user' });
   }
 });
 
 router.delete('/users/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (uid !== req.params.userId && !isAdminOrSuperadmin(req)) {
-      return denyAccess(res, `delete user ${req.params.userId}`, uid);
+    if (uid !== req.params.userId as string && !isAdminOrSuperadmin(req)) {
+      return denyAccess(res, `delete user ${req.params.userId as string}`, uid);
     }
-    await accountsRepository.deleteUser(req.params.userId);
-    res.json({ success: true });
+    await accountsRepository.deleteUser(req.params.userId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting user:', error);
-    res.status(500).json({ error: 'Failed to delete user' });
+    return res.status(500).json({ error: 'Failed to delete user' });
   }
 });
 
@@ -169,13 +169,13 @@ router.post('/businesses', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, 'create business for another user', uid);
     }
     const businessId = await commerceRepository.createBusiness(validatedData as any);
-    res.status(201).json({ success: true, businessId });
+    return res.status(201).json({ success: true, businessId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating business:', error);
-    res.status(500).json({ error: 'Failed to create business' });
+    return res.status(500).json({ error: 'Failed to create business' });
   }
 });
 
@@ -190,51 +190,51 @@ router.get('/businesses', async (req: Request, res: Response) => {
     } else {
       businesses = await commerceRepository.getAllBusinesses();
     }
-    res.json(businesses);
+    return res.json(businesses);
   } catch (error) {
     logger.error('Error getting businesses:', error);
-    res.status(500).json({ error: 'Failed to get businesses' });
+    return res.status(500).json({ error: 'Failed to get businesses' });
   }
 });
 
 router.get('/businesses/:businessId', async (req: Request, res: Response) => {
   try {
-    const business = await commerceRepository.getBusiness(req.params.businessId);
+    const business = await commerceRepository.getBusiness(req.params.businessId as string);
     if (!business) {
       return res.status(404).json({ error: 'Business not found' });
     }
-    res.json(business);
+    return res.json(business);
   } catch (error) {
     logger.error('Error getting business:', error);
-    res.status(500).json({ error: 'Failed to get business' });
+    return res.status(500).json({ error: 'Failed to get business' });
   }
 });
 
 router.patch('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
-      return denyAccess(res, `update business ${req.params.businessId}`, uid);
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId as string))) {
+      return denyAccess(res, `update business ${req.params.businessId as string}`, uid);
     }
-    await commerceRepository.updateBusiness(req.params.businessId, req.body);
-    res.json({ success: true });
+    await commerceRepository.updateBusiness(req.params.businessId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating business:', error);
-    res.status(500).json({ error: 'Failed to update business' });
+    return res.status(500).json({ error: 'Failed to update business' });
   }
 });
 
 router.delete('/businesses/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
-      return denyAccess(res, `delete business ${req.params.businessId}`, uid);
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId as string))) {
+      return denyAccess(res, `delete business ${req.params.businessId as string}`, uid);
     }
-    await commerceRepository.deleteBusiness(req.params.businessId);
-    res.json({ success: true });
+    await commerceRepository.deleteBusiness(req.params.businessId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting business:', error);
-    res.status(500).json({ error: 'Failed to delete business' });
+    return res.status(500).json({ error: 'Failed to delete business' });
   }
 });
 
@@ -248,13 +248,13 @@ router.post('/products', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `create product for business ${bizId}`, uid);
     }
     const productId = await commerceRepository.createProduct(validatedData as any);
-    res.status(201).json({ success: true, productId });
+    return res.status(201).json({ success: true, productId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating product:', error);
-    res.status(500).json({ error: 'Failed to create product' });
+    return res.status(500).json({ error: 'Failed to create product' });
   }
 });
 
@@ -270,23 +270,23 @@ router.get('/products', async (req: Request, res: Response) => {
     } else {
       products = await commerceRepository.getProductsByBusiness(businessId as string);
     }
-    res.json(products);
+    return res.json(products);
   } catch (error) {
     logger.error('Error getting products:', error);
-    res.status(500).json({ error: 'Failed to get products' });
+    return res.status(500).json({ error: 'Failed to get products' });
   }
 });
 
 router.get('/products/:productId', async (req: Request, res: Response) => {
   try {
-    const product = await commerceRepository.getProduct(req.params.productId);
+    const product = await commerceRepository.getProduct(req.params.productId as string);
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
-    res.json(product);
+    return res.json(product);
   } catch (error) {
     logger.error('Error getting product:', error);
-    res.status(500).json({ error: 'Failed to get product' });
+    return res.status(500).json({ error: 'Failed to get product' });
   }
 });
 
@@ -294,17 +294,17 @@ router.patch('/products/:productId', requireAuth, async (req: Request, res: Resp
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const product = await commerceRepository.getProduct(req.params.productId);
+      const product = await commerceRepository.getProduct(req.params.productId as string);
       if (!product) return res.status(404).json({ error: 'Product not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, product.businessId))) {
-        return denyAccess(res, `update product ${req.params.productId}`, uid);
+        return denyAccess(res, `update product ${req.params.productId as string}`, uid);
       }
     }
-    await commerceRepository.updateProduct(req.params.productId, req.body);
-    res.json({ success: true });
+    await commerceRepository.updateProduct(req.params.productId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating product:', error);
-    res.status(500).json({ error: 'Failed to update product' });
+    return res.status(500).json({ error: 'Failed to update product' });
   }
 });
 
@@ -312,17 +312,17 @@ router.delete('/products/:productId', requireAuth, async (req: Request, res: Res
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const product = await commerceRepository.getProduct(req.params.productId);
+      const product = await commerceRepository.getProduct(req.params.productId as string);
       if (!product) return res.status(404).json({ error: 'Product not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, product.businessId))) {
-        return denyAccess(res, `delete product ${req.params.productId}`, uid);
+        return denyAccess(res, `delete product ${req.params.productId as string}`, uid);
       }
     }
-    await commerceRepository.deleteProduct(req.params.productId);
-    res.json({ success: true });
+    await commerceRepository.deleteProduct(req.params.productId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting product:', error);
-    res.status(500).json({ error: 'Failed to delete product' });
+    return res.status(500).json({ error: 'Failed to delete product' });
   }
 });
 
@@ -336,13 +336,13 @@ router.post('/menu-items', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `create menu item for business ${bizId}`, uid);
     }
     const menuItemId = await commerceRepository.createMenuItem(validatedData as any);
-    res.status(201).json({ success: true, menuItemId });
+    return res.status(201).json({ success: true, menuItemId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating menu item:', error);
-    res.status(500).json({ error: 'Failed to create menu item' });
+    return res.status(500).json({ error: 'Failed to create menu item' });
   }
 });
 
@@ -358,10 +358,10 @@ router.get('/menu-items', async (req: Request, res: Response) => {
     } else {
       menuItems = await commerceRepository.getMenuItemsByBusiness(businessId as string);
     }
-    res.json(menuItems);
+    return res.json(menuItems);
   } catch (error) {
     logger.error('Error getting menu items:', error);
-    res.status(500).json({ error: 'Failed to get menu items' });
+    return res.status(500).json({ error: 'Failed to get menu items' });
   }
 });
 
@@ -369,17 +369,17 @@ router.patch('/menu-items/:menuItemId', requireAuth, async (req: Request, res: R
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
+      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId as string);
       if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, menuItem.businessId))) {
-        return denyAccess(res, `update menu item ${req.params.menuItemId}`, uid);
+        return denyAccess(res, `update menu item ${req.params.menuItemId as string}`, uid);
       }
     }
-    await commerceRepository.updateMenuItem(req.params.menuItemId, req.body);
-    res.json({ success: true });
+    await commerceRepository.updateMenuItem(req.params.menuItemId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating menu item:', error);
-    res.status(500).json({ error: 'Failed to update menu item' });
+    return res.status(500).json({ error: 'Failed to update menu item' });
   }
 });
 
@@ -387,17 +387,17 @@ router.delete('/menu-items/:menuItemId', requireAuth, async (req: Request, res: 
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId);
+      const menuItem = await commerceRepository.getMenuItem(req.params.menuItemId as string);
       if (!menuItem) return res.status(404).json({ error: 'Menu item not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, menuItem.businessId))) {
-        return denyAccess(res, `delete menu item ${req.params.menuItemId}`, uid);
+        return denyAccess(res, `delete menu item ${req.params.menuItemId as string}`, uid);
       }
     }
-    await commerceRepository.deleteMenuItem(req.params.menuItemId);
-    res.json({ success: true });
+    await commerceRepository.deleteMenuItem(req.params.menuItemId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting menu item:', error);
-    res.status(500).json({ error: 'Failed to delete menu item' });
+    return res.status(500).json({ error: 'Failed to delete menu item' });
   }
 });
 
@@ -410,13 +410,13 @@ router.post('/orders', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, 'create order for another user', uid);
     }
     const orderId = await commerceRepository.createOrder(validatedData as any);
-    res.status(201).json({ success: true, orderId });
+    return res.status(201).json({ success: true, orderId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating order:', error);
-    res.status(500).json({ error: 'Failed to create order' });
+    return res.status(500).json({ error: 'Failed to create order' });
   }
 });
 
@@ -442,10 +442,10 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
     } else {
       return res.status(400).json({ error: 'userId or businessId required' });
     }
-    res.json(orders);
+    return res.json(orders);
   } catch (error) {
     logger.error('Error getting orders:', error);
-    res.status(500).json({ error: 'Failed to get orders' });
+    return res.status(500).json({ error: 'Failed to get orders' });
   }
 });
 
@@ -453,18 +453,18 @@ router.patch('/orders/:orderId/status', requireAuth, async (req: Request, res: R
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const order = await commerceRepository.getOrder(req.params.orderId);
+      const order = await commerceRepository.getOrder(req.params.orderId as string);
       if (!order) return res.status(404).json({ error: 'Order not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, order.businessId))) {
-        return denyAccess(res, `update order status ${req.params.orderId}`, uid);
+        return denyAccess(res, `update order status ${req.params.orderId as string}`, uid);
       }
     }
     const { status } = req.body;
-    await commerceRepository.updateOrderStatus(req.params.orderId, status);
-    res.json({ success: true });
+    await commerceRepository.updateOrderStatus(req.params.orderId as string, status);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating order status:', error);
-    res.status(500).json({ error: 'Failed to update order status' });
+    return res.status(500).json({ error: 'Failed to update order status' });
   }
 });
 
@@ -478,13 +478,13 @@ router.post('/events', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `create event for business ${orgBizId}`, uid);
     }
     const eventId = await eventsRepository.createEvent(validatedData as any);
-    res.status(201).json({ success: true, eventId });
+    return res.status(201).json({ success: true, eventId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating event:', error);
-    res.status(500).json({ error: 'Failed to create event' });
+    return res.status(500).json({ error: 'Failed to create event' });
   }
 });
 
@@ -499,23 +499,23 @@ router.get('/events', async (req: Request, res: Response) => {
     } else {
       events = await eventsRepository.getUpcomingEvents();
     }
-    res.json(events);
+    return res.json(events);
   } catch (error) {
     logger.error('Error getting events:', error);
-    res.status(500).json({ error: 'Failed to get events' });
+    return res.status(500).json({ error: 'Failed to get events' });
   }
 });
 
 router.get('/events/:eventId', async (req: Request, res: Response) => {
   try {
-    const event = await eventsRepository.getEvent(req.params.eventId);
+    const event = await eventsRepository.getEvent(req.params.eventId as string);
     if (!event) {
       return res.status(404).json({ error: 'Event not found' });
     }
-    res.json(event);
+    return res.json(event);
   } catch (error) {
     logger.error('Error getting event:', error);
-    res.status(500).json({ error: 'Failed to get event' });
+    return res.status(500).json({ error: 'Failed to get event' });
   }
 });
 
@@ -523,17 +523,17 @@ router.patch('/events/:eventId', requireAuth, async (req: Request, res: Response
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const event = await eventsRepository.getEvent(req.params.eventId);
+      const event = await eventsRepository.getEvent(req.params.eventId as string);
       if (!event) return res.status(404).json({ error: 'Event not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
-        return denyAccess(res, `update event ${req.params.eventId}`, uid);
+        return denyAccess(res, `update event ${req.params.eventId as string}`, uid);
       }
     }
-    await eventsRepository.updateEvent(req.params.eventId, req.body);
-    res.json({ success: true });
+    await eventsRepository.updateEvent(req.params.eventId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating event:', error);
-    res.status(500).json({ error: 'Failed to update event' });
+    return res.status(500).json({ error: 'Failed to update event' });
   }
 });
 
@@ -541,17 +541,17 @@ router.delete('/events/:eventId', requireAuth, async (req: Request, res: Respons
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const event = await eventsRepository.getEvent(req.params.eventId);
+      const event = await eventsRepository.getEvent(req.params.eventId as string);
       if (!event) return res.status(404).json({ error: 'Event not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, (event as any).organizerBusinessId))) {
-        return denyAccess(res, `delete event ${req.params.eventId}`, uid);
+        return denyAccess(res, `delete event ${req.params.eventId as string}`, uid);
       }
     }
-    await eventsRepository.deleteEvent(req.params.eventId);
-    res.json({ success: true });
+    await eventsRepository.deleteEvent(req.params.eventId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting event:', error);
-    res.status(500).json({ error: 'Failed to delete event' });
+    return res.status(500).json({ error: 'Failed to delete event' });
   }
 });
 
@@ -564,13 +564,13 @@ router.post('/tickets', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, 'create ticket for another user', uid);
     }
     const ticketId = await eventsRepository.createTicket(validatedData as any);
-    res.status(201).json({ success: true, ticketId });
+    return res.status(201).json({ success: true, ticketId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating ticket:', error);
-    res.status(500).json({ error: 'Failed to create ticket' });
+    return res.status(500).json({ error: 'Failed to create ticket' });
   }
 });
 
@@ -591,27 +591,27 @@ router.get('/tickets', requireAuth, async (req: Request, res: Response) => {
     } else {
       return res.status(400).json({ error: 'ownerId or eventId required' });
     }
-    res.json(tickets);
+    return res.json(tickets);
   } catch (error) {
     logger.error('Error getting tickets:', error);
-    res.status(500).json({ error: 'Failed to get tickets' });
+    return res.status(500).json({ error: 'Failed to get tickets' });
   }
 });
 
 router.patch('/tickets/:ticketId/transfer', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    const ticket = await eventsRepository.getTicket(req.params.ticketId);
+    const ticket = await eventsRepository.getTicket(req.params.ticketId as string);
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
     if ((ticket as any).ownerId !== uid && !isSuperadmin(req)) {
-      return denyAccess(res, `transfer ticket ${req.params.ticketId}`, uid);
+      return denyAccess(res, `transfer ticket ${req.params.ticketId as string}`, uid);
     }
     const { newOwnerId } = req.body;
-    await eventsRepository.transferTicket(req.params.ticketId, newOwnerId);
-    res.json({ success: true });
+    await eventsRepository.transferTicket(req.params.ticketId as string, newOwnerId);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error transferring ticket:', error);
-    res.status(500).json({ error: 'Failed to transfer ticket' });
+    return res.status(500).json({ error: 'Failed to transfer ticket' });
   }
 });
 
@@ -627,20 +627,20 @@ router.get('/vibes/albums', async (req: Request, res: Response) => {
     } else {
       albums = await eventsRepository.getActiveVibesAlbums();
     }
-    res.json(albums);
+    return res.json(albums);
   } catch (error) {
     logger.error('Error getting vibes albums:', error);
-    res.status(500).json({ error: 'Failed to get vibes albums' });
+    return res.status(500).json({ error: 'Failed to get vibes albums' });
   }
 });
 
 router.get('/vibes/albums/:albumId/photos', async (req: Request, res: Response) => {
   try {
-    const photos = await eventsRepository.getPhotosByAlbum(req.params.albumId);
-    res.json(photos);
+    const photos = await eventsRepository.getPhotosByAlbum(req.params.albumId as string);
+    return res.json(photos);
   } catch (error) {
     logger.error('Error getting vibes photos:', error);
-    res.status(500).json({ error: 'Failed to get vibes photos' });
+    return res.status(500).json({ error: 'Failed to get vibes photos' });
   }
 });
 
@@ -652,33 +652,33 @@ router.post('/vibes/photos', requireAuth, async (req: Request, res: Response) =>
       return denyAccess(res, 'upload vibes photo for another user', uid);
     }
     const photoId = await eventsRepository.createVibesPhoto(validatedData as any);
-    res.status(201).json({ success: true, photoId });
+    return res.status(201).json({ success: true, photoId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating vibes photo:', error);
-    res.status(500).json({ error: 'Failed to create vibes photo' });
+    return res.status(500).json({ error: 'Failed to create vibes photo' });
   }
 });
 
 router.post('/vibes/photos/:photoId/like', requireAuth, async (req: Request, res: Response) => {
   try {
-    await eventsRepository.incrementPhotoLikes(req.params.photoId);
-    res.json({ success: true });
+    await eventsRepository.incrementPhotoLikes(req.params.photoId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error liking photo:', error);
-    res.status(500).json({ error: 'Failed to like photo' });
+    return res.status(500).json({ error: 'Failed to like photo' });
   }
 });
 
 router.post('/vibes/photos/:photoId/flag', requireAuth, async (req: Request, res: Response) => {
   try {
-    await eventsRepository.flagPhoto(req.params.photoId);
-    res.json({ success: true });
+    await eventsRepository.flagPhoto(req.params.photoId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error flagging photo:', error);
-    res.status(500).json({ error: 'Failed to flag photo' });
+    return res.status(500).json({ error: 'Failed to flag photo' });
   }
 });
 
@@ -692,13 +692,13 @@ router.post('/challenges', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `create challenge for business ${bizId}`, uid);
     }
     const challengeId = await eventsRepository.createChallenge(validatedData as any);
-    res.status(201).json({ success: true, challengeId });
+    return res.status(201).json({ success: true, challengeId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating challenge:', error);
-    res.status(500).json({ error: 'Failed to create challenge' });
+    return res.status(500).json({ error: 'Failed to create challenge' });
   }
 });
 
@@ -715,10 +715,10 @@ router.get('/challenges', async (req: Request, res: Response) => {
     } else {
       challenges = await eventsRepository.getActiveChallenges();
     }
-    res.json(challenges);
+    return res.json(challenges);
   } catch (error) {
     logger.error('Error getting challenges:', error);
-    res.status(500).json({ error: 'Failed to get challenges' });
+    return res.status(500).json({ error: 'Failed to get challenges' });
   }
 });
 
@@ -730,11 +730,11 @@ router.post('/challenges/:challengeId/join', requireAuth, async (req: Request, r
       return denyAccess(res, `join challenge on behalf of user ${bodyUserId}`, uid);
     }
     const resolvedUserId = bodyUserId || uid;
-    await eventsRepository.joinChallenge(req.params.challengeId, resolvedUserId);
-    res.json({ success: true });
+    await eventsRepository.joinChallenge(req.params.challengeId as string, resolvedUserId);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error joining challenge:', error);
-    res.status(500).json({ error: 'Failed to join challenge' });
+    return res.status(500).json({ error: 'Failed to join challenge' });
   }
 });
 
@@ -746,11 +746,11 @@ router.post('/challenges/:challengeId/complete', requireAuth, async (req: Reques
       return denyAccess(res, `complete challenge on behalf of user ${bodyUserId}`, uid);
     }
     const resolvedUserId = bodyUserId || uid;
-    await eventsRepository.completeChallenge(req.params.challengeId, resolvedUserId);
-    res.json({ success: true });
+    await eventsRepository.completeChallenge(req.params.challengeId as string, resolvedUserId);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error completing challenge:', error);
-    res.status(500).json({ error: 'Failed to complete challenge' });
+    return res.status(500).json({ error: 'Failed to complete challenge' });
   }
 });
 
@@ -763,13 +763,13 @@ router.post('/gifts', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, 'create gift from another user', uid);
     }
     const giftId = await socialRepository.createGift(validatedData as any);
-    res.status(201).json({ success: true, giftId });
+    return res.status(201).json({ success: true, giftId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating gift:', error);
-    res.status(500).json({ error: 'Failed to create gift' });
+    return res.status(500).json({ error: 'Failed to create gift' });
   }
 });
 
@@ -793,42 +793,42 @@ router.get('/gifts', requireAuth, async (req: Request, res: Response) => {
     } else {
       return res.status(400).json({ error: 'receiverId or senderId required' });
     }
-    res.json(gifts);
+    return res.json(gifts);
   } catch (error) {
     logger.error('Error getting gifts:', error);
-    res.status(500).json({ error: 'Failed to get gifts' });
+    return res.status(500).json({ error: 'Failed to get gifts' });
   }
 });
 
 router.post('/gifts/:giftId/accept', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    const gift = await socialRepository.getGift(req.params.giftId);
+    const gift = await socialRepository.getGift(req.params.giftId as string);
     if (!gift) return res.status(404).json({ error: 'Gift not found' });
     if (gift.receiverId !== uid && !isSuperadmin(req)) {
-      return denyAccess(res, `accept gift ${req.params.giftId}`, uid);
+      return denyAccess(res, `accept gift ${req.params.giftId as string}`, uid);
     }
-    await socialRepository.acceptGift(req.params.giftId);
-    res.json({ success: true });
+    await socialRepository.acceptGift(req.params.giftId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error accepting gift:', error);
-    res.status(500).json({ error: 'Failed to accept gift' });
+    return res.status(500).json({ error: 'Failed to accept gift' });
   }
 });
 
 router.post('/gifts/:giftId/decline', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    const gift = await socialRepository.getGift(req.params.giftId);
+    const gift = await socialRepository.getGift(req.params.giftId as string);
     if (!gift) return res.status(404).json({ error: 'Gift not found' });
     if (gift.receiverId !== uid && !isSuperadmin(req)) {
-      return denyAccess(res, `decline gift ${req.params.giftId}`, uid);
+      return denyAccess(res, `decline gift ${req.params.giftId as string}`, uid);
     }
-    await socialRepository.declineGift(req.params.giftId);
-    res.json({ success: true });
+    await socialRepository.declineGift(req.params.giftId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error declining gift:', error);
-    res.status(500).json({ error: 'Failed to decline gift' });
+    return res.status(500).json({ error: 'Failed to decline gift' });
   }
 });
 
@@ -840,13 +840,13 @@ router.post('/friendships', requireAuth, async (req: Request, res: Response) => 
       return denyAccess(res, 'create friendship from another user', uid);
     }
     const friendshipId = await socialRepository.createFriendship(validatedData as any);
-    res.status(201).json({ success: true, friendshipId });
+    return res.status(201).json({ success: true, friendshipId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating friendship:', error);
-    res.status(500).json({ error: 'Failed to create friendship' });
+    return res.status(500).json({ error: 'Failed to create friendship' });
   }
 });
 
@@ -868,26 +868,26 @@ router.get('/friendships', requireAuth, async (req: Request, res: Response) => {
     } else {
       friendships = await socialRepository.getFriendshipsByUser(userId as string);
     }
-    res.json(friendships);
+    return res.json(friendships);
   } catch (error) {
     logger.error('Error getting friendships:', error);
-    res.status(500).json({ error: 'Failed to get friendships' });
+    return res.status(500).json({ error: 'Failed to get friendships' });
   }
 });
 
 router.post('/friendships/:friendshipId/accept', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    const friendship = await socialRepository.getFriendship(req.params.friendshipId);
+    const friendship = await socialRepository.getFriendship(req.params.friendshipId as string);
     if (!friendship) return res.status(404).json({ error: 'Friendship request not found' });
     if (friendship.userB !== uid && !isSuperadmin(req)) {
-      return denyAccess(res, `accept friendship ${req.params.friendshipId}`, uid);
+      return denyAccess(res, `accept friendship ${req.params.friendshipId as string}`, uid);
     }
-    await socialRepository.acceptFriendship(req.params.friendshipId);
-    res.json({ success: true });
+    await socialRepository.acceptFriendship(req.params.friendshipId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error accepting friendship:', error);
-    res.status(500).json({ error: 'Failed to accept friendship' });
+    return res.status(500).json({ error: 'Failed to accept friendship' });
   }
 });
 
@@ -899,13 +899,13 @@ router.post('/messages', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, 'send message as another user', uid);
     }
     const messageId = await socialRepository.createMessage(validatedData as any);
-    res.status(201).json({ success: true, messageId });
+    return res.status(201).json({ success: true, messageId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating message:', error);
-    res.status(500).json({ error: 'Failed to create message' });
+    return res.status(500).json({ error: 'Failed to create message' });
   }
 });
 
@@ -926,26 +926,26 @@ router.get('/messages', requireAuth, async (req: Request, res: Response) => {
     } else {
       return res.status(400).json({ error: 'chatId or userId required' });
     }
-    res.json(messages);
+    return res.json(messages);
   } catch (error) {
     logger.error('Error getting messages:', error);
-    res.status(500).json({ error: 'Failed to get messages' });
+    return res.status(500).json({ error: 'Failed to get messages' });
   }
 });
 
 router.post('/messages/:messageId/read', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    const message = await socialRepository.getMessage(req.params.messageId);
+    const message = await socialRepository.getMessage(req.params.messageId as string);
     if (!message) return res.status(404).json({ error: 'Message not found' });
     if (message.senderId !== uid && message.receiverId !== uid && !isSuperadmin(req)) {
-      return denyAccess(res, `mark message ${req.params.messageId} as read`, uid);
+      return denyAccess(res, `mark message ${req.params.messageId as string} as read`, uid);
     }
-    await socialRepository.markMessageAsRead(req.params.messageId);
-    res.json({ success: true });
+    await socialRepository.markMessageAsRead(req.params.messageId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error marking message as read:', error);
-    res.status(500).json({ error: 'Failed to mark message as read' });
+    return res.status(500).json({ error: 'Failed to mark message as read' });
   }
 });
 
@@ -958,13 +958,13 @@ router.post('/support-tickets', requireAuth, async (req: Request, res: Response)
       return denyAccess(res, 'create support ticket for another user', uid);
     }
     const ticketId = await supportRepository.createSupportTicket(validatedData as any);
-    res.status(201).json({ success: true, ticketId });
+    return res.status(201).json({ success: true, ticketId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating support ticket:', error);
-    res.status(500).json({ error: 'Failed to create support ticket' });
+    return res.status(500).json({ error: 'Failed to create support ticket' });
   }
 });
 
@@ -988,10 +988,10 @@ router.get('/support-tickets', requireAuth, async (req: Request, res: Response) 
     } else {
       tickets = await supportRepository.getAllSupportTickets();
     }
-    res.json(tickets);
+    return res.json(tickets);
   } catch (error) {
     logger.error('Error getting support tickets:', error);
-    res.status(500).json({ error: 'Failed to get support tickets' });
+    return res.status(500).json({ error: 'Failed to get support tickets' });
   }
 });
 
@@ -1001,24 +1001,24 @@ router.get('/support-tickets/stats', requireAuth, async (req: Request, res: Resp
       return denyAccess(res, 'view support ticket stats', currentUserId(req));
     }
     const stats = await supportRepository.getTicketStats();
-    res.json(stats);
+    return res.json(stats);
   } catch (error) {
     logger.error('Error getting ticket stats:', error);
-    res.status(500).json({ error: 'Failed to get ticket stats' });
+    return res.status(500).json({ error: 'Failed to get ticket stats' });
   }
 });
 
 router.patch('/support-tickets/:ticketId/status', requireAuth, async (req: Request, res: Response) => {
   try {
     if (!isAdminSupportOrSuperadmin(req)) {
-      return denyAccess(res, `update support ticket status ${req.params.ticketId}`, currentUserId(req));
+      return denyAccess(res, `update support ticket status ${req.params.ticketId as string}`, currentUserId(req));
     }
     const { status } = req.body;
-    await supportRepository.updateTicketStatus(req.params.ticketId, status);
-    res.json({ success: true });
+    await supportRepository.updateTicketStatus(req.params.ticketId as string, status);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating ticket status:', error);
-    res.status(500).json({ error: 'Failed to update ticket status' });
+    return res.status(500).json({ error: 'Failed to update ticket status' });
   }
 });
 
@@ -1032,13 +1032,13 @@ router.post('/ads', requireAuth, async (req: Request, res: Response) => {
       return denyAccess(res, `create ad for business ${bizId}`, uid);
     }
     const adId = await commerceRepository.createAd(validatedData as any);
-    res.status(201).json({ success: true, adId });
+    return res.status(201).json({ success: true, adId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating ad:', error);
-    res.status(500).json({ error: 'Failed to create ad' });
+    return res.status(500).json({ error: 'Failed to create ad' });
   }
 });
 
@@ -1053,10 +1053,10 @@ router.get('/ads', async (req: Request, res: Response) => {
     } else {
       ads = await commerceRepository.getActiveAds();
     }
-    res.json(ads);
+    return res.json(ads);
   } catch (error) {
     logger.error('Error getting ads:', error);
-    res.status(500).json({ error: 'Failed to get ads' });
+    return res.status(500).json({ error: 'Failed to get ads' });
   }
 });
 
@@ -1064,17 +1064,17 @@ router.patch('/ads/:adId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const ad = await commerceRepository.getAd(req.params.adId);
+      const ad = await commerceRepository.getAd(req.params.adId as string);
       if (!ad) return res.status(404).json({ error: 'Ad not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, ad.businessId))) {
-        return denyAccess(res, `update ad ${req.params.adId}`, uid);
+        return denyAccess(res, `update ad ${req.params.adId as string}`, uid);
       }
     }
-    await commerceRepository.updateAd(req.params.adId, req.body);
-    res.json({ success: true });
+    await commerceRepository.updateAd(req.params.adId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating ad:', error);
-    res.status(500).json({ error: 'Failed to update ad' });
+    return res.status(500).json({ error: 'Failed to update ad' });
   }
 });
 
@@ -1082,17 +1082,17 @@ router.delete('/ads/:adId', requireAuth, async (req: Request, res: Response) => 
   try {
     const uid = currentUserId(req);
     if (!isAdminOrSuperadmin(req)) {
-      const ad = await commerceRepository.getAd(req.params.adId);
+      const ad = await commerceRepository.getAd(req.params.adId as string);
       if (!ad) return res.status(404).json({ error: 'Ad not found' });
       if (!(await userOwnsOrManagesFirestoreBusiness(uid, ad.businessId))) {
-        return denyAccess(res, `delete ad ${req.params.adId}`, uid);
+        return denyAccess(res, `delete ad ${req.params.adId as string}`, uid);
       }
     }
-    await commerceRepository.deleteAd(req.params.adId);
-    res.json({ success: true });
+    await commerceRepository.deleteAd(req.params.adId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting ad:', error);
-    res.status(500).json({ error: 'Failed to delete ad' });
+    return res.status(500).json({ error: 'Failed to delete ad' });
   }
 });
 
@@ -1105,13 +1105,13 @@ router.post('/transactions', requireAuth, async (req: Request, res: Response) =>
       return denyAccess(res, 'create transaction for another user', uid);
     }
     const transactionId = await commerceRepository.createTransaction(validatedData as any);
-    res.status(201).json({ success: true, transactionId });
+    return res.status(201).json({ success: true, transactionId });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating transaction:', error);
-    res.status(500).json({ error: 'Failed to create transaction' });
+    return res.status(500).json({ error: 'Failed to create transaction' });
   }
 });
 
@@ -1135,10 +1135,10 @@ router.get('/transactions', requireAuth, async (req: Request, res: Response) => 
     } else {
       return res.status(400).json({ error: 'userId or businessId required' });
     }
-    res.json(transactions);
+    return res.json(transactions);
   } catch (error) {
     logger.error('Error getting transactions:', error);
-    res.status(500).json({ error: 'Failed to get transactions' });
+    return res.status(500).json({ error: 'Failed to get transactions' });
   }
 });
 
@@ -1146,59 +1146,59 @@ router.get('/transactions', requireAuth, async (req: Request, res: Response) => 
 router.post('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
-      return denyAccess(res, `create teams subscription for business ${req.params.businessId}`, uid);
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId as string))) {
+      return denyAccess(res, `create teams subscription for business ${req.params.businessId as string}`, uid);
     }
     const validatedData = InsertTeamsSubscriptionSchema.parse(req.body);
-    await commerceRepository.createTeamsSubscription(req.params.businessId, validatedData as any);
-    res.status(201).json({ success: true });
+    await commerceRepository.createTeamsSubscription(req.params.businessId as string, validatedData as any);
+    return res.status(201).json({ success: true });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     logger.error('Error creating teams subscription:', error);
-    res.status(500).json({ error: 'Failed to create teams subscription' });
+    return res.status(500).json({ error: 'Failed to create teams subscription' });
   }
 });
 
 router.get('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
-    const subscription = await commerceRepository.getTeamsSubscription(req.params.businessId);
+    const subscription = await commerceRepository.getTeamsSubscription(req.params.businessId as string);
     if (!subscription) {
       return res.status(404).json({ error: 'Subscription not found' });
     }
-    res.json(subscription);
+    return res.json(subscription);
   } catch (error) {
     logger.error('Error getting teams subscription:', error);
-    res.status(500).json({ error: 'Failed to get teams subscription' });
+    return res.status(500).json({ error: 'Failed to get teams subscription' });
   }
 });
 
 router.patch('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
-      return denyAccess(res, `update teams subscription for business ${req.params.businessId}`, uid);
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId as string))) {
+      return denyAccess(res, `update teams subscription for business ${req.params.businessId as string}`, uid);
     }
-    await commerceRepository.updateTeamsSubscription(req.params.businessId, req.body);
-    res.json({ success: true });
+    await commerceRepository.updateTeamsSubscription(req.params.businessId as string, req.body);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error updating teams subscription:', error);
-    res.status(500).json({ error: 'Failed to update teams subscription' });
+    return res.status(500).json({ error: 'Failed to update teams subscription' });
   }
 });
 
 router.delete('/teams-subscriptions/:businessId', requireAuth, async (req: Request, res: Response) => {
   try {
     const uid = currentUserId(req);
-    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId))) {
-      return denyAccess(res, `cancel teams subscription for business ${req.params.businessId}`, uid);
+    if (!isAdminOrSuperadmin(req) && !(await userOwnsOrManagesFirestoreBusiness(uid, req.params.businessId as string))) {
+      return denyAccess(res, `cancel teams subscription for business ${req.params.businessId as string}`, uid);
     }
-    await commerceRepository.cancelTeamsSubscription(req.params.businessId);
-    res.json({ success: true });
+    await commerceRepository.cancelTeamsSubscription(req.params.businessId as string);
+    return res.json({ success: true });
   } catch (error) {
     logger.error('Error cancelling teams subscription:', error);
-    res.status(500).json({ error: 'Failed to cancel teams subscription' });
+    return res.status(500).json({ error: 'Failed to cancel teams subscription' });
   }
 });
 

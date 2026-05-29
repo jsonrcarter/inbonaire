@@ -287,4 +287,4 @@ class SyncManager {
 }
 
 export const syncManager = new SyncManager();
-export { SyncMessage };
+export type { SyncMessage };

@@ -28,14 +28,14 @@ legacyNameToId.set('food & drink', 'food');
 export function normalizeEventCategory(category: string | null | undefined): string {
   if (!category) return '';
   const lower = category.toLowerCase();
-  if (categoryLookup.has(lower)) return lower;
+  if ((categoryLookup as Map<string, (typeof EVENT_CATEGORIES)[number]>).has(lower)) return lower;
   return legacyNameToId.get(lower) || lower;
 }
 
 export function getEventCategoryLabel(categoryId: string | null | undefined): string {
   if (!categoryId) return '';
   const normalized = normalizeEventCategory(categoryId);
-  const cat = categoryLookup.get(normalized);
+  const cat = (categoryLookup as Map<string, (typeof EVENT_CATEGORIES)[number]>).get(normalized);
   if (cat) return `${cat.icon} ${cat.name}`;
   return categoryId.charAt(0).toUpperCase() + categoryId.slice(1);
 }

@@ -199,7 +199,7 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
   }
 
   // Get user and check if superadmin
-  storage.getUser(req.session.userId)
+  return storage.getUser(req.session.userId)
     .then(user => {
       if (user && user.role === 'SUPERADMIN') {
         return next();
@@ -222,7 +222,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
 
   // Get user and check if admin or superadmin
-  storage.getUser(req.session.userId)
+  return storage.getUser(req.session.userId)
     .then(user => {
       if (user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN')) {
         return next();
@@ -245,7 +245,7 @@ export function requireManager(req: Request, res: Response, next: NextFunction) 
   }
 
   // Get user and check if manager or higher
-  storage.getUser(req.session.userId)
+  return storage.getUser(req.session.userId)
     .then(user => {
       if (user && (user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPERADMIN')) {
         return next();
@@ -305,8 +305,8 @@ export function rbacMiddleware(allowedRoles: UserRole[]) {
  * This simply ensures the user is logged in before proceeding
  */
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Check both passport auth (req.isAuthenticated/req.user) and session-based auth (req.session.userId)
-  const isPassportAuth = req.isAuthenticated && req.isAuthenticated() && req.user;
+  // Check both passport auth ((req as any).isAuthenticated/(req as any).user) and session-based auth (req.session.userId)
+  const isPassportAuth = (req as any).isAuthenticated && (req as any).isAuthenticated() && (req as any).user;
   const isSessionAuth = req.session && req.session.userId != null;
   
   if (!isPassportAuth && !isSessionAuth) {
@@ -314,16 +314,16 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
   
   // If passport auth, ensure req.session.userId is also set for consistency
-  if (isPassportAuth && !isSessionAuth && req.user) {
+  if (isPassportAuth && !isSessionAuth && (req as any).user) {
     req.session.userId = (req.user as any).id;
   }
   
-  // If session auth but no req.user, fetch and set the user for route handlers
-  if (!req.user && isSessionAuth && req.session.userId != null) {
+  // If session auth but no (req as any).user, fetch and set the user for route handlers
+  if (!(req as any).user && isSessionAuth && req.session.userId != null) {
     try {
       const user = await storage.getUser(req.session.userId);
       if (user) {
-        req.user = user;
+        (req as any).user = user;
       } else {
         return res.status(401).json({ error: 'User not found' });
       }
@@ -341,17 +341,17 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     }
   }
 
-  next();
+  return next();
 }
 
 export function verifyBusinessOwnership() {
   return async (req: Request, res: Response, next: NextFunction) => {
-    if (!req.isAuthenticated() || !req.user) {
+    if (!(req as any).isAuthenticated() || !(req as any).user) {
       return res.status(401).json({ error: 'Authentication required' });
     }
 
     const user = req.user as any;
-    const businessId = parseInt(req.params.businessId || req.params.id, 10);
+    const businessId = parseInt(req.params.businessId as string || req.params.id as string, 10);
 
     if (isNaN(businessId)) {
       return next();

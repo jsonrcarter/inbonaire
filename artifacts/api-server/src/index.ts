@@ -137,6 +137,6 @@ process.on("unhandledRejection", (reason) => {
   });
 
   httpServer.listen({ port, host: "0.0.0.0", reusePort: true }, () => {
-    logger.info({ port }, "Server listening");
+    logger.info("Server listening", { port });
   });
 })();

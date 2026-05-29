@@ -119,7 +119,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, inventoryTransactions, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable, payouts } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, inventoryTransactions, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable, payouts, supportTickets, userFeedback, knowledgeBaseArticles } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, lte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -359,8 +359,8 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
 
       let businessId: number | null = null;
 
-      if (req.params.businessId) {
-        businessId = parseInt(req.params.businessId);
+      if (req.params.businessId as string) {
+        businessId = parseInt(req.params.businessId as string);
         if (!isNaN(businessId)) {
           // Verify the caller is the owner or an employee of this specific business
           const ownedBiz = await storage.getBusinessByOwnerId(req.user!.id);
@@ -379,7 +379,7 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
       } else if (req.path.startsWith('/api/teams/')) {
         const session = await storage.getActiveClockSession(req.user!.id);
         if (session) {
-          businessId = session.businessId;
+          businessId = session!.businessId;
         } else {
           const emp = await storage.getEmployeeByUserId(req.user!.id);
           if (emp) businessId = emp.businessId;
@@ -446,10 +446,10 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
         });
       }
 
-      next();
+      return next();
     } catch (error) {
       logRouteError('Feature gate middleware error', error, req);
-      res.status(500).json({ error: 'FEATURE_GATE_ERROR', message: 'Unable to verify subscription status' });
+      return res.status(500).json({ error: 'FEATURE_GATE_ERROR', message: 'Unable to verify subscription status' });
     }
   };
 }
@@ -668,7 +668,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     _res.on('finish', () => {
       recordResponseTime(Date.now() - start);
     });
-    next();
+    return next();
   });
 
   // Global forced-password-change gate — runs before every route handler, covers
@@ -685,7 +685,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED', message: 'Please change your password before continuing.' });
       }
     }
-    next();
+    return next();
   });
 
   // Setup authentication routes
@@ -695,7 +695,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use((req, _res, next) => {
     const viewModeHeader = req.headers['x-view-mode'];
     (req as any).viewMode = viewModeHeader === 'consumer' ? 'consumer' : 'admin';
-    next();
+    return next();
   });
 
   // Content moderation middleware (after auth so req.user is populated)
@@ -719,10 +719,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         termsVersionAccepted: CURRENT_LEGAL_VERSION,
         privacyAcceptedAt: now,
       });
-      res.json({ ok: true, termsAcceptedAt: updated.termsAcceptedAt, privacyAcceptedAt: updated.privacyAcceptedAt, termsVersionAccepted: updated.termsVersionAccepted });
+      return res.json({ ok: true, termsAcceptedAt: updated.termsAcceptedAt, privacyAcceptedAt: updated.privacyAcceptedAt, termsVersionAccepted: updated.termsVersionAccepted });
     } catch (error) {
       logRouteError('Error recording terms acceptance', error, req);
-      res.status(500).json({ error: 'Failed to record terms acceptance' });
+      return res.status(500).json({ error: 'Failed to record terms acceptance' });
     }
   });
 
@@ -761,7 +761,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           username: profile.username,
           email: profile.email,
           fullName: profile.fullName,
-          phone: profile.phone,
+          phone: (profile as any).phone,
           role: profile.role,
           createdAt: profile.createdAt,
           termsAcceptedAt: profile.termsAcceptedAt,
@@ -808,10 +808,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.setHeader('Content-Disposition', `attachment; filename="inbonaire-data-export-${userId}-${Date.now()}.json"`);
       res.setHeader('Content-Type', 'application/json');
-      res.json(exportData);
+      return res.json(exportData);
     } catch (error) {
       logRouteError('Error generating GDPR data export', error, req);
-      res.status(500).json({ error: 'Failed to generate data export' });
+      return res.status(500).json({ error: 'Failed to generate data export' });
     }
   });
 
@@ -827,21 +827,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const share of pendingShares) {
         await storage.updatePoolShare(share.id, { status: 'SYNCED' as any });
       }
-      res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
+      return res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
     } catch (error: any) {
       logRouteError('Error syncing pool shares', error, req);
-      res.status(500).json({ synced: false, message: "Failed to sync pool shares", error: error.message });
+      return res.status(500).json({ synced: false, message: "Failed to sync pool shares", error: error.message });
     }
   });
 
   app.get("/api/config/tour-listing-fee", async (req, res) => {
     const pricing = await getAdPricing();
-    res.json({ fee: pricing.tourListing, costPerDay: 0 });
+    return res.json({ fee: pricing.tourListing, costPerDay: 0 });
   });
 
   app.get("/api/config/ad-pricing", async (req, res) => {
     const pricing = await getAdPricing();
-    res.json(pricing);
+    return res.json(pricing);
   });
 
   // Public endpoint — returns current tax rates and consumer fee structure
@@ -853,17 +853,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_rate_services')).limit(1),
         db.select().from(platformConfig).where(eq(platformConfig.key, 'consumer_service_fee_pct')).limit(1),
       ]);
-      res.json({
-        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : PRICING.TAX_RATES.GOODS,
-        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : PRICING.TAX_RATES.SERVICES,
-        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : PRICING.CONSUMER_SERVICE_FEE,
+      return res.json({
+        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : (PRICING as any).TAX_RATES.GOODS,
+        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : (PRICING as any).TAX_RATES.SERVICES,
+        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : (PRICING as any).CONSUMER_SERVICE_FEE,
       });
     } catch {
       // Always return something usable
-      res.json({
-        goods: PRICING.TAX_RATES.GOODS,
-        services: PRICING.TAX_RATES.SERVICES,
-        consumerServiceFee: PRICING.CONSUMER_SERVICE_FEE,
+      return res.json({
+        goods: (PRICING as any).TAX_RATES.GOODS,
+        services: (PRICING as any).TAX_RATES.SERVICES,
+        consumerServiceFee: (PRICING as any).CONSUMER_SERVICE_FEE,
       });
     }
   });
@@ -875,7 +875,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_2')).limit(1),
         db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_3')).limit(1),
       ]);
-      res.json({
+      return res.json({
         percentages: [
           r1[0] ? parseInt(r1[0].value, 10) : 10,
           r2[0] ? parseInt(r2[0].value, 10) : 15,
@@ -883,13 +883,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ]
       });
     } catch {
-      res.json({ percentages: [10, 15, 20] });
+      return res.json({ percentages: [10, 15, 20] });
     }
   });
 
   app.get("/api/business/:id/quick-messages", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       const business = await storage.getBusiness(businessId);
@@ -897,9 +897,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const messages = business.quickMessages || [];
       
-      res.json(messages);
+      return res.json(messages);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch quick messages" });
+      return res.status(500).json({ message: "Failed to fetch quick messages" });
     }
   });
 
@@ -982,10 +982,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch(() => {});
       }
 
-      res.json(ad);
+      return res.json(ad);
     } catch (error: any) {
       logRouteError('Error creating banner ad', error, req);
-      res.status(500).json({ message: error.message || "Failed to create banner ad" });
+      return res.status(500).json({ message: error.message || "Failed to create banner ad" });
     }
   });
 
@@ -1031,17 +1031,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch(() => {});
       }
 
-      res.json(transaction);
+      return res.json(transaction);
     } catch (error: any) {
       logRouteError('Error purchasing credits', error, req);
-      res.status(500).json({ message: error.message || "Failed to purchase credits" });
+      return res.status(500).json({ message: error.message || "Failed to purchase credits" });
     }
   });
 
   // Complete payout account setup — grants $40 Advertisement Credit on first completion
   app.post("/api/business/:id/complete-payout", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const { bankName, accountNumber } = req.body;
@@ -1097,16 +1097,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch(() => {});
       }
 
-      res.json({ success: true, message: "Payout account completed. $40 in advertisement credits have been added." });
+      return res.json({ success: true, message: "Payout account completed. $40 in advertisement credits have been added." });
     } catch (error: any) {
       logRouteError('Error completing payout account', error, req);
-      res.status(500).json({ message: error.message || "Failed to complete payout account" });
+      return res.status(500).json({ message: error.message || "Failed to complete payout account" });
     }
   });
 
   app.put("/api/business/:id/quick-messages", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       const business = await storage.getBusiness(businessId);
@@ -1138,15 +1138,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch(() => {});
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ message: "Failed to update quick messages" });
+      return res.status(500).json({ message: "Failed to update quick messages" });
     }
   });
 
   app.get("/api/businesses/:id/available-slots", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       const dateStr = req.query.date as string;
       const staffIdParam = req.query.staffId as string | undefined;
       const staffId = staffIdParam !== undefined ? parseInt(staffIdParam, 10) : undefined;
@@ -1349,16 +1349,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json(slots);
+      return res.json(slots);
     } catch (error) {
       logRouteError('Error fetching available slots', error, req);
-      res.status(500).json({ message: "Failed to fetch available slots" });
+      return res.status(500).json({ message: "Failed to fetch available slots" });
     }
   });
 
   app.get("/api/businesses/:id/dietary-tags", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       const tags = await db.select({
@@ -1369,10 +1369,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       .where(eq(menuItems.businessId, businessId));
       
       const uniqueTags = Array.from(new Set(tags.map(t => t.tag)));
-      res.json(uniqueTags);
+      return res.json(uniqueTags);
     } catch (error) {
       logRouteError('Error fetching dietary tags', error, req);
-      res.status(500).json({ message: "Failed to fetch dietary tags" });
+      return res.status(500).json({ message: "Failed to fetch dietary tags" });
     }
   });
 
@@ -1380,7 +1380,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const user = await storage.getUser(userId);
-      res.json({ 
+      return res.json({ 
         cxpayTokenizationKey: process.env.CXPAY_TOKENIZATION_KEY || null,
         preferredPaymentMethod: user?.preferredPaymentMethod || null,
         onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
@@ -1390,7 +1390,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
     } catch (error) {
-      res.json({ 
+      return res.json({ 
         cxpayTokenizationKey: null, 
         preferredPaymentMethod: null,
         onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
@@ -1410,36 +1410,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const detectedSource = sourceLanguage || await detectLanguage(text);
       const translatedText = await translateText(text, targetLanguage, detectedSource, context);
-      res.json({ translatedText, sourceLanguage: detectedSource, targetLanguage });
+      return res.json({ translatedText, sourceLanguage: detectedSource, targetLanguage });
     } catch (error) {
       logRouteError("Translation failed", error, req);
-      res.status(500).json({ message: "Translation failed" });
+      return res.status(500).json({ message: "Translation failed" });
     }
   });
 
   app.get("/api/translation/stats", async (req, res) => {
     try {
       const stats = getTranslationCacheStats();
-      res.json({ cacheSize: stats.size, supportedLanguages: stats.languages });
+      return res.json({ cacheSize: stats.size, supportedLanguages: stats.languages });
     } catch (error) {
       logRouteError("Failed to get translation stats", error, req);
-      res.status(500).json({ message: "Failed to get translation stats" });
+      return res.status(500).json({ message: "Failed to get translation stats" });
     }
   });
 
   app.get("/api/translation/languages", (req, res) => {
     try {
-      res.json(SUPPORTED_LANGUAGES);
+      return res.json(SUPPORTED_LANGUAGES);
     } catch (error) {
       logRouteError("Failed to get supported languages", error, req);
-      res.status(500).json({ message: "Failed to get supported languages" });
+      return res.status(500).json({ message: "Failed to get supported languages" });
     }
   });
 
   // Support actions: Reset user password
   app.post("/api/support/users/:id/reset-password", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid user ID" });
 
       const user = await storage.getUser(userId);
@@ -1469,17 +1469,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         logger.error('Failed to send password reset email:', e)
       );
 
-      res.json({ success: true, message: "Password has been reset. The user will receive an email with their temporary password." });
+      return res.json({ success: true, message: "Password has been reset. The user will receive an email with their temporary password." });
     } catch (error) {
       logRouteError('Error resetting user password', error, req);
-      res.status(500).json({ message: "Failed to reset password" });
+      return res.status(500).json({ message: "Failed to reset password" });
     }
   });
 
   // Support actions: Refund order
   app.post("/api/orders/:id/request-refund", authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.id);
+      const orderId = parseInt(req.params.id as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
 
       const { reason } = req.body;
@@ -1527,20 +1527,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .where(eq(newOrders.id, orderId));
       });
 
-      res.json({ success: true, message: "Refund request submitted for review" });
+      return res.json({ success: true, message: "Refund request submitted for review" });
     } catch (error) {
       logRouteError('Error requesting refund', error, req);
-      res.status(500).json({ message: "Failed to submit refund request" });
+      return res.status(500).json({ message: "Failed to submit refund request" });
     }
   });
 
   app.post("/api/support/orders/:id/refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
-    const lockKey = `refund-${req.params.id}`;
+    const lockKey = `refund-${req.params.id as string}`;
     if (!acquirePaymentLock(lockKey)) {
       return res.status(429).json({ message: "Refund already in progress for this order" });
     }
     try {
-      const orderId = parseInt(req.params.id);
+      const orderId = parseInt(req.params.id as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
 
       const order = await storage.getOrder(orderId);
@@ -1608,22 +1608,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         refundAmount.toFixed(2)
       ).catch(err => logger.error('Failed to send refund push notification:', err));
 
-      res.json({ success: true, newBalance: finalBalance });
+      return res.json({ success: true, newBalance: finalBalance });
     } catch (error) {
       logRouteError('Error refunding order', error, req);
-      res.status(500).json({ message: "Failed to refund order" });
+      return res.status(500).json({ message: "Failed to refund order" });
     } finally {
       releasePaymentLock(lockKey);
     }
   });
 
   app.post("/api/support/orders/:id/partial-refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
-    const lockKey = `refund-${req.params.id}`;
+    const lockKey = `refund-${req.params.id as string}`;
     if (!acquirePaymentLock(lockKey)) {
       return res.status(429).json({ message: "Refund already in progress for this order" });
     }
     try {
-      const orderId = parseInt(req.params.id);
+      const orderId = parseInt(req.params.id as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
 
       const { items, customAmount, reason } = req.body as {
@@ -1719,10 +1719,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await tx.update(newOrders)
           .set({
             refundAmount: newRefundTotal.toFixed(2),
-            refundItems: updatedRefundItems as any,
+            refundItems: updatedRefundItems,
             paymentStatus: isFullyRefunded ? 'REFUNDED' : 'PARTIAL',
             ...(isFullyRefunded ? { status: 'CANCELLED' } : {}),
-          })
+          } as any)
           .where(eq(newOrders.id, orderId));
 
         await tx.insert(walletTransactions).values({
@@ -1742,7 +1742,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         refundAmt.toFixed(2)
       ).catch(err => logger.error('Failed to send partial refund push notification:', err));
 
-      res.json({
+      return res.json({
         success: true,
         refundedAmount: refundAmt,
         totalRefunded: newRefundTotal,
@@ -1751,7 +1751,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       logRouteError('Error processing partial refund', error, req);
-      res.status(500).json({ message: "Failed to process partial refund" });
+      return res.status(500).json({ message: "Failed to process partial refund" });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -1759,7 +1759,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/support/orders/:id/reject-refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const orderId = parseInt(req.params.id);
+      const orderId = parseInt(req.params.id as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
 
       const { reason } = req.body;
@@ -1782,17 +1782,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .where(eq(payments.id, paymentRecord.id));
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error rejecting refund', error, req);
-      res.status(500).json({ message: "Failed to reject refund request" });
+      return res.status(500).json({ message: "Failed to reject refund request" });
     }
   });
 
   // Knowledge Base: Update article with tags
   app.patch("/api/knowledge-base/articles/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const articleId = parseInt(req.params.id);
+      const articleId = parseInt(req.params.id as string);
       if (isNaN(articleId)) return res.status(400).json({ message: "Invalid article ID" });
 
       const { title, content, category, isPublished, tags } = req.body;
@@ -1805,10 +1805,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (tags !== undefined) updates.tags = tags;
 
       const updatedArticle = await storage.updateKnowledgeBaseArticle(articleId, updates);
-      res.json(updatedArticle);
+      return res.json(updatedArticle);
     } catch (error) {
       logRouteError('Error updating KB article', error, req);
-      res.status(500).json({ message: "Failed to update article" });
+      return res.status(500).json({ message: "Failed to update article" });
     }
   });
 
@@ -1832,16 +1832,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phone: user.phoneNumber || "",
       };
 
-      res.json(contactInfo);
+      return res.json(contactInfo);
     } catch (error) {
       logRouteError('Error fetching user contact info', error, req);
-      res.status(500).json({ message: "Error fetching contact info" });
+      return res.status(500).json({ message: "Error fetching contact info" });
     }
   });
 
   app.get("/api/verify-email/:token", async (req, res) => {
     try {
-      const { token } = req.params;
+      const { token } = req.params as Record<string, string>;
       if (!token || token.length < 10) {
         return res.status(400).json({ error: 'Invalid verification token' });
       }
@@ -1864,10 +1864,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ip: req.ip,
       });
       const accountTypeParam = user.role === 'BUSINESS' ? '&accountType=BUSINESS' : '';
-      res.redirect(`/auth?verified=true${accountTypeParam}`);
+      return res.redirect(`/auth?verified=true${accountTypeParam}`);
     } catch (error: any) {
       logRouteError('Error verifying email token', error, req);
-      res.status(500).json({ error: 'Failed to verify email' });
+      return res.status(500).json({ error: 'Failed to verify email' });
     }
   });
 
@@ -1947,10 +1947,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ip: req.ip,
         userAgent: req.get('user-agent') || undefined,
       });
-      res.json({ success: true, message: 'Verification email sent', attemptsUsed: history.length, maxAttempts: VERIFY_EMAIL_RESEND_MAX_PER_HOUR });
+      return res.json({ success: true, message: 'Verification email sent', attemptsUsed: history.length, maxAttempts: VERIFY_EMAIL_RESEND_MAX_PER_HOUR });
     } catch (error: any) {
       logRouteError('Error resending verification email', error, req);
-      res.status(500).json({ error: 'Failed to send verification email' });
+      return res.status(500).json({ error: 'Failed to send verification email' });
     }
   }
 
@@ -1986,10 +1986,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.updateUser(userId, updates);
-      res.json({ success: true, message: "Privacy settings updated" });
+      return res.json({ success: true, message: "Privacy settings updated" });
     } catch (error) {
       logRouteError('Error updating privacy settings', error, req);
-      res.status(500).json({ message: "Error updating privacy settings" });
+      return res.status(500).json({ message: "Error updating privacy settings" });
     }
   });
 
@@ -2047,10 +2047,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         walletBalance: parseFloat(user.walletBalance || '0'),
       };
 
-      res.json(customerProfile);
+      return res.json(customerProfile);
     } catch (error) {
       logRouteError('Error looking up customer', error, req);
-      res.status(500).json({ message: "Error looking up customer" });
+      return res.status(500).json({ message: "Error looking up customer" });
     }
   });
 
@@ -2076,10 +2076,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const token = `pqr_${randomUUID().replace(/-/g, '')}`;
       const updated = await storage.updateUser(userId, { profileQrToken: token });
-      res.json({ profileQrToken: updated.profileQrToken });
+      return res.json({ profileQrToken: updated.profileQrToken });
     } catch (error) {
       logRouteError('Error generating profile QR token', error, req);
-      res.status(500).json({ message: "Failed to generate profile QR token" });
+      return res.status(500).json({ message: "Failed to generate profile QR token" });
     }
   });
 
@@ -2096,10 +2096,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.id;
       const token = `pqr_${randomUUID().replace(/-/g, '')}`;
       const updated = await storage.updateUser(userId, { profileQrToken: token });
-      res.json({ profileQrToken: updated.profileQrToken });
+      return res.json({ profileQrToken: updated.profileQrToken });
     } catch (error) {
       logRouteError('Error regenerating profile QR token', error, req);
-      res.status(500).json({ message: "Failed to regenerate profile QR token" });
+      return res.status(500).json({ message: "Failed to regenerate profile QR token" });
     }
   });
 
@@ -2162,7 +2162,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       logRouteError('Error resolving user profile QR', error, req);
-      res.status(500).json({ error: "Failed to resolve user profile" });
+      return res.status(500).json({ error: "Failed to resolve user profile" });
     }
   });
 
@@ -2217,10 +2217,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
       };
 
-      res.json(customerProfile);
+      return res.json(customerProfile);
     } catch (error) {
       logRouteError('Error looking up customer by QR token', error, req);
-      res.status(500).json({ message: "Error looking up customer" });
+      return res.status(500).json({ message: "Error looking up customer" });
     }
   });
 
@@ -2262,10 +2262,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(deals.isActive, true));
 
       // Combine and return
-      res.json([...activeBannerAds, ...activeDeals]);
+      return res.json([...activeBannerAds, ...activeDeals]);
     } catch (error) {
       logRouteError('Error fetching admin ads', error, req);
-      res.status(500).json({ message: "Error fetching advertisements" });
+      return res.status(500).json({ message: "Error fetching advertisements" });
     }
   });
 
@@ -2319,7 +2319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tourTotal = parseFloat((tourListingRevenue as any).rows?.[0]?.total ?? '0');
       const totalAdRevenue = bannerTotal + dealTotal + rentalAccessRevenue + tourTotal;
 
-      res.json({
+      return res.json({
         activeAds: activeAdsCount[0]?.count ?? 0,
         activeDeals: activeDealsCount[0]?.count ?? 0,
         totalCreditsDistributed: totalCreditsResult[0]?.total ?? "0",
@@ -2333,7 +2333,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       logRouteError('Error fetching admin ads stats', error, req);
-      res.status(500).json({ message: "Error fetching advertisement statistics" });
+      return res.status(500).json({ message: "Error fetching advertisement statistics" });
     }
   });
 
@@ -2356,7 +2356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const row of rows) {
         config[row.key] = row.value;
       }
-      res.json({
+      return res.json({
         specialOfferDaily: config['pricing_special_offer_daily'] || '3.50',
         specialOfferFlat30: config['pricing_special_offer_flat30'] || '75',
         promotionalBannerDaily: config['pricing_promotional_banner_daily'] || '3.50',
@@ -2368,7 +2368,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       logRouteError('Error fetching pricing config', error, req);
-      res.status(500).json({ message: "Error fetching pricing configuration" });
+      return res.status(500).json({ message: "Error fetching pricing configuration" });
     }
   });
 
@@ -2395,10 +2395,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json({ success: true, message: "Pricing configuration updated" });
+      return res.json({ success: true, message: "Pricing configuration updated" });
     } catch (error) {
       logRouteError('Error updating pricing config', error, req);
-      res.status(500).json({ message: "Error updating pricing configuration" });
+      return res.status(500).json({ message: "Error updating pricing configuration" });
     }
   });
 
@@ -2414,10 +2414,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
         .from(businesses)
         .where(eq(businesses.rentalAccessPaid, true));
-      res.json(accounts);
+      return res.json(accounts);
     } catch (error) {
       logRouteError('Error fetching rental access accounts', error, req);
-      res.status(500).json({ message: "Error fetching rental access accounts" });
+      return res.status(500).json({ message: "Error fetching rental access accounts" });
     }
   });
 
@@ -2441,22 +2441,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .leftJoin(businesses, eq(deals.businessId, businesses.id))
         .orderBy(desc(deals.createdAt))
         .limit(200);
-      res.json(allDeals);
+      return res.json(allDeals);
     } catch (error) {
       logRouteError('Error fetching admin deals', error, req);
-      res.status(500).json({ message: "Failed to fetch deals" });
+      return res.status(500).json({ message: "Failed to fetch deals" });
     }
   });
 
   app.delete("/api/admin/deals/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const dealId = parseInt(req.params.id);
+      const dealId = parseInt(req.params.id as string);
       if (isNaN(dealId)) return res.status(400).json({ message: "Invalid deal ID" });
       await db.delete(deals).where(eq(deals.id, dealId));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting deal', error, req);
-      res.status(500).json({ message: "Failed to delete deal" });
+      return res.status(500).json({ message: "Failed to delete deal" });
     }
   });
 
@@ -2481,22 +2481,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .leftJoin(businesses, eq(happyHourListings.businessId, businesses.id))
         .orderBy(desc(happyHourListings.createdAt))
         .limit(200);
-      res.json(allHH);
+      return res.json(allHH);
     } catch (error) {
       logRouteError('Error fetching admin happy hours', error, req);
-      res.status(500).json({ message: "Failed to fetch happy hours" });
+      return res.status(500).json({ message: "Failed to fetch happy hours" });
     }
   });
 
   app.delete("/api/admin/happy-hours/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const hhId = parseInt(req.params.id);
+      const hhId = parseInt(req.params.id as string);
       if (isNaN(hhId)) return res.status(400).json({ message: "Invalid happy hour ID" });
       await db.delete(happyHourListings).where(eq(happyHourListings.id, hhId));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting happy hour', error, req);
-      res.status(500).json({ message: "Failed to delete happy hour" });
+      return res.status(500).json({ message: "Failed to delete happy hour" });
     }
   });
 
@@ -2504,22 +2504,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/events", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
       const allEvents = await storage.getEvents();
-      res.json(allEvents);
+      return res.json(allEvents);
     } catch (error) {
       logRouteError('Error fetching admin events', error, req);
-      res.status(500).json({ message: "Failed to fetch events" });
+      return res.status(500).json({ message: "Failed to fetch events" });
     }
   });
 
   app.delete("/api/admin/events/:id", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       await storage.deleteEvent(eventId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting event', error, req);
-      res.status(500).json({ message: "Failed to delete event" });
+      return res.status(500).json({ message: "Failed to delete event" });
     }
   });
 
@@ -2558,10 +2558,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         paymentStatus: 'PAID',
         paidAt: new Date(),
       } as any);
-      res.status(201).json(ad);
+      return res.status(201).json(ad);
     } catch (error) {
       logRouteError('Error creating admin banner ad', error, req);
-      res.status(500).json({ message: "Failed to create banner ad" });
+      return res.status(500).json({ message: "Failed to create banner ad" });
     }
   });
 
@@ -2586,10 +2586,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .leftJoin(businesses, eq(rentalListings.businessId, businesses.id))
         .orderBy(desc(rentalListings.createdAt))
         .limit(200);
-      res.json(allRentals);
+      return res.json(allRentals);
     } catch (error) {
       logRouteError('Error fetching admin rental listings', error, req);
-      res.status(500).json({ message: "Failed to fetch rental listings" });
+      return res.status(500).json({ message: "Failed to fetch rental listings" });
     }
   });
 
@@ -2598,10 +2598,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const count = await storage.getUnreadMessageCountForUser(userId);
-      res.json({ count });
+      return res.json({ count });
     } catch (error) {
       logRouteError('Error fetching unread message count', error, req);
-      res.status(500).json({ message: "Error fetching unread message count" });
+      return res.status(500).json({ message: "Error fetching unread message count" });
     }
   });
 
@@ -2641,10 +2641,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updatedUser = await storage.updateUser(userId, updates);
-      res.json({ success: true, user: updatedUser });
+      return res.json({ success: true, user: updatedUser });
     } catch (error) {
       logRouteError('Error updating user profile', error, req);
-      res.status(500).json({ message: "Error updating profile" });
+      return res.status(500).json({ message: "Error updating profile" });
     }
   });
 
@@ -2673,10 +2673,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Incorrect password" });
       }
 
-      res.json({ success: true, message: "Password verified" });
+      return res.json({ success: true, message: "Password verified" });
     } catch (error) {
       logRouteError('Error verifying password', error, req);
-      res.status(500).json({ message: "Error verifying password" });
+      return res.status(500).json({ message: "Error verifying password" });
     }
   });
 
@@ -2748,10 +2748,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAgent: req.get('user-agent') || undefined,
       });
 
-      res.json({ success: true, message: "Verification code sent to your email" });
+      return res.json({ success: true, message: "Verification code sent to your email" });
     } catch (error) {
       logRouteError('Error sending verification code', error, req);
-      res.status(500).json({ message: "Error sending verification code" });
+      return res.status(500).json({ message: "Error sending verification code" });
     }
   });
 
@@ -2786,10 +2786,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Code verified - don't delete it yet, keep it for the actual action
-      res.json({ success: true, message: "Code verified" });
+      return res.json({ success: true, message: "Code verified" });
     } catch (error) {
       logRouteError('Error verifying code', error, req);
-      res.status(500).json({ message: "Error verifying code" });
+      return res.status(500).json({ message: "Error verifying code" });
     }
   });
 
@@ -2826,10 +2826,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAgent: req.get('user-agent') || undefined,
       });
 
-      res.json({ success: true, message: "Password changed successfully" });
+      return res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
       logRouteError('Error changing password', error, req);
-      res.status(500).json({ message: "Error changing password" });
+      return res.status(500).json({ message: "Error changing password" });
     }
   });
 
@@ -2861,14 +2861,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Logout the user
-      req.logout((err) => {
+      return req.logout((err) => {
         if (err) logger.error("Error logging out after deletion:", err);
       });
 
-      res.json({ success: true, message: "Account deleted successfully" });
+      return res.json({ success: true, message: "Account deleted successfully" });
     } catch (error) {
       logRouteError('Error deleting account', error, req);
-      res.status(500).json({ message: "Error deleting account" });
+      return res.status(500).json({ message: "Error deleting account" });
     }
   });
 
@@ -2930,10 +2930,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
       }));
 
-      res.json(filteredResults.filter(Boolean));
+      return res.json(filteredResults.filter(Boolean));
     } catch (error) {
       logRouteError('Error searching users', error, req);
-      res.status(500).json({ message: "Error searching users" });
+      return res.status(500).json({ message: "Error searching users" });
     }
   });
 
@@ -2963,10 +2963,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
 
-      res.json(user[0]);
+      return res.json(user[0]);
     } catch (error) {
       logRouteError('Error looking up user', error, req);
-      res.status(500).json({ message: "Error looking up user" });
+      return res.status(500).json({ message: "Error looking up user" });
     }
   });
 
@@ -2977,10 +2977,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const addresses = await storage.getAddressesByUser(userId);
-      res.json(addresses);
+      return res.json(addresses);
     } catch (error) {
       logRouteError('Error fetching user addresses', error, req);
-      res.status(500).json({ message: "Error fetching addresses" });
+      return res.status(500).json({ message: "Error fetching addresses" });
     }
   });
 
@@ -2993,10 +2993,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const notifications = await storage.getUserNotifications(userId);
       // Filter out notifications that have been resolved by a user action (2b)
       const active = notifications.filter((n: any) => !n.resolvedAt);
-      res.json(active);
+      return res.json(active);
     } catch (error) {
       logRouteError('Error fetching user notifications', error, req);
-      res.status(500).json({ message: "Error fetching notifications" });
+      return res.status(500).json({ message: "Error fetching notifications" });
     }
   });
 
@@ -3018,23 +3018,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
             isNull(userNotifications.resolvedAt)
           )
         );
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error resolving notifications by type', error, req);
-      res.status(500).json({ message: "Error resolving notifications" });
+      return res.status(500).json({ message: "Error resolving notifications" });
     }
   });
 
   // Lightweight endpoint: returns whether the business is currently active (3b).
   app.get("/api/businesses/:id/active", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
-      res.json({ active: isBusinessActive(business) });
+      return res.json({ active: isBusinessActive(business) });
     } catch (error) {
       logRouteError('Error checking business active status', error, req);
-      res.status(500).json({ message: "Error checking status" });
+      return res.status(500).json({ message: "Error checking status" });
     }
   });
 
@@ -3071,10 +3071,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isRead: false,
       });
       
-      res.status(201).json(notification);
+      return res.status(201).json(notification);
     } catch (error) {
       logRouteError('Error creating notification', error, req);
-      res.status(500).json({ message: "Error creating notification" });
+      return res.status(500).json({ message: "Error creating notification" });
     }
   });
 
@@ -3082,15 +3082,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const notificationId = parseInt(req.params.id);
+      const notificationId = parseInt(req.params.id as string);
       if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid notification ID" });
       const userId = req.user!.id;
       
       const notification = await storage.markNotificationRead(notificationId, userId);
-      res.json(notification);
+      return res.json(notification);
     } catch (error) {
       logRouteError('Error marking notification read', error, req);
-      res.status(500).json({ message: "Error marking notification read" });
+      return res.status(500).json({ message: "Error marking notification read" });
     }
   });
 
@@ -3100,10 +3100,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       await storage.markAllNotificationsRead(userId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error marking all notifications read', error, req);
-      res.status(500).json({ message: "Error marking notifications read" });
+      return res.status(500).json({ message: "Error marking notifications read" });
     }
   });
 
@@ -3111,7 +3111,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/users/:userId/report — report a user
   app.post("/api/users/:userId/report", authMiddleware, async (req, res) => {
     try {
-      const reportedUserId = parseInt(req.params.userId);
+      const reportedUserId = parseInt(req.params.userId as string);
       if (isNaN(reportedUserId)) return res.status(400).json({ error: "Invalid user ID" });
 
       const reporterId = req.user!.id;
@@ -3140,16 +3140,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         details: details || null,
       });
 
-      res.status(201).json({ ok: true });
+      return res.status(201).json({ ok: true });
     } catch (error) {
       logRouteError("POST /api/users/:userId/report", error, req);
-      res.status(500).json({ error: "Failed to submit report" });
+      return res.status(500).json({ error: "Failed to submit report" });
     }
   });
 
   app.get("/api/users/:userId/public-profile", async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.userId as string);
       
       if (isNaN(userId)) {
         return res.status(400).json({ message: "Invalid user ID" });
@@ -3208,7 +3208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           businessId: b.id,
         })),
         ...wishlist.map((w: any) => ({
-          type: (w.itemType === 'menu_item' ? 'menu_item' : w.itemType === 'product' ? 'product' : w.itemType === 'service' ? 'service' : w.itemType === 'deal' ? 'deal' : 'item') as const,
+          type: (w.itemType === 'menu_item' ? 'menu_item' : w.itemType === 'product' ? 'product' : w.itemType === 'service' ? 'service' : w.itemType === 'deal' ? 'deal' : 'item') as 'menu_item' | 'product' | 'service' | 'deal' | 'item',
           id: w.itemId ?? w.id,
           name: w.itemName || 'Item',
           imageUrl: w.itemImageUrl || null,
@@ -3320,10 +3320,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateOfBirth: (isOwner || shareBirthday) ? (profile as any).dateOfBirth || null : null,
       };
 
-      res.json(publicProfile);
+      return res.json(publicProfile);
     } catch (error) {
       logRouteError('Error fetching public profile', error, req);
-      res.status(500).json({ message: "Error fetching public profile" });
+      return res.status(500).json({ message: "Error fetching public profile" });
     }
   });
 
@@ -3370,10 +3370,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      res.json(menuItemsWithDetails);
+      return res.json(menuItemsWithDetails);
     } catch (error) {
       logRouteError('Error fetching menu items', error, req);
-      res.status(500).json({ message: "Failed to fetch menu items" });
+      return res.status(500).json({ message: "Failed to fetch menu items" });
     }
   });
 
@@ -3505,13 +3505,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Sync menu item creation via WebSocket
       syncManager.syncMenuUpdated(businessAccount.businessId, menuItem);
 
-      res.status(201).json({
+      return res.status(201).json({
         ...menuItem,
         dietaryTags: tags.map(t => t.tag)
       });
     } catch (error) {
       logRouteError('Error creating menu item', error, req);
-      res.status(500).json({ message: "Failed to create menu item" });
+      return res.status(500).json({ message: "Failed to create menu item" });
     }
   });
 
@@ -3520,7 +3520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const STANDARD_CATEGORIES = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
-      const menuItemId = parseInt(req.params.id);
+      const menuItemId = parseInt(req.params.id as string);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
 
       // Verify the user owns the business that this menu item belongs to
@@ -3611,13 +3611,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         syncManager.syncMenuUpdated(menuItemForSync.businessId, { action: 'updated', menuItem: menuItemForSync });
       }
 
-      res.json({
+      return res.json({
         ...menuItem,
         dietaryTags: tags.map(t => t.tag)
       });
     } catch (error) {
       logRouteError('Error updating menu item', error, req);
-      res.status(500).json({ message: "Failed to update menu item" });
+      return res.status(500).json({ message: "Failed to update menu item" });
     }
   });
 
@@ -3625,7 +3625,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/business/menu-items/:id", authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req, res) => {
 
     try {
-      const menuItemId = parseInt(req.params.id);
+      const menuItemId = parseInt(req.params.id as string);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
       
       // Get menu item before deletion for ownership check + sync
@@ -3669,10 +3669,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         syncManager.syncMenuUpdated(businessId, { action: 'deleted', menuItemId });
       }
       
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting menu item', error, req);
-      res.status(500).json({ message: "Failed to delete menu item" });
+      return res.status(500).json({ message: "Failed to delete menu item" });
     }
   });
 
@@ -3703,33 +3703,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const categories = await storage.getMenuCategoriesByBusiness(businessId!);
-      res.json(categories);
+      return res.json(categories);
     } catch (error) {
       logRouteError('Error fetching menu categories', error, req);
-      res.status(500).json({ message: "Failed to fetch menu categories" });
+      return res.status(500).json({ message: "Failed to fetch menu categories" });
     }
   });
 
   app.get("/api/business/:businessId/menu-categories", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const categories = await db.select().from(menuCategories).where(eq(menuCategories.businessId, businessId));
-      res.json(categories);
+      return res.json(categories);
     } catch (error) {
       logRouteError('Error fetching menu categories by business', error, req);
-      res.status(500).json({ message: "Failed to fetch menu categories" });
+      return res.status(500).json({ message: "Failed to fetch menu categories" });
     }
   });
 
   app.get("/api/business/:businessId/addons", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
-      res.json([]);
+      return res.json([]);
     } catch (error) {
       logRouteError('Error fetching business addons', error, req);
-      res.status(500).json({ message: "Failed to fetch addons" });
+      return res.status(500).json({ message: "Failed to fetch addons" });
     }
   });
 
@@ -3758,10 +3758,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         businessId
       });
 
-      res.status(201).json(category);
+      return res.status(201).json(category);
     } catch (error) {
       logRouteError('Error creating menu category', error, req);
-      res.status(500).json({ message: "Failed to create menu category" });
+      return res.status(500).json({ message: "Failed to create menu category" });
     }
   });
 
@@ -3770,7 +3770,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const user = req.user!;
-      const categoryId = parseInt(req.params.id);
+      const categoryId = parseInt(req.params.id as string);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
 
       const category = await storage.getMenuCategory(categoryId);
@@ -3785,10 +3785,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updatedCategory = await storage.updateMenuCategory(categoryId, req.body);
-      res.json(updatedCategory);
+      return res.json(updatedCategory);
     } catch (error) {
       logRouteError('Error updating menu category', error, req);
-      res.status(500).json({ message: "Failed to update menu category" });
+      return res.status(500).json({ message: "Failed to update menu category" });
     }
   });
 
@@ -3797,7 +3797,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       const user = req.user!;
-      const categoryId = parseInt(req.params.id);
+      const categoryId = parseInt(req.params.id as string);
       if (isNaN(categoryId)) return res.status(400).json({ message: "Invalid category ID" });
 
       const category = await storage.getMenuCategory(categoryId);
@@ -3812,10 +3812,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.deleteMenuCategory(categoryId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting menu category', error, req);
-      res.status(500).json({ message: "Failed to delete menu category" });
+      return res.status(500).json({ message: "Failed to delete menu category" });
     }
   });
 
@@ -3836,10 +3836,10 @@ app.post("/api/business/settings/delivery", authMiddleware, rbacMiddleware(['BUS
       deliveryAvailable
     });
 
-    res.json(updatedAccount);
+    return res.json(updatedAccount);
   } catch (error) {
     logRouteError('Error updating delivery settings', error, req);
-    res.status(500).json({ message: "Failed to update delivery settings" });
+    return res.status(500).json({ message: "Failed to update delivery settings" });
   }
 });
 
@@ -3868,7 +3868,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
 
       const validation = businessSetupSchema.safeParse(businessData);
       if (!validation.success) {
-        return res.status(400).json({ message: validation.error.errors[0]?.message || "Invalid business data" });
+        return res.status(400).json({ message: validation.error.issues[0]?.message || "Invalid business data" });
       }
 
       // Check if user already has a business account
@@ -3989,7 +3989,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       // Return success response with updated data
-      res.status(200).json({
+      return res.status(200).json({
         success: true,
         business,
         businessAccount,
@@ -3998,7 +3998,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       });
     } catch (error) {
       logRouteError('Error setting up business', error, req);
-      res.status(500).json({ 
+      return res.status(500).json({ 
         message: "Error setting up business",
         error: process.env.NODE_ENV === 'development' ? safeErrorMessage(error) : undefined
       });
@@ -4010,7 +4010,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       
       // Verify user has access to this business (owner or superadmin)
@@ -4034,7 +4034,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       // Check if credit has expired
       const isExpired = credit.expiresAt && new Date(credit.expiresAt) < new Date();
       
-      res.json({
+      return res.json({
         balance: isExpired ? '0.00' : credit.balance,
         creditType: credit.creditType,
         expiresAt: credit.expiresAt,
@@ -4043,7 +4043,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       });
     } catch (error: any) {
       logRouteError('Error getting business credits', error, req);
-      res.status(500).json({ message: error.message || "Failed to get business credits" });
+      return res.status(500).json({ message: error.message || "Failed to get business credits" });
     }
   });
 
@@ -4051,7 +4051,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       
@@ -4064,10 +4064,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       const transactions = await storage.getBusinessCreditTransactions(businessId, limit);
-      res.json(transactions);
+      return res.json(transactions);
     } catch (error: any) {
       logRouteError('Error getting credit transactions', error, req);
-      res.status(500).json({ message: error.message || "Failed to get credit transactions" });
+      return res.status(500).json({ message: error.message || "Failed to get credit transactions" });
     }
   });
 
@@ -4079,7 +4079,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const { subscriptionType } = req.body;
 
@@ -4088,10 +4088,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       const subscription = await subscriptionService.createSubscription(businessId, subscriptionType);
-      res.json(subscription);
+      return res.json(subscription);
     } catch (error: any) {
       logRouteError('Error creating subscription', error, req);
-      res.status(500).json({ message: error.message || "Failed to create subscription" });
+      return res.status(500).json({ message: error.message || "Failed to create subscription" });
     }
   });
 
@@ -4100,13 +4100,13 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const subscription = await subscriptionService.getSubscriptionDetails(businessId);
-      res.json(subscription);
+      return res.json(subscription);
     } catch (error: any) {
       logRouteError('Error getting subscription', error, req);
-      res.status(500).json({ message: error.message || "Failed to get subscription" });
+      return res.status(500).json({ message: error.message || "Failed to get subscription" });
     }
   });
 
@@ -4115,13 +4115,13 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       await subscriptionService.cancelSubscription(businessId);
-      res.json({ success: true, message: "Subscription canceled successfully" });
+      return res.json({ success: true, message: "Subscription canceled successfully" });
     } catch (error: any) {
       logRouteError('Error canceling subscription', error, req);
-      res.status(500).json({ message: error.message || "Failed to cancel subscription" });
+      return res.status(500).json({ message: error.message || "Failed to cancel subscription" });
     }
   });
 
@@ -4130,7 +4130,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { newSubscriptionType } = req.body;
 
@@ -4139,10 +4139,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       const subscription = await subscriptionService.upgradeSubscription(businessId, newSubscriptionType);
-      res.json(subscription);
+      return res.json(subscription);
     } catch (error: any) {
       logRouteError('Error upgrading subscription', error, req);
-      res.status(500).json({ message: error.message || "Failed to upgrade subscription" });
+      return res.status(500).json({ message: error.message || "Failed to upgrade subscription" });
     }
   });
 
@@ -4150,7 +4150,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -4159,10 +4159,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       await subscriptionService.joinHappyHourClub(businessId);
-      res.json({ success: true, message: "Successfully joined Happy Hour Club" });
+      return res.json({ success: true, message: "Successfully joined Happy Hour Club" });
     } catch (error: any) {
       logRouteError('Error joining Happy Hour Club', error, req);
-      res.status(400).json({ message: error.message || "Failed to join Happy Hour Club" });
+      return res.status(400).json({ message: error.message || "Failed to join Happy Hour Club" });
     }
   });
 
@@ -4170,7 +4170,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -4179,10 +4179,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       await subscriptionService.cancelHappyHourClub(businessId);
-      res.json({ success: true, message: "Successfully canceled Happy Hour Club" });
+      return res.json({ success: true, message: "Successfully canceled Happy Hour Club" });
     } catch (error: any) {
       logRouteError('Error canceling Happy Hour Club', error, req);
-      res.status(400).json({ message: error.message || "Failed to cancel Happy Hour Club" });
+      return res.status(400).json({ message: error.message || "Failed to cancel Happy Hour Club" });
     }
   });
 
@@ -4191,13 +4191,13 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const isInTrial = await subscriptionService.checkFreeTrial(businessId);
-      res.json({ isInFreeTrial: isInTrial });
+      return res.json({ isInFreeTrial: isInTrial });
     } catch (error: any) {
       logRouteError('Error checking trial status', error, req);
-      res.status(500).json({ message: error.message || "Failed to check trial status" });
+      return res.status(500).json({ message: error.message || "Failed to check trial status" });
     }
   });
 
@@ -4205,10 +4205,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
   app.get("/api/pricing", async (req, res) => {
     try {
       const { PRICING } = await import('../shared/pricing');
-      res.json(PRICING);
+      return res.json(PRICING);
     } catch (error: any) {
       logRouteError('Error getting pricing', error, req);
-      res.status(500).json({ message: "Failed to get pricing information" });
+      return res.status(500).json({ message: "Failed to get pricing information" });
     }
   });
 
@@ -4290,10 +4290,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         });
       }
 
-      res.json({ translations });
+      return res.json({ translations });
     } catch (error: any) {
       logRouteError('Translation error', error, req);
-      res.status(500).json({ message: "Translation failed", error: error.message });
+      return res.status(500).json({ message: "Translation failed", error: error.message });
     }
   });
 
@@ -4327,35 +4327,35 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
   // Ad Campaign management routes
   app.post("/api/ad-campaigns/activate/:businessId", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       activateAdCampaign(businessId);
-      res.json({ success: true, message: "Ad campaign activated" });
+      return res.json({ success: true, message: "Ad campaign activated" });
     } catch (error) {
       logRouteError('Error activating ad campaign', error, req);
-      res.status(500).json({ message: "Failed to activate ad campaign" });
+      return res.status(500).json({ message: "Failed to activate ad campaign" });
     }
   });
 
   app.post("/api/ad-campaigns/deactivate/:businessId", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       deactivateAdCampaign(businessId);
-      res.json({ success: true, message: "Ad campaign deactivated" });
+      return res.json({ success: true, message: "Ad campaign deactivated" });
     } catch (error) {
       logRouteError('Error deactivating ad campaign', error, req);
-      res.status(500).json({ message: "Failed to deactivate ad campaign" });
+      return res.status(500).json({ message: "Failed to deactivate ad campaign" });
     }
   });
 
   app.get("/api/ad-campaigns/premium-businesses", async (req, res) => {
     try {
       const premiumBusinesses = await getBusinessesWithPremiumStatus();
-      res.json(premiumBusinesses);
+      return res.json(premiumBusinesses);
     } catch (error) {
       logRouteError('Error fetching premium businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch premium businesses" });
+      return res.status(500).json({ message: "Failed to fetch premium businesses" });
     }
   });
 
@@ -4389,10 +4389,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
           slug: b.slug ?? null,
         }));
 
-      res.json(mapLocations);
+      return res.json(mapLocations);
     } catch (error) {
       logRouteError('Error fetching map locations', error, req);
-      res.status(500).json({ message: "Failed to fetch map locations" });
+      return res.status(500).json({ message: "Failed to fetch map locations" });
     }
   });
 
@@ -4453,10 +4453,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
           };
         }));
 
-      res.json(enhancedBusinesses);
+      return res.json(enhancedBusinesses);
     } catch (error) {
       logRouteError('Error fetching businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch businesses" });
+      return res.status(500).json({ message: "Failed to fetch businesses" });
     }
   });
 
@@ -4490,16 +4490,16 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         )
         .limit(10);
       
-      res.json(results);
+      return res.json(results);
     } catch (error: any) {
       logRouteError('Error searching businesses for suppliers', error, req);
-      res.status(500).json({ message: "Failed to search businesses" });
+      return res.status(500).json({ message: "Failed to search businesses" });
     }
   });
 
   app.get("/api/businesses/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       
       // Validate that id is a valid number
       if (isNaN(id)) {
@@ -4575,10 +4575,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         vacationInfo,
       };
 
-      res.json(businessDetails);
+      return res.json(businessDetails);
     } catch (error) {
       logRouteError('Error fetching business details', error, req);
-      res.status(500).json({ message: "Failed to fetch business details" });
+      return res.status(500).json({ message: "Failed to fetch business details" });
     }
   });
 
@@ -4587,7 +4587,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid business ID" });
       }
@@ -4724,10 +4724,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }
       }
 
-      res.json(updatedBusiness);
+      return res.json(updatedBusiness);
     } catch (error) {
       logRouteError('Error updating business', error, req);
-      res.status(500).json({ message: "Failed to update business" });
+      return res.status(500).json({ message: "Failed to update business" });
     }
   });
 
@@ -4735,7 +4735,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
   app.put("/api/businesses/:id/categories", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(id);
@@ -4772,10 +4772,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }).catch(() => {});
       }
 
-      res.json({ categories });
+      return res.json({ categories });
     } catch (error) {
       logRouteError('Error updating business categories', error, req);
-      res.status(500).json({ message: "Failed to update categories" });
+      return res.status(500).json({ message: "Failed to update categories" });
     }
   });
 
@@ -4783,7 +4783,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
   app.patch("/api/businesses/:id/logo", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid business ID" });
 
       const { logoUrl } = req.body;
@@ -4807,10 +4807,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }
       }
 
-      res.json({ id: updatedBusiness.id, logoUrl: updatedBusiness.logoUrl });
+      return res.json({ id: updatedBusiness.id, logoUrl: updatedBusiness.logoUrl });
     } catch (error) {
       logRouteError('Error updating business logo', error, req);
-      res.status(500).json({ message: "Failed to update business logo" });
+      return res.status(500).json({ message: "Failed to update business logo" });
     }
   });
 
@@ -4845,7 +4845,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
           const business = await storage.getBusiness(deal.businessId);
           if (!business) return null;
           if (business.businessType === businessType) return deal;
-          const owner = await storage.getUser(business.ownerId);
+          const owner = await storage.getUser(business.ownerId!);
           if (owner && owner.role === 'SUPERADMIN') return deal;
           return null;
         });
@@ -4873,23 +4873,23 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         };
       }));
 
-      res.json(enhancedDeals);
+      return res.json(enhancedDeals);
     } catch (error) {
       logRouteError('Error fetching deals', error, req);
-      res.status(500).json({ message: "Failed to fetch deals" });
+      return res.status(500).json({ message: "Failed to fetch deals" });
     }
   });
 
   // Get deals by business ID
   app.get("/api/businesses/:businessId/deals", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const deals = await storage.getDealsByBusiness(businessId);
-      res.json(deals);
+      return res.json(deals);
     } catch (error) {
       logRouteError('Error fetching business deals', error, req);
-      res.status(500).json({ message: "Failed to fetch business deals" });
+      return res.status(500).json({ message: "Failed to fetch business deals" });
     }
   });
 
@@ -4914,28 +4914,28 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }).from(businessLocations)
         .innerJoin(businesses, eq(businessLocations.businessId, businesses.id))
         .where(eq(businessLocations.isActive, true));
-      res.json(allLocations);
+      return res.json(allLocations);
     } catch (error) {
       logRouteError('Error fetching all business locations', error, req);
-      res.status(500).json({ message: "Failed to fetch business locations" });
+      return res.status(500).json({ message: "Failed to fetch business locations" });
     }
   });
 
   app.get("/api/businesses/:businessId/locations", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const locations = await storage.getBusinessLocations(businessId);
-      res.json(locations);
+      return res.json(locations);
     } catch (error) {
       logRouteError('Error fetching business locations', error, req);
-      res.status(500).json({ message: "Failed to fetch business locations" });
+      return res.status(500).json({ message: "Failed to fetch business locations" });
     }
   });
 
   app.post("/api/businesses/:businessId/locations", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -4959,17 +4959,17 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }).catch(() => {});
       }
 
-      res.status(201).json(location);
+      return res.status(201).json(location);
     } catch (error) {
       logRouteError('Error creating business location', error, req);
-      res.status(500).json({ message: "Failed to create business location" });
+      return res.status(500).json({ message: "Failed to create business location" });
     }
   });
 
   app.put("/api/businesses/:businessId/locations/:locationId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
-      const locationId = parseInt(req.params.locationId);
+      const businessId = parseInt(req.params.businessId as string);
+      const locationId = parseInt(req.params.locationId as string);
       if (isNaN(businessId) || isNaN(locationId)) return res.status(400).json({ message: "Invalid ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -4993,17 +4993,17 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }).catch(() => {});
       }
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating business location', error, req);
-      res.status(500).json({ message: "Failed to update business location" });
+      return res.status(500).json({ message: "Failed to update business location" });
     }
   });
 
   app.delete("/api/businesses/:businessId/locations/:locationId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
-      const locationId = parseInt(req.params.locationId);
+      const businessId = parseInt(req.params.businessId as string);
+      const locationId = parseInt(req.params.locationId as string);
       if (isNaN(businessId) || isNaN(locationId)) return res.status(400).json({ message: "Invalid ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -5026,10 +5026,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }).catch(() => {});
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting business location', error, req);
-      res.status(500).json({ message: "Failed to delete business location" });
+      return res.status(500).json({ message: "Failed to delete business location" });
     }
   });
 
@@ -5059,23 +5059,23 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         };
       }));
 
-      res.json(enhancedAds);
+      return res.json(enhancedAds);
     } catch (error) {
       logRouteError('Error fetching advertisements', error, req);
-      res.status(500).json({ message: "Failed to fetch advertisements" });
+      return res.status(500).json({ message: "Failed to fetch advertisements" });
     }
   });
 
   // Get advertisements by business (for business owner)
   app.get("/api/businesses/:businessId/advertisements", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const ads = await storage.getAdvertisementsByBusiness(businessId);
-      res.json(ads);
+      return res.json(ads);
     } catch (error) {
       logRouteError('Error fetching business advertisements', error, req);
-      res.status(500).json({ message: "Failed to fetch business advertisements" });
+      return res.status(500).json({ message: "Failed to fetch business advertisements" });
     }
   });
 
@@ -5088,7 +5088,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const usage = await storage.getPosterUsage(req.user!.id, monthYear);
       const settings = await storage.getPosterSettings();
-      res.json({
+      return res.json({
         monthYear,
         generationsUsed: usage?.generationsUsed ?? 0,
         paidGenerations: usage?.paidGenerations ?? 0,
@@ -5098,7 +5098,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         maxSafetyLimit: settings.maxSafetyLimit,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5129,7 +5129,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }
       }
 
-      res.json({
+      return res.json({
         canGenerate,
         isFree: isSuperAdmin || isFree,
         used,
@@ -5138,7 +5138,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         reason,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5151,9 +5151,9 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       const monthYear = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const stats = await storage.getPlatformPosterStats(monthYear);
       const settings = await storage.getPosterSettings();
-      res.json({ monthYear, ...stats, settings });
+      return res.json({ monthYear, ...stats, settings });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5183,12 +5183,12 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (parsed.maxSafetyLimit !== undefined) updates.maxSafetyLimit = parsed.maxSafetyLimit;
 
       const updated = await storage.updatePosterSettings(updates);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ message: "Invalid settings values", errors: error.errors });
+        return res.status(400).json({ message: "Invalid settings values", errors: error.issues });
       }
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5214,10 +5214,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         set: { generationsUsed: 0, paidGenerations: 0, totalGenerationCost: '0.00' },
       });
       logger.info(`SUPERADMIN (${req.user?.username}) reset poster usage for user ${userId}`);
-      res.json({ success: true, message: `Poster usage reset for user ${userId}` });
+      return res.json({ success: true, message: `Poster usage reset for user ${userId}` });
     } catch (error: any) {
       logRouteError('Error resetting poster usage', error, req);
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5247,10 +5247,10 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         },
       });
       logger.info(`SUPERADMIN (${req.user?.username}) granted ${creditCount} poster credits to user ${userId}`);
-      res.json({ success: true, message: `Granted ${creditCount} poster credit(s) to user ${userId}` });
+      return res.json({ success: true, message: `Granted ${creditCount} poster credit(s) to user ${userId}` });
     } catch (error: any) {
       logRouteError('Error granting poster credits', error, req);
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5261,7 +5261,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         .select({
           id: photoFlags.id,
           photoId: photoFlags.photoId,
-          reporterId: photoFlags.reporterId,
+          reporterId: photoFlags.userId,
           reason: photoFlags.reason,
           status: photoFlags.status,
           createdAt: photoFlags.createdAt,
@@ -5272,20 +5272,20 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         })
         .from(photoFlags)
         .leftJoin(eventPhotos, eq(eventPhotos.id, photoFlags.photoId))
-        .where(eq(photoFlags.status, 'pending'))
+        .where(eq(photoFlags.status, 'PENDING'))
         .orderBy(desc(photoFlags.createdAt))
         .limit(100);
-      res.json(flags);
+      return res.json(flags);
     } catch (error: any) {
       logRouteError('Error fetching flagged photos', error, req);
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
   // Admin: approve or remove a flagged photo
   app.post("/api/admin/flagged-photos/:id/action", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const flagId = parseInt(req.params.id);
+      const flagId = parseInt(req.params.id as string);
       const { action } = req.body; // 'approve' | 'remove'
       if (isNaN(flagId) || !['approve', 'remove'].includes(action)) {
         return res.status(400).json({ message: "Invalid request" });
@@ -5297,12 +5297,12 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         await db.delete(eventPhotos).where(eq(eventPhotos.id, flag.photoId));
       }
       await db.update(photoFlags)
-        .set({ status: action === 'remove' ? 'actioned' : 'dismissed' })
+        .set({ status: action === 'remove' ? 'ESCALATED' : 'REVIEWED' })
         .where(eq(photoFlags.id, flagId));
-      res.json({ success: true, action });
+      return res.json({ success: true, action });
     } catch (error: any) {
       logRouteError('Error actioning flagged photo', error, req);
-      res.status(500).json({ message: error.message });
+      return res.status(500).json({ message: error.message });
     }
   });
 
@@ -5344,7 +5344,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         }
       }
 
-      const { generateImageBuffer } = await import('./replit_integrations/image/client');
+      const { generateImageBuffer } = await import('../replit_integrations/image/client');
 
       const validSizes = ["1024x1024", "512x512", "256x256", "1792x1024", "1024x1792"] as const;
       type ValidSize = typeof validSizes[number];
@@ -5411,9 +5411,9 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
 
-        res.json({ imageUrl, revisedPrompt, generationsUsed: newUsed, wasPaid });
+        return res.json({ imageUrl, revisedPrompt, generationsUsed: newUsed, wasPaid });
       } else {
-        res.json({ imageUrl, revisedPrompt, generationsUsed: 0, wasPaid: false });
+        return res.json({ imageUrl, revisedPrompt, generationsUsed: 0, wasPaid: false });
       }
     } catch (error: any) {
       logRouteError('Error generating poster', error, req);
@@ -5421,7 +5421,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (errorMsg.includes('API key') || errorMsg.includes('authentication') || errorMsg.includes('Incorrect API key')) {
         return res.json({ configured: false, message: "AI image generation is not properly configured. Please contact support." });
       }
-      res.status(500).json({ 
+      return res.status(500).json({ 
         message: errorMsg
       });
     }
@@ -5431,7 +5431,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post("/api/business/:businessId/pdf-menu", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -5482,32 +5482,32 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(pdfMenu);
+      return res.json(pdfMenu);
     } catch (error: any) {
       logRouteError('Error uploading PDF menu', error, req);
-      res.status(500).json({ message: error.message || "Failed to upload PDF menu" });
+      return res.status(500).json({ message: error.message || "Failed to upload PDF menu" });
     }
   });
 
   app.get("/api/business/:businessId/pdf-menu", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const pdfMenu = await storage.getActivePdfMenu(businessId);
       if (!pdfMenu) return res.json(null);
 
-      res.json(pdfMenu);
+      return res.json(pdfMenu);
     } catch (error: any) {
       logRouteError('Error fetching PDF menu', error, req);
-      res.status(500).json({ message: "Failed to fetch PDF menu" });
+      return res.status(500).json({ message: "Failed to fetch PDF menu" });
     }
   });
 
   app.delete("/api/business/:businessId/pdf-menu", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -5531,10 +5531,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error deleting PDF menu', error, req);
-      res.status(500).json({ message: "Failed to delete PDF menu" });
+      return res.status(500).json({ message: "Failed to delete PDF menu" });
     }
   });
 
@@ -5572,10 +5572,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isActive: false, // Not active until payment confirmed
       });
       
-      res.status(201).json(ad);
+      return res.status(201).json(ad);
     } catch (error) {
       logRouteError('Error creating advertisement', error, req);
-      res.status(500).json({ message: "Failed to create advertisement" });
+      return res.status(500).json({ message: "Failed to create advertisement" });
     }
   });
 
@@ -5583,7 +5583,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch("/api/advertisements/:id", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const existingAd = await storage.getAdvertisement(id);
       
@@ -5618,10 +5618,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const ad = await storage.updateAdvertisement(id, updateData);
-      res.json(ad);
+      return res.json(ad);
     } catch (error) {
       logRouteError('Error updating advertisement', error, req);
-      res.status(500).json({ message: "Failed to update advertisement" });
+      return res.status(500).json({ message: "Failed to update advertisement" });
     }
   });
 
@@ -5629,7 +5629,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete("/api/advertisements/:id", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const existingAd = await storage.getAdvertisement(id);
       
@@ -5647,10 +5647,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       await storage.deleteAdvertisement(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting advertisement', error, req);
-      res.status(500).json({ message: "Failed to delete advertisement" });
+      return res.status(500).json({ message: "Failed to delete advertisement" });
     }
   });
 
@@ -5661,7 +5661,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Check premium status for a business (dynamic based on active paid content or free Pro subscription)
   app.get("/api/businesses/:businessId/premium-status", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       // Check paid-content premium (ads/deals)
@@ -5686,10 +5686,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({ businessId, isPremium });
+      return res.json({ businessId, isPremium });
     } catch (error) {
       logRouteError('Error checking premium status', error, req);
-      res.status(500).json({ message: "Failed to check premium status" });
+      return res.status(500).json({ message: "Failed to check premium status" });
     }
   });
 
@@ -5697,17 +5697,17 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/premium-businesses", async (req, res) => {
     try {
       const businessIds = await storage.getBusinessesWithActivePaidContent();
-      res.json({ premiumBusinessIds: businessIds });
+      return res.json({ premiumBusinessIds: businessIds });
     } catch (error) {
       logRouteError('Error fetching premium businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch premium businesses" });
+      return res.status(500).json({ message: "Failed to fetch premium businesses" });
     }
   });
 
   // Get business order settings
   app.get("/api/businesses/:businessId/order-settings", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
@@ -5715,7 +5715,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Business not found" });
       }
 
-      res.json({
+      return res.json({
         pickupEnabled: business.pickupEnabled ?? true,
         deliveryAvailable: business.deliveryAvailable ?? false,
         dineInEnabled: business.hasTableReservation ?? true,
@@ -5734,7 +5734,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching business order settings', error, req);
-      res.status(500).json({ message: "Failed to fetch business order settings" });
+      return res.status(500).json({ message: "Failed to fetch business order settings" });
     }
   });
 
@@ -5745,7 +5745,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
@@ -5794,7 +5794,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({
+      return res.json({
         pickupEnabled: updatedBusiness.pickupEnabled ?? true,
         deliveryAvailable: updatedBusiness.deliveryAvailable ?? false,
         dineInEnabled: updatedBusiness.hasTableReservation ?? true,
@@ -5809,7 +5809,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error updating business order settings', error, req);
-      res.status(500).json({ message: "Failed to update business order settings" });
+      return res.status(500).json({ message: "Failed to update business order settings" });
     }
   });
 
@@ -5825,7 +5825,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!validationResult.success) {
         return res.status(400).json({ 
           message: "Invalid deal data", 
-          errors: validationResult.error.errors 
+          errors: validationResult.error.issues 
         });
       }
 
@@ -5872,10 +5872,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to send new deal push notifications:', err)
       );
 
-      res.json(deal);
+      return res.json(deal);
     } catch (error) {
       logRouteError('Error creating deal', error, req);
-      res.status(500).json({ message: "Failed to create deal" });
+      return res.status(500).json({ message: "Failed to create deal" });
     }
   });
 
@@ -5886,7 +5886,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Get the existing deal to verify ownership
@@ -5914,7 +5914,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!validationResult.success) {
         return res.status(400).json({ 
           message: "Invalid deal data", 
-          errors: validationResult.error.errors 
+          errors: validationResult.error.issues 
         });
       }
 
@@ -5939,10 +5939,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(deal);
+      return res.json(deal);
     } catch (error) {
       logRouteError('Error updating deal', error, req);
-      res.status(500).json({ message: "Failed to update deal" });
+      return res.status(500).json({ message: "Failed to update deal" });
     }
   });
 
@@ -5953,7 +5953,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const existingDeal = await storage.getDeal(id);
@@ -5978,7 +5978,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!validationResult.success) {
         return res.status(400).json({ 
           message: "Invalid deal data", 
-          errors: validationResult.error.errors 
+          errors: validationResult.error.issues 
         });
       }
 
@@ -6003,10 +6003,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(deal);
+      return res.json(deal);
     } catch (error) {
       logRouteError('Error updating deal', error, req);
-      res.status(500).json({ message: "Failed to update deal" });
+      return res.status(500).json({ message: "Failed to update deal" });
     }
   });
 
@@ -6017,7 +6017,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Get the existing deal to verify ownership
@@ -6045,10 +6045,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting deal', error, req);
-      res.status(500).json({ message: "Failed to delete deal" });
+      return res.status(500).json({ message: "Failed to delete deal" });
     }
   });
 
@@ -6106,7 +6106,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({
+      return res.json({
         paymentIntentId: `wallet_preview_${deal.id}`,
         amount: totalCost,
         durationDays,
@@ -6117,7 +6117,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error creating special offer payment preview', error, req);
-      res.status(500).json({ error: "Failed to prepare payment" });
+      return res.status(500).json({ error: "Failed to prepare payment" });
     }
   });
 
@@ -6215,14 +6215,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({
+      return res.json({
         success: true,
         deal: updatedDeal,
         message: `Special offer activated for ${durationDays} day${durationDays > 1 ? 's' : ''}`
       });
     } catch (error) {
       logRouteError('Error confirming special offer payment', error, req);
-      res.status(500).json({ error: "Failed to process payment" });
+      return res.status(500).json({ error: "Failed to process payment" });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -6231,7 +6231,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get pricing info for special offers
   app.get("/api/special-offers/pricing", async (req, res) => {
     const pricing = await getAdPricing();
-    res.json({
+    return res.json({
       pricePerDay: pricing.specialOfferDaily,
       flatRate30Days: pricing.specialOfferFlat30,
       currency: 'USD',
@@ -6363,10 +6363,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ type, id: result.id, [type]: result });
+      return res.json({ type, id: result.id, [type]: result });
     } catch (error: any) {
       logRouteError('Error posting poster ad', error, req);
-      res.status(500).json({ message: error.message || "Failed to post ad" });
+      return res.status(500).json({ message: error.message || "Failed to post ad" });
     }
   });
 
@@ -6377,7 +6377,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Business promo code management routes
   app.get("/api/businesses/:id/promo-codes", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -6388,16 +6388,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const codes = await storage.getPromoCodesByBusiness(businessId);
-      res.json(codes);
+      return res.json(codes);
     } catch (error) {
       logRouteError('Error fetching business promo codes', error, req);
-      res.status(500).json({ message: "Failed to fetch promo codes" });
+      return res.status(500).json({ message: "Failed to fetch promo codes" });
     }
   });
 
   app.post("/api/businesses/:id/promo-codes", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -6456,17 +6456,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.status(201).json(promoCode);
+      return res.status(201).json(promoCode);
     } catch (error: any) {
       logRouteError('Error creating promo code', error, req);
-      res.status(500).json({ message: error.message || "Failed to create promo code" });
+      return res.status(500).json({ message: error.message || "Failed to create promo code" });
     }
   });
 
   app.patch("/api/businesses/:id/promo-codes/:codeId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
-      const codeId = parseInt(req.params.codeId);
+      const businessId = parseInt(req.params.id as string);
+      const codeId = parseInt(req.params.codeId as string);
       if (isNaN(businessId) || isNaN(codeId)) return res.status(400).json({ message: "Invalid ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -6511,17 +6511,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating promo code', error, req);
-      res.status(500).json({ message: error.message || "Failed to update promo code" });
+      return res.status(500).json({ message: error.message || "Failed to update promo code" });
     }
   });
 
   app.delete("/api/businesses/:id/promo-codes/:codeId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
-      const codeId = parseInt(req.params.codeId);
+      const businessId = parseInt(req.params.id as string);
+      const codeId = parseInt(req.params.codeId as string);
       if (isNaN(businessId) || isNaN(codeId)) return res.status(400).json({ message: "Invalid ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -6545,10 +6545,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error deleting promo code', error, req);
-      res.status(500).json({ message: error.message || "Failed to delete promo code" });
+      return res.status(500).json({ message: error.message || "Failed to delete promo code" });
     }
   });
 
@@ -6658,7 +6658,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         discountAmount = Math.min(parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0, orderSubtotal);
       }
 
-      res.json({
+      return res.json({
         valid: true,
         dealId: matchingDeal.id,
         dealTitle: matchingDeal.title,
@@ -6669,7 +6669,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error validating promo code', error, req);
-      res.status(500).json({ valid: false, message: "Failed to validate promo code" });
+      return res.status(500).json({ valid: false, message: "Failed to validate promo code" });
     }
   });
 
@@ -6693,10 +6693,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return matchesQuery && matchesCategory;
       });
 
-      res.json(filteredEvents);
+      return res.json(filteredEvents);
     } catch (error) {
       logRouteError('Error searching events', error, req);
-      res.status(500).json({ message: "Failed to search events" });
+      return res.status(500).json({ message: "Failed to search events" });
     }
   });
 
@@ -6773,23 +6773,23 @@ The image must be print-ready and commercially polished. Do not include any spel
       ]);
       const attendeeCountMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
       const ratingMap = new Map(ratingAggs.map(r => [r.eventId, { averageRating: Number(r.avg) || 0, ratingCount: Number(r.cnt) || 0 }]));
-      res.json(filteredEvents.map(e => ({ ...e, attendeeCount: attendeeCountMap.get(e.id) ?? 0, ...(ratingMap.get(e.id) ?? { averageRating: 0, ratingCount: 0 }) })));
+      return res.json(filteredEvents.map(e => ({ ...e, attendeeCount: attendeeCountMap.get(e.id) ?? 0, ...(ratingMap.get(e.id) ?? { averageRating: 0, ratingCount: 0 }) })));
     } catch (error) {
       logRouteError('Error fetching events', error, req);
-      res.status(500).json({ message: "Failed to fetch events" });
+      return res.status(500).json({ message: "Failed to fetch events" });
     }
   });
 
   // Get events by business ID
   app.get("/api/events/business/:businessId", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const eventsList = await storage.getEventsByBusiness(businessId);
-      res.json(eventsList);
+      return res.json(eventsList);
     } catch (error) {
       logRouteError('Error fetching events by business', error, req);
-      res.status(500).json({ message: "Failed to fetch events" });
+      return res.status(500).json({ message: "Failed to fetch events" });
     }
   });
 
@@ -6918,10 +6918,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to send new event push notifications:', err)
       );
 
-      res.status(201).json(newEvent);
+      return res.status(201).json(newEvent);
     } catch (error) {
       logRouteError('Error creating event', error, req);
-      res.status(500).json({ message: "Failed to create event" });
+      return res.status(500).json({ message: "Failed to create event" });
     }
   });
 
@@ -6931,7 +6931,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid event ID" });
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
@@ -6999,10 +6999,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateEvent(id, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating event', error, req);
-      res.status(500).json({ message: "Failed to update event" });
+      return res.status(500).json({ message: "Failed to update event" });
     }
   });
 
@@ -7012,7 +7012,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid event ID" });
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
@@ -7024,34 +7024,34 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       await storage.deleteEvent(id);
-      res.json({ message: "Event deleted successfully" });
+      return res.json({ message: "Event deleted successfully" });
     } catch (error) {
       logRouteError('Error deleting event', error, req);
-      res.status(500).json({ message: "Failed to delete event" });
+      return res.status(500).json({ message: "Failed to delete event" });
     }
   });
 
   // Get current user's rating for a specific event
   app.get("/api/events/:eventId/my-rating", authMiddleware, async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       const [existing] = await db
         .select({ rating: eventRatings.rating })
         .from(eventRatings)
         .where(and(eq(eventRatings.eventId, eventId), eq(eventRatings.userId, req.user!.id)))
         .limit(1);
-      res.json({ rating: existing?.rating ?? null });
+      return res.json({ rating: existing?.rating ?? null });
     } catch (error) {
       logRouteError('Error fetching my event rating', error, req);
-      res.status(500).json({ message: "Failed to fetch rating" });
+      return res.status(500).json({ message: "Failed to fetch rating" });
     }
   });
 
   // Submit or update a star rating for an event (1–5)
   app.post("/api/events/:eventId/rate", authMiddleware, async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const ratingVal = parseInt(req.body.rating);
@@ -7112,14 +7112,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         cnt: count()
       }).from(eventRatings).where(eq(eventRatings.eventId, eventId));
 
-      res.json({
+      return res.json({
         rating: ratingVal,
         averageRating: Number(agg.avg) || 0,
         ratingCount: Number(agg.cnt) || 0
       });
     } catch (error) {
       logRouteError('Error rating event', error, req);
-      res.status(500).json({ message: "Failed to submit rating" });
+      return res.status(500).json({ message: "Failed to submit rating" });
     }
   });
 
@@ -7154,17 +7154,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }).from(happyHourListings)
         .innerJoin(businesses, eq(happyHourListings.businessId, businesses.id))
         .where(eq(happyHourListings.status, 'active'));
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching happy hour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch happy hour listings" });
+      return res.status(500).json({ message: "Failed to fetch happy hour listings" });
     }
   });
 
   // Get happy hour listings by business (joined with business info)
   app.get("/api/happy-hour/business/:businessId", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const listings = await db.select({
         id: happyHourListings.id,
@@ -7192,10 +7192,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }).from(happyHourListings)
         .innerJoin(businesses, eq(happyHourListings.businessId, businesses.id))
         .where(eq(happyHourListings.businessId, businessId));
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching happy hour listings for business', error, req);
-      res.status(500).json({ message: "Failed to fetch happy hour listings" });
+      return res.status(500).json({ message: "Failed to fetch happy hour listings" });
     }
   });
 
@@ -7214,10 +7214,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const bizAccount = await storage.getBusinessAccountByUserId(user.id);
       if (!bizAccount) return res.status(404).json({ message: "No business account found" });
       const listings = await storage.getHappyHourListingsByBusiness(bizAccount.businessId);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching user happy hour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch listings" });
+      return res.status(500).json({ message: "Failed to fetch listings" });
     }
   });
 
@@ -7229,10 +7229,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         name: businesses.name,
         imageUrl: businesses.imageUrl,
       }).from(businesses).where(eq(businesses.businessType, 'RESTAURANT'));
-      res.json(allBiz);
+      return res.json(allBiz);
     } catch (error) {
       logRouteError('Error fetching restaurant businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch restaurants" });
+      return res.status(500).json({ message: "Failed to fetch restaurants" });
     }
   });
 
@@ -7266,10 +7266,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         listingData.validUntil = new Date(listingData.validUntil);
       }
       const newListing = await storage.createHappyHourListing(listingData);
-      res.status(201).json(newListing);
+      return res.status(201).json(newListing);
     } catch (error) {
       logRouteError('Error creating happy hour listing', error, req);
-      res.status(500).json({ message: "Failed to create happy hour listing" });
+      return res.status(500).json({ message: "Failed to create happy hour listing" });
     }
   });
 
@@ -7279,7 +7279,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
@@ -7298,10 +7298,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         updateData.validUntil = new Date(updateData.validUntil);
       }
       const updated = await storage.updateHappyHourListing(id, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating happy hour listing', error, req);
-      res.status(500).json({ message: "Failed to update happy hour listing" });
+      return res.status(500).json({ message: "Failed to update happy hour listing" });
     }
   });
 
@@ -7311,7 +7311,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
       const user = req.user!;
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
@@ -7323,10 +7323,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       await storage.deleteHappyHourListing(id);
-      res.json({ message: "Happy hour listing deleted successfully" });
+      return res.json({ message: "Happy hour listing deleted successfully" });
     } catch (error) {
       logRouteError('Error deleting happy hour listing', error, req);
-      res.status(500).json({ message: "Failed to delete happy hour listing" });
+      return res.status(500).json({ message: "Failed to delete happy hour listing" });
     }
   });
 
@@ -7348,7 +7348,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   }
 
   app.get("/api/events/categories", async (_req, res) => {
-    res.json([
+    return res.json([
       { id: "all", name: "All Events", icon: "🎉" },
       ...EVENT_CATEGORIES,
     ]);
@@ -7361,16 +7361,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       const eventIds = eventIdsParam.split(',').map(Number).filter(id => !isNaN(id));
       if (eventIds.length === 0) return res.json([]);
       const ticketTypes = await db.select().from(eventTicketTypes).where(inArray(eventTicketTypes.eventId, eventIds));
-      res.json(ticketTypes);
+      return res.json(ticketTypes);
     } catch (error) {
       logRouteError('Error fetching batch ticket types', error, req);
-      res.status(500).json({ message: "Failed to fetch ticket types" });
+      return res.status(500).json({ message: "Failed to fetch ticket types" });
     }
   });
 
   app.get("/api/events/:eventId/ticket-types", async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const ticketTypes = await storage.getEventTicketTypes(eventId);
 
@@ -7386,17 +7386,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       });
 
-      res.json(ticketTypesWithAvailability);
+      return res.json(ticketTypesWithAvailability);
     } catch (error) {
       logRouteError('Error fetching ticket types', error, req);
-      res.status(500).json({ message: "Failed to fetch ticket types" });
+      return res.status(500).json({ message: "Failed to fetch ticket types" });
     }
   });
 
   app.post("/api/events/:eventId/ticket-types", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       const event = await storage.getEvent(eventId);
       if (!event) return res.status(404).json({ message: "Event not found" });
@@ -7413,18 +7413,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         maxPerUser: maxPerUser ? parseInt(maxPerUser) : 10,
         description: description || null,
       });
-      res.status(201).json(newTicketType);
+      return res.status(201).json(newTicketType);
     } catch (error) {
       logRouteError('Error creating ticket type', error, req);
-      res.status(500).json({ message: "Failed to create ticket type" });
+      return res.status(500).json({ message: "Failed to create ticket type" });
     }
   });
 
   app.patch("/api/events/:eventId/ticket-types/:ticketTypeId", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const eventId = parseInt(req.params.eventId);
-      const ticketTypeId = parseInt(req.params.ticketTypeId);
+      const eventId = parseInt(req.params.eventId as string);
+      const ticketTypeId = parseInt(req.params.ticketTypeId as string);
       if (isNaN(eventId) || isNaN(ticketTypeId)) return res.status(400).json({ message: "Invalid ID" });
       const event = await storage.getEvent(eventId);
       if (!event) return res.status(404).json({ message: "Event not found" });
@@ -7437,18 +7437,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (req.body.maxPerUser !== undefined) updateData.maxPerUser = parseInt(req.body.maxPerUser);
       if (req.body.description !== undefined) updateData.description = req.body.description;
       const updated = await storage.updateEventTicketType(ticketTypeId, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating ticket type', error, req);
-      res.status(500).json({ message: "Failed to update ticket type" });
+      return res.status(500).json({ message: "Failed to update ticket type" });
     }
   });
 
   app.delete("/api/events/:eventId/ticket-types/:ticketTypeId", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const eventId = parseInt(req.params.eventId);
-      const ticketTypeId = parseInt(req.params.ticketTypeId);
+      const eventId = parseInt(req.params.eventId as string);
+      const ticketTypeId = parseInt(req.params.ticketTypeId as string);
       if (isNaN(eventId) || isNaN(ticketTypeId)) return res.status(400).json({ message: "Invalid ID" });
       const event = await storage.getEvent(eventId);
       if (!event) return res.status(404).json({ message: "Event not found" });
@@ -7456,10 +7456,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
       if (!isAdmin && event.createdBy !== user.id) return res.status(403).json({ message: "Not authorized" });
       await storage.deleteEventTicketType(ticketTypeId);
-      res.json({ message: "Ticket type deleted" });
+      return res.json({ message: "Ticket type deleted" });
     } catch (error) {
       logRouteError('Error deleting ticket type', error, req);
-      res.status(500).json({ message: "Failed to delete ticket type" });
+      return res.status(500).json({ message: "Failed to delete ticket type" });
     }
   });
 
@@ -7470,7 +7470,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
@@ -7561,20 +7561,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       });
 
-      res.json({ 
+      return res.json({ 
         message: "Successfully joined event",
         eventId,
         status: "GOING"
       });
     } catch (error) {
       logRouteError('Error joining event', error, req);
-      res.status(500).json({ message: "Failed to join event" });
+      return res.status(500).json({ message: "Failed to join event" });
     }
   });
 
   app.delete("/api/events/:eventId/join", authMiddleware, async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
@@ -7607,10 +7607,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error("Failed to cancel free ticket on event leave:", ticketErr);
       }
 
-      res.json({ message: "Successfully left event", eventId });
+      return res.json({ message: "Successfully left event", eventId });
     } catch (error) {
       logRouteError('Error leaving event', error, req);
-      res.status(500).json({ message: "Failed to leave event" });
+      return res.status(500).json({ message: "Failed to leave event" });
     }
   });
 
@@ -7817,10 +7817,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), or(eq(eventWaitlist.status, 'WAITING'), eq(eventWaitlist.status, 'NOTIFIED'))));
       } catch (e) { /* non-critical */ }
 
-      res.status(201).json({ tickets: createdTickets });
+      return res.status(201).json({ tickets: createdTickets });
     } catch (error) {
       logRouteError('Error purchasing tickets', error, req);
-      res.status(500).json({ message: "Failed to purchase tickets" });
+      return res.status(500).json({ message: "Failed to purchase tickets" });
     }
   });
 
@@ -7855,10 +7855,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enhancedTickets);
+      return res.json(enhancedTickets);
     } catch (error) {
       logRouteError('Error fetching user tickets', error, req);
-      res.status(500).json({ message: "Failed to fetch tickets" });
+      return res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
 
@@ -7869,7 +7869,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getTicket(ticketId);
 
@@ -7885,13 +7885,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Enhance with event information
       const event = await storage.getEvent(ticket.eventId);
 
-      res.json({
+      return res.json({
         ...ticket,
         event: event || null
       });
     } catch (error) {
       logRouteError('Error fetching ticket', error, req);
-      res.status(500).json({ message: "Failed to fetch ticket" });
+      return res.status(500).json({ message: "Failed to fetch ticket" });
     }
   });
 
@@ -7902,7 +7902,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const { receiverId, message } = req.body;
 
@@ -7989,10 +7989,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return finalTicket;
       });
 
-      res.json(giftedTicket);
+      return res.json(giftedTicket);
     } catch (error) {
       logRouteError('Error gifting ticket', error, req);
-      res.status(500).json({ message: "Failed to gift ticket" });
+      return res.status(500).json({ message: "Failed to gift ticket" });
     }
   });
 
@@ -8018,7 +8018,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get event information
       const event = await storage.getEvent(ticket.eventId);
 
-      res.json({
+      return res.json({
         valid: true,
         ticket: {
           ...ticket,
@@ -8027,7 +8027,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error validating QR code', error, req);
-      res.status(500).json({ message: "Failed to validate QR code" });
+      return res.status(500).json({ message: "Failed to validate QR code" });
     }
   });
 
@@ -8036,7 +8036,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const event = await storage.getEvent(eventId);
@@ -8058,7 +8058,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const nonScannable = eventTickets.filter(t => t.status === 'CANCELLED' || t.status === 'REFUNDED' || t.status === 'REFUND_REQUESTED').length;
       const remaining = totalSold - scannedIn - nonScannable;
 
-      res.json({
+      return res.json({
         eventId,
         eventTitle: event.title,
         totalSold,
@@ -8067,7 +8067,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching door scanner stats', error, req);
-      res.status(500).json({ message: "Failed to fetch scanner stats" });
+      return res.status(500).json({ message: "Failed to fetch scanner stats" });
     }
   });
 
@@ -8076,7 +8076,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const event = await storage.getEvent(eventId);
@@ -8123,10 +8123,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const buyer = await storage.getUser(ticket.userId);
       const holderName = buyer
-        ? [buyer.firstName, buyer.lastName].filter(Boolean).join(' ') || buyer.username
+        ? [(buyer as any).firstName, (buyer as any).lastName].filter(Boolean).join(' ') || buyer.username
         : 'Unknown';
 
-      res.json({
+      return res.json({
         valid: true,
         ticketId: usedTicket.id,
         ticketNumber: usedTicket.ticketNumber,
@@ -8136,7 +8136,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error scanning ticket', error, req);
-      res.status(500).json({ message: "Failed to scan ticket" });
+      return res.status(500).json({ message: "Failed to scan ticket" });
     }
   });
 
@@ -8152,7 +8152,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getTicket(ticketId);
 
@@ -8166,10 +8166,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const usedTicket = await storage.markTicketAsUsed(ticketId);
 
-      res.json(usedTicket);
+      return res.json(usedTicket);
     } catch (error) {
       logRouteError('Error marking ticket as used', error, req);
-      res.status(500).json({ message: "Failed to mark ticket as used" });
+      return res.status(500).json({ message: "Failed to mark ticket as used" });
     }
   });
 
@@ -8180,7 +8180,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
 
       const ticket = await storage.getTicket(ticketId);
@@ -8197,10 +8197,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(and(eq(tickets.id, ticketId), eq(tickets.status, 'ACTIVE')))
         .returning();
       if (!updated) return res.status(409).json({ message: "Ticket status already changed" });
-      res.json({ message: "Refund request submitted", ticketId });
+      return res.json({ message: "Refund request submitted", ticketId });
     } catch (error) {
       logRouteError('Error requesting ticket refund', error, req);
-      res.status(500).json({ message: "Failed to request refund" });
+      return res.status(500).json({ message: "Failed to request refund" });
     }
   });
 
@@ -8209,7 +8209,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
 
       const ticket = await storage.getTicket(ticketId);
@@ -8302,11 +8302,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         } catch (e) { logger.error("Waitlist notification error", e); }
       }
 
-      res.json({ message: "Refund approved", ticketId, refundAmount });
+      return res.json({ message: "Refund approved", ticketId, refundAmount });
     } catch (error: any) {
       if (error?.message === 'TICKET_STATUS_CHANGED') return res.status(409).json({ message: "Ticket status already changed" });
       logRouteError('Error approving ticket refund', error, req);
-      res.status(500).json({ message: "Failed to approve refund" });
+      return res.status(500).json({ message: "Failed to approve refund" });
     }
   });
 
@@ -8315,7 +8315,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ticket ID" });
 
       const ticket = await storage.getTicket(ticketId);
@@ -8350,10 +8350,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       } catch (e) { /* notification non-critical */ }
 
-      res.json({ message: "Refund denied", ticketId });
+      return res.json({ message: "Refund denied", ticketId });
     } catch (error) {
       logRouteError('Error denying ticket refund', error, req);
-      res.status(500).json({ message: "Failed to deny refund" });
+      return res.status(500).json({ message: "Failed to deny refund" });
     }
   });
 
@@ -8362,7 +8362,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const event = await storage.getEvent(eventId);
@@ -8383,10 +8383,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: (user as any).firstName || user.fullName?.split(' ')[0], lastName: (user as any).lastName || user.fullName?.split(' ').slice(1).join(' '), profileImageUrl: user.profilePicture } : null };
       }));
 
-      res.json(enhanced);
+      return res.json(enhanced);
     } catch (error) {
       logRouteError('Error fetching refund requests', error, req);
-      res.status(500).json({ message: "Failed to fetch refund requests" });
+      return res.status(500).json({ message: "Failed to fetch refund requests" });
     }
   });
 
@@ -8397,7 +8397,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const event = await storage.getEvent(eventId);
@@ -8424,11 +8424,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).returning();
       });
 
-      res.status(201).json(entry);
+      return res.status(201).json(entry);
     } catch (error: any) {
       if (error?.message === 'ALREADY_ON_WAITLIST') return res.status(400).json({ message: "Already on waitlist" });
       logRouteError('Error joining waitlist', error, req);
-      res.status(500).json({ message: "Failed to join waitlist" });
+      return res.status(500).json({ message: "Failed to join waitlist" });
     }
   });
 
@@ -8437,31 +8437,31 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       await db.delete(eventWaitlist)
         .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.userId, req.user!.id), eq(eventWaitlist.status, 'WAITING')));
 
-      res.json({ message: "Removed from waitlist" });
+      return res.json({ message: "Removed from waitlist" });
     } catch (error) {
       logRouteError('Error leaving waitlist', error, req);
-      res.status(500).json({ message: "Failed to leave waitlist" });
+      return res.status(500).json({ message: "Failed to leave waitlist" });
     }
   });
 
   app.get("/api/events/:id/attendee-count", async (req, res) => {
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       const [{ value }] = await db
         .select({ value: count() })
         .from(eventAttendees)
         .where(eq(eventAttendees.eventId, eventId));
-      res.json({ count: Number(value ?? 0) });
+      return res.json({ count: Number(value ?? 0) });
     } catch (error) {
       logRouteError('Error fetching attendee count', error, req);
-      res.status(500).json({ message: "Failed to fetch attendee count" });
+      return res.status(500).json({ message: "Failed to fetch attendee count" });
     }
   });
 
@@ -8470,7 +8470,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const eventId = parseInt(req.params.id);
+      const eventId = parseInt(req.params.id as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
 
       const [entry] = await db.select().from(eventWaitlist)
@@ -8481,10 +8481,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const aheadCount = await db.select({ count: count() }).from(eventWaitlist)
         .where(and(eq(eventWaitlist.eventId, eventId), eq(eventWaitlist.status, 'WAITING'), lt(eventWaitlist.position, entry.position)));
 
-      res.json({ onWaitlist: true, position: (aheadCount[0]?.count || 0) + 1, status: entry.status, entryId: entry.id });
+      return res.json({ onWaitlist: true, position: (aheadCount[0]?.count || 0) + 1, status: entry.status, entryId: entry.id });
     } catch (error) {
       logRouteError('Error checking waitlist status', error, req);
-      res.status(500).json({ message: "Failed to check waitlist status" });
+      return res.status(500).json({ message: "Failed to check waitlist status" });
     }
   });
 
@@ -8507,10 +8507,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enhanced);
+      return res.json(enhanced);
     } catch (error) {
       logRouteError('Error fetching user waitlist', error, req);
-      res.status(500).json({ message: "Failed to fetch waitlist" });
+      return res.status(500).json({ message: "Failed to fetch waitlist" });
     }
   });
 
@@ -8520,10 +8520,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/vibes", async (req, res) => {
     try {
       const albums = await storage.listEventAlbums();
-      res.json(albums);
+      return res.json(albums);
     } catch (error) {
       logRouteError('Error fetching Vibes albums', error, req);
-      res.status(500).json({ message: "Failed to fetch Vibes albums" });
+      return res.status(500).json({ message: "Failed to fetch Vibes albums" });
     }
   });
 
@@ -8536,10 +8536,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       )[0];
       const photos = await storage.listEventPhotos(latest.id);
-      res.json({ ...latest, photos: photos || [] });
+      return res.json({ ...latest, photos: photos || [] });
     } catch (error) {
       logRouteError('Error fetching latest vibes', error, req);
-      res.status(500).json({ message: "Failed to fetch latest vibes" });
+      return res.status(500).json({ message: "Failed to fetch latest vibes" });
     }
   });
 
@@ -8550,16 +8550,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         const photos = await storage.listEventPhotos(albumId);
         return res.json(photos || []);
       }
-      res.json([]);
+      return res.json([]);
     } catch (error) {
       logRouteError('Error fetching vibes photos', error, req);
-      res.status(500).json({ message: "Failed to fetch vibes photos" });
+      return res.status(500).json({ message: "Failed to fetch vibes photos" });
     }
   });
 
   app.get("/api/vibes/:albumId", async (req, res) => {
     try {
-      const albumId = parseInt(req.params.albumId);
+      const albumId = parseInt(req.params.albumId as string);
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const album = await storage.getEventAlbum(albumId);
       
@@ -8630,7 +8630,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         })
       );
       
-      res.json({
+      return res.json({
         ...album,
         event: event || null,
         photos: photosWithUploader,
@@ -8640,7 +8640,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching Vibes album', error, req);
-      res.status(500).json({ message: "Failed to fetch Vibes album" });
+      return res.status(500).json({ message: "Failed to fetch Vibes album" });
     }
   });
 
@@ -8649,7 +8649,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const albumId = parseInt(req.params.albumId);
+      const albumId = parseInt(req.params.albumId as string);
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user!.id)));
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
@@ -8688,10 +8688,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const canUpload = isSuperAdmin || isHostBusiness || isAttendee;
       const maxPhotos = isSuperAdmin ? 999999 : isHostBusiness ? MAX_PHOTOS_HOST_BUSINESS : MAX_PHOTOS_PER_USER;
-      res.json({ count: result.count, max: maxPhotos, isHostBusiness, isAttendee, canUpload });
+      return res.json({ count: result.count, max: maxPhotos, isHostBusiness, isAttendee, canUpload });
     } catch (error) {
       logRouteError('Error fetching photo count', error, req);
-      res.status(500).json({ message: "Failed to fetch photo count" });
+      return res.status(500).json({ message: "Failed to fetch photo count" });
     }
   });
 
@@ -8700,7 +8700,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in to upload photos" });
     }
     try {
-      const albumId = parseInt(req.params.albumId);
+      const albumId = parseInt(req.params.albumId as string);
       if (isNaN(albumId)) return res.status(400).json({ message: "Invalid ID" });
       const album = await storage.getEventAlbum(albumId);
       if (!album) {
@@ -8827,10 +8827,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allSucceeded = results.every(r => r.success);
       const noneSucceeded = results.every(r => !r.success);
       const statusCode = allSucceeded ? 201 : noneSucceeded ? 400 : 207;
-      res.status(statusCode).json({ results });
+      return res.status(statusCode).json({ results });
     } catch (error) {
       logRouteError('Error uploading photo', error, req);
-      res.status(500).json({ message: "Failed to upload photo" });
+      return res.status(500).json({ message: "Failed to upload photo" });
     }
   });
 
@@ -8840,13 +8840,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in to like photos" });
     }
     try {
-      const photoId = parseInt(req.params.photoId);
+      const photoId = parseInt(req.params.photoId as string);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const result = await storage.togglePhotoLike(photoId, req.user!.id);
-      res.json(result);
+      return res.json(result);
     } catch (error) {
       logRouteError('Error toggling photo like', error, req);
-      res.status(500).json({ message: "Failed to toggle like" });
+      return res.status(500).json({ message: "Failed to toggle like" });
     }
   });
 
@@ -8856,7 +8856,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const photoId = parseInt(req.params.photoId);
+      const photoId = parseInt(req.params.photoId as string);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const caption: string = req.body.caption ?? '';
       if (caption.length > 100) return res.status(400).json({ message: "Caption must be 100 characters or less" });
@@ -8876,10 +8876,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .set({ caption: caption.trim() || null, isEdited: true, lastEditedAt: new Date() })
         .where(eq(eventPhotos.id, photoId))
         .returning();
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating photo caption', error, req);
-      res.status(500).json({ message: "Failed to update caption" });
+      return res.status(500).json({ message: "Failed to update caption" });
     }
   });
 
@@ -8889,7 +8889,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const photoId = parseInt(req.params.photoId);
+      const photoId = parseInt(req.params.photoId as string);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
       if (!photo) return res.status(404).json({ message: "Photo not found" });
@@ -8897,10 +8897,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const history = await db.select().from(commentEditHistory)
         .where(and(eq(commentEditHistory.commentId, photoId), eq(commentEditHistory.source, 'vybs')))
         .orderBy(desc(commentEditHistory.editedAt));
-      res.json(history);
+      return res.json(history);
     } catch (error) {
       logRouteError('Error fetching photo caption edit history', error, req);
-      res.status(500).json({ message: "Failed to fetch edit history" });
+      return res.status(500).json({ message: "Failed to fetch edit history" });
     }
   });
 
@@ -8910,7 +8910,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in to flag photos" });
     }
     try {
-      const photoId = parseInt(req.params.photoId);
+      const photoId = parseInt(req.params.photoId as string);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       const reason: string = req.body.reason || 'INAPPROPRIATE';
       // Accept either reasonText (old) or description (new ReportCommentDialog)
@@ -8944,10 +8944,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error("Failed to create support ticket for photo report:", ticketErr);
       }
 
-      res.status(201).json(flag);
+      return res.status(201).json(flag);
     } catch (error) {
       logRouteError('Error flagging photo', error, req);
-      res.status(500).json({ message: "Failed to flag photo" });
+      return res.status(500).json({ message: "Failed to flag photo" });
     }
   });
 
@@ -8957,10 +8957,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in" });
     }
     try {
-      const photoId = parseInt(req.params.photoId);
+      const photoId = parseInt(req.params.photoId as string);
       if (isNaN(photoId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteEventPhoto(photoId, req.user!.id);
-      res.json({ message: "Photo deleted successfully" });
+      return res.json({ message: "Photo deleted successfully" });
     } catch (error: any) {
       logRouteError('Error deleting photo', error, req);
       if (error.message?.includes('Unauthorized')) {
@@ -8969,7 +8969,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (error.message?.includes('not found')) {
         return res.status(404).json({ message: error.message });
       }
-      res.status(500).json({ message: "Failed to delete photo" });
+      return res.status(500).json({ message: "Failed to delete photo" });
     }
   });
 
@@ -8989,28 +8989,28 @@ The image must be print-ready and commercially polished. Do not include any spel
       const ticket = await storage.createSupportTicket(ticketData);
       logger.info(`Support ticket saved: ${ticket.id}`);
       
-      res.json({ 
+      return res.json({ 
         message: "Your message has been sent to our support team. We'll contact you soon.",
         success: true 
       });
     } catch (error: any) {
       logRouteError('Error submitting support ticket', error, req);
       if (error.name === 'ZodError') {
-        return res.status(400).json({ message: "Invalid ticket data", errors: error.errors });
+        return res.status(400).json({ message: "Invalid ticket data", errors: error.issues });
       }
-      res.status(500).json({ message: "Failed to submit support ticket" });
+      return res.status(500).json({ message: "Failed to submit support ticket" });
     }
   });
 
   app.get("/api/business/:businessId/reviews", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const reviews = await storage.getReviewsByBusiness(businessId);
-      res.json(reviews);
+      return res.json(reviews);
     } catch (error) {
       logRouteError('Error fetching business reviews', error, req);
-      res.status(500).json({ message: "Failed to fetch reviews" });
+      return res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
 
@@ -9071,17 +9071,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('Failed to notify business of new review:', notifyErr);
       }
 
-      res.status(201).json(enhancedReview);
+      return res.status(201).json(enhancedReview);
     } catch (error) {
       logRouteError('Error creating review', error, req);
-      res.status(500).json({ message: "Failed to create review" });
+      return res.status(500).json({ message: "Failed to create review" });
     }
   });
 
   // Get reviews by business with user info and media
   app.get("/api/businesses/:id/reviews", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       
@@ -9111,17 +9111,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enhancedReviews);
+      return res.json(enhancedReviews);
     } catch (error) {
       logRouteError('Error fetching reviews', error, req);
-      res.status(500).json({ message: "Failed to fetch reviews" });
+      return res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
 
   // Get reviews by user (for profile page)
   app.get("/api/users/:userId/reviews", async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.userId as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid user ID" });
       const reviews = await storage.getReviewsByUser(userId);
       
@@ -9139,17 +9139,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enhancedReviews);
+      return res.json(enhancedReviews);
     } catch (error) {
       logRouteError('Error fetching user reviews', error, req);
-      res.status(500).json({ message: "Failed to fetch user reviews" });
+      return res.status(500).json({ message: "Failed to fetch user reviews" });
     }
   });
 
   // Get single review
   app.get("/api/reviews/:id", async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) {
         return res.status(400).json({ message: "Invalid review ID" });
       }
@@ -9163,7 +9163,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const business = await storage.getBusiness(review.businessId);
       const media = await storage.getReviewMedia(review.id);
 
-      res.json({
+      return res.json({
         ...review,
         author: user ? {
           id: user.id,
@@ -9182,14 +9182,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching review', error, req);
-      res.status(500).json({ message: "Failed to fetch review" });
+      return res.status(500).json({ message: "Failed to fetch review" });
     }
   });
 
   // Update review (owner only)
   app.put("/api/reviews/:id", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
@@ -9217,17 +9217,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         lastEditedAt: new Date(),
       });
 
-      res.json(updatedReview);
+      return res.json(updatedReview);
     } catch (error) {
       logRouteError('Error updating review', error, req);
-      res.status(500).json({ message: "Failed to update review" });
+      return res.status(500).json({ message: "Failed to update review" });
     }
   });
 
   // Get edit history for a review (author only)
   app.get("/api/reviews/:id/edit-history", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       if (!review) return res.status(404).json({ message: "Review not found" });
@@ -9235,17 +9235,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       const history = await db.select().from(reviewEditHistory)
         .where(eq(reviewEditHistory.reviewId, reviewId))
         .orderBy(desc(reviewEditHistory.editedAt));
-      res.json(history);
+      return res.json(history);
     } catch (error) {
       logRouteError('Error fetching review edit history', error, req);
-      res.status(500).json({ message: "Failed to fetch edit history" });
+      return res.status(500).json({ message: "Failed to fetch edit history" });
     }
   });
 
   // Delete review (owner only)
   app.delete("/api/reviews/:id", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
@@ -9258,17 +9258,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteReview(reviewId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting review', error, req);
-      res.status(500).json({ message: "Failed to delete review" });
+      return res.status(500).json({ message: "Failed to delete review" });
     }
   });
 
   // Add media to review (max 3 photos OR 1 video) - accepts URL-based media
   app.post("/api/reviews/:id/media", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
       const review = await storage.getReview(reviewId);
       
@@ -9321,19 +9321,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         hasVideo: allMedia.some(m => m.mediaType === 'VIDEO')
       });
 
-      res.status(201).json(newMedia);
+      return res.status(201).json(newMedia);
     } catch (error) {
       logRouteError('Error adding review media', error, req);
-      res.status(500).json({ message: "Failed to add media to review" });
+      return res.status(500).json({ message: "Failed to add media to review" });
     }
   });
 
   // Delete review media
   app.delete("/api/reviews/:reviewId/media/:mediaId", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.reviewId);
+      const reviewId = parseInt(req.params.reviewId as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
-      const mediaId = parseInt(req.params.mediaId);
+      const mediaId = parseInt(req.params.mediaId as string);
       if (isNaN(mediaId)) return res.status(400).json({ message: "Invalid ID" });
       
       const review = await storage.getReview(reviewId);
@@ -9355,17 +9355,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         hasVideo: remainingMedia.some(m => m.mediaType === 'VIDEO')
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting review media', error, req);
-      res.status(500).json({ message: "Failed to delete media" });
+      return res.status(500).json({ message: "Failed to delete media" });
     }
   });
 
   // Report a review
   app.post("/api/reviews/:id/report", authMiddleware, async (req, res) => {
     try {
-      const reviewId = parseInt(req.params.id);
+      const reviewId = parseInt(req.params.id as string);
       if (isNaN(reviewId)) return res.status(400).json({ message: "Invalid ID" });
 
       const review = await storage.getReview(reviewId);
@@ -9399,17 +9399,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         description: description || null,
       });
 
-      res.status(201).json(report);
+      return res.status(201).json(report);
     } catch (error) {
       logRouteError('Error reporting review', error, req);
-      res.status(500).json({ message: "Failed to report review" });
+      return res.status(500).json({ message: "Failed to report review" });
     }
   });
 
   // Report a business
   app.post("/api/businesses/:id/report", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
@@ -9435,10 +9435,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       const ticket = await storage.createSupportTicket(ticketData);
 
-      res.status(201).json({ success: true, ticketId: ticket.id });
+      return res.status(201).json({ success: true, ticketId: ticket.id });
     } catch (error) {
       logRouteError('Error reporting business', error, req);
-      res.status(500).json({ message: "Failed to report business" });
+      return res.status(500).json({ message: "Failed to report business" });
     }
   });
 
@@ -9450,10 +9450,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "reviewIds must be an array of numbers (max 100)" });
       }
       const reportedIds = await storage.getUserReportedReviewIds(req.user!.id, reviewIds);
-      res.json({ reportedIds });
+      return res.json({ reportedIds });
     } catch (error) {
       logRouteError('Error checking reported reviews', error, req);
-      res.status(500).json({ message: "Failed to check reported reviews" });
+      return res.status(500).json({ message: "Failed to check reported reviews" });
     }
   });
 
@@ -9464,10 +9464,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const limit = parseInt(req.query.limit as string) || 20;
       const offset = parseInt(req.query.offset as string) || 0;
       const data = await storage.getPendingReviewReports(limit, offset);
-      res.json(data);
+      return res.json(data);
     } catch (error) {
       logRouteError('Error fetching review reports', error, req);
-      res.status(500).json({ message: "Failed to fetch review reports" });
+      return res.status(500).json({ message: "Failed to fetch review reports" });
     }
   });
 
@@ -9475,7 +9475,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch("/api/admin/review-reports/:id", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
 
-      const reportId = parseInt(req.params.id);
+      const reportId = parseInt(req.params.id as string);
       if (isNaN(reportId)) return res.status(400).json({ message: "Invalid ID" });
 
       const report = await storage.getReviewReport(reportId);
@@ -9490,16 +9490,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (action === 'dismiss') {
         const updated = await storage.updateReviewReportStatus(reportId, 'dismissed');
-        res.json(updated);
+        return res.json(updated);
       } else {
         await storage.updateReviewReportStatus(reportId, 'actioned');
         await storage.dismissReviewReportsByReview(report.reviewId);
         await storage.deleteReview(report.reviewId);
-        res.json({ success: true, message: "Review removed and report actioned" });
+        return res.json({ success: true, message: "Review removed and report actioned" });
       }
     } catch (error) {
       logRouteError('Error actioning review report', error, req);
-      res.status(500).json({ message: "Failed to action review report" });
+      return res.status(500).json({ message: "Failed to action review report" });
     }
   });
 
@@ -9527,10 +9527,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enhancedFavorites);
+      return res.json(enhancedFavorites);
     } catch (error) {
       logRouteError('Error fetching favorites', error, req);
-      res.status(500).json({ message: "Failed to fetch favorites" });
+      return res.status(500).json({ message: "Failed to fetch favorites" });
     }
   });
 
@@ -9561,10 +9561,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .groupBy(eventAttendees.eventId);
       const countMap = new Map(attendeeCounts.map(r => [r.eventId, Number(r.count)]));
 
-      res.json(upcomingFavEvents.map(e => ({ ...e, attendeeCount: countMap.get(e.id) ?? 0 })));
+      return res.json(upcomingFavEvents.map(e => ({ ...e, attendeeCount: countMap.get(e.id) ?? 0 })));
     } catch (error) {
       logRouteError('Error fetching favorite events', error, req);
-      res.status(500).json({ message: "Failed to fetch favorite events" });
+      return res.status(500).json({ message: "Failed to fetch favorite events" });
     }
   });
 
@@ -9593,10 +9593,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId: business.id
       });
 
-      res.status(201).json({ success: true, favorite: newFavorite });
+      return res.status(201).json({ success: true, favorite: newFavorite });
     } catch (error) {
       logRouteError('Error adding favorite', error, req);
-      res.status(500).json({ message: "Failed to add favorite" });
+      return res.status(500).json({ message: "Failed to add favorite" });
     }
   });
 
@@ -9606,15 +9606,15 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       await storage.deleteFavorite(req.user!.id, businessId);
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error removing favorite', error, req);
-      res.status(500).json({ message: "Failed to remove favorite" });
+      return res.status(500).json({ message: "Failed to remove favorite" });
     }
   });
 
@@ -9632,10 +9632,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const vibes = await storage.getReviewsByBusiness(business.id);
         reels.push(...vibes.map((v: any) => ({ ...v, business })));
       }
-      res.json(reels);
+      return res.json(reels);
     } catch (error) {
       logRouteError('Error fetching favorite reels', error, req);
-      res.status(500).json({ message: "Failed to fetch favorite reels" });
+      return res.status(500).json({ message: "Failed to fetch favorite reels" });
     }
   });
 
@@ -9667,10 +9667,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessLogoUrl: item.businessId ? (businessMap[item.businessId]?.logoUrl ?? null) : null,
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching wishlist', error, req);
-      res.status(500).json({ message: "Failed to fetch wishlist" });
+      return res.status(500).json({ message: "Failed to fetch wishlist" });
     }
   });
 
@@ -9698,10 +9698,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isPublic: isPublic !== false
       });
 
-      res.status(201).json(newItem);
+      return res.status(201).json(newItem);
     } catch (error) {
       logRouteError('Error adding to wishlist', error, req);
-      res.status(500).json({ message: "Failed to add to wishlist" });
+      return res.status(500).json({ message: "Failed to add to wishlist" });
     }
   });
 
@@ -9711,7 +9711,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getWishlistItem(id);
 
@@ -9729,10 +9729,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (typeof isPublic === 'boolean') updates.isPublic = isPublic;
 
       const updated = await storage.updateWishlistItem(id, updates);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating wishlist item', error, req);
-      res.status(500).json({ message: "Failed to update wishlist item" });
+      return res.status(500).json({ message: "Failed to update wishlist item" });
     }
   });
 
@@ -9742,13 +9742,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteWishlistItem(id, req.user!.id);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error removing from wishlist', error, req);
-      res.status(500).json({ message: "Failed to remove from wishlist" });
+      return res.status(500).json({ message: "Failed to remove from wishlist" });
     }
   });
 
@@ -9801,7 +9801,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: "Cannot add yourself to the pool" });
       }
 
-      res.json({
+      return res.json({
         id: consumer.id,
         displayName: (consumer as any).displayName || consumer.fullName || consumer.username,
         profilePhoto: consumer.profilePicture || null,
@@ -9809,7 +9809,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error looking up consumer', error, req);
-      res.status(500).json({ error: "Failed to lookup consumer" });
+      return res.status(500).json({ error: "Failed to lookup consumer" });
     }
   });
 
@@ -9866,10 +9866,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
       
-      res.json(enrichedPools);
+      return res.json(enrichedPools);
     } catch (error) {
       logRouteError('Error fetching pool shares', error, req);
-      res.status(500).json({ message: "Failed to fetch pool shares" });
+      return res.status(500).json({ message: "Failed to fetch pool shares" });
     }
   });
 
@@ -9879,7 +9879,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allPools = await storage.getPoolSharesByUser(userId);
       const historyPools = allPools
         .filter(pool => pool.status === 'SETTLED' || pool.status === 'CLOSED' || pool.status === 'CANCELLED' || pool.status === 'ORDERING')
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .sort((a, b) => (b.updatedAt ? new Date(b.updatedAt).getTime() : 0) - (a.updatedAt ? new Date(a.updatedAt).getTime() : 0))
         .slice(0, 50);
 
       const enrichedPools = await Promise.all(historyPools.map(async (pool) => {
@@ -9924,16 +9924,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedPools);
+      return res.json(enrichedPools);
     } catch (error) {
       logRouteError('Error fetching pool share history', error, req);
-      res.status(500).json({ message: "Failed to fetch pool share history" });
+      return res.status(500).json({ message: "Failed to fetch pool share history" });
     }
   });
 
   app.get("/api/pool-shares/by-code/:code", async (req, res) => {
     try {
-      const poolCode = req.params.code;
+      const poolCode = req.params.code as string;
       if (!poolCode) {
         return res.status(400).json({ message: "Pool code is required" });
       }
@@ -9972,7 +9972,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({
+      return res.json({
         ...pool,
         business: business ? { id: business.id, name: business.name, ownerId: business.ownerId } : null,
         creatorRole,
@@ -9988,13 +9988,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching pool by code', error, req);
-      res.status(500).json({ message: "Failed to fetch pool" });
+      return res.status(500).json({ message: "Failed to fetch pool" });
     }
   });
 
   app.post("/api/pool-shares/:id/settle", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const pool = await storage.getPoolShare(poolId);
@@ -10036,16 +10036,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         amount: amount || pool.totalAmount
       });
 
-      res.json({ success: true, message: "Pool share settled successfully", poolId, status: 'SETTLED' });
+      return res.json({ success: true, message: "Pool share settled successfully", poolId, status: 'SETTLED' });
     } catch (error) {
       logRouteError('Error settling pool share', error, req);
-      res.status(500).json({ message: "Failed to settle pool share" });
+      return res.status(500).json({ message: "Failed to settle pool share" });
     }
   });
 
   app.patch("/api/pool-shares/:id/name", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const pool = await storage.getPoolShare(poolId);
@@ -10070,16 +10070,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       broadcastPoolUpdate(poolId, pool.poolCode, 'NAME_CHANGED', { customName: trimmed || null });
 
-      res.json({ success: true, customName: trimmed || null });
+      return res.json({ success: true, customName: trimmed || null });
     } catch (error) {
       logRouteError('Error renaming pool share', error, req);
-      res.status(500).json({ message: "Failed to rename pool share" });
+      return res.status(500).json({ message: "Failed to rename pool share" });
     }
   });
 
   app.post("/api/pool-shares/:id/close", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const pool = await storage.getPoolShare(poolId);
@@ -10112,16 +10112,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         closedAt: new Date().toISOString(),
       });
 
-      res.json({ success: true, message: "Pool share closed successfully", poolId, status: 'CLOSED' });
+      return res.json({ success: true, message: "Pool share closed successfully", poolId, status: 'CLOSED' });
     } catch (error) {
       logRouteError('Error closing pool share', error, req);
-      res.status(500).json({ message: "Failed to close pool share" });
+      return res.status(500).json({ message: "Failed to close pool share" });
     }
   });
 
   app.post("/api/pool-shares/:id/start", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const pool = await storage.getPoolShare(poolId);
@@ -10155,13 +10155,13 @@ The image must be print-ready and commercially polished. Do not include any spel
           const notifLink = '/business-dashboard';
 
           // Notify owner
-          sendNotificationToUser(business.ownerId, notifTitle, notifBody, notifLink).catch(() => {});
+          sendNotificationToUser(business.ownerId!, notifTitle, notifBody, notifLink).catch(() => {});
 
           // Notify active employees
           const employees = await storage.getBusinessEmployees(pool.businessId);
           for (const emp of employees) {
             if (emp.userId && emp.userId !== business.ownerId) {
-              sendNotificationToUser(emp.userId, notifTitle, notifBody, notifLink).catch(() => {});
+              sendNotificationToUser(emp.userId!, notifTitle, notifBody, notifLink).catch(() => {});
             }
           }
         }
@@ -10169,16 +10169,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('Failed to send pool ORDERING push notification', { poolId, error: String(notifErr) });
       }
 
-      res.json({ success: true, message: "Pool share order started", poolId, status: 'ORDERING' });
+      return res.json({ success: true, message: "Pool share order started", poolId, status: 'ORDERING' });
     } catch (error) {
       logRouteError('Error starting pool share order', error, req);
-      res.status(500).json({ message: "Failed to start pool share order" });
+      return res.status(500).json({ message: "Failed to start pool share order" });
     }
   });
 
   app.post("/api/pool-shares/:id/cancel", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const pool = await storage.getPoolShare(poolId);
@@ -10220,10 +10220,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         cancelledAt: new Date().toISOString(),
       });
 
-      res.json({ success: true, message: "Pool share cancelled", poolId, status: 'CANCELLED' });
+      return res.json({ success: true, message: "Pool share cancelled", poolId, status: 'CANCELLED' });
     } catch (error) {
       logRouteError('Error cancelling pool share', error, req);
-      res.status(500).json({ message: "Failed to cancel pool share" });
+      return res.status(500).json({ message: "Failed to cancel pool share" });
     }
   });
 
@@ -10232,14 +10232,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(403).json({ message: "SUPERADMIN access required" });
     }
     try {
-      const pool = await storage.getPoolShareByCode(req.params.code);
+      const pool = await storage.getPoolShareByCode(req.params.code as string);
       if (!pool) return res.status(404).json({ message: "Pool share not found" });
       await storage.deletePoolShare(pool.id);
-      req.log.info({ poolCode: req.params.code, poolId: pool.id }, "Pool share deleted by SUPERADMIN");
-      res.json({ success: true, message: `Pool share ${req.params.code} deleted` });
+      logger.info("Pool share deleted by SUPERADMIN", { poolCode: req.params.code as string, poolId: pool.id });
+      return res.json({ success: true, message: `Pool share ${req.params.code as string} deleted` });
     } catch (error) {
       logRouteError('Error deleting pool share', error, req);
-      res.status(500).json({ message: "Failed to delete pool share" });
+      return res.status(500).json({ message: "Failed to delete pool share" });
     }
   });
 
@@ -10249,7 +10249,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const pool = await storage.getPoolShare(poolId);
       
@@ -10297,7 +10297,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({
+      return res.json({
         ...pool,
         business,
         creatorRole,
@@ -10307,7 +10307,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching pool share', error, req);
-      res.status(500).json({ message: "Failed to fetch pool share" });
+      return res.status(500).json({ message: "Failed to fetch pool share" });
     }
   });
 
@@ -10405,7 +10405,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.status(201).json({
+      return res.status(201).json({
         ...pool,
         business,
         participants: participantsWithUsers,
@@ -10413,7 +10413,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error creating pool share', error, req);
-      res.status(500).json({ message: "Failed to create pool share" });
+      return res.status(500).json({ message: "Failed to create pool share" });
     }
   });
 
@@ -10423,7 +10423,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
 
       // paymentMethod: 'wallet' (default) | 'card' | 'cash' | 'qr'
@@ -10561,10 +10561,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({ success: true, message: "Contribution successful", paymentMethod });
+      return res.json({ success: true, message: "Contribution successful", paymentMethod });
     } catch (error) {
       logRouteError('Error contributing to pool', error, req);
-      res.status(500).json({ message: "Failed to contribute to pool" });
+      return res.status(500).json({ message: "Failed to contribute to pool" });
     }
   });
 
@@ -10576,7 +10576,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const pool = await storage.getPoolShare(poolId);
       
@@ -10624,17 +10624,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         participantCount: participants.length + 1
       });
 
-      res.status(201).json(participant);
+      return res.status(201).json(participant);
     } catch (error) {
       logRouteError('Error joining pool', error, req);
-      res.status(500).json({ message: "Failed to join pool" });
+      return res.status(500).json({ message: "Failed to join pool" });
     }
   });
 
   // Invite a friend to a pool
   app.post("/api/pool-shares/:id/invite", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid pool ID" });
 
       const { inviteeId } = req.body;
@@ -10724,17 +10724,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         inviterName,
       });
 
-      res.json({ success: true, inviteId: invite.id });
+      return res.json({ success: true, inviteId: invite.id });
     } catch (error) {
       logRouteError('Error inviting to pool', error, req);
-      res.status(500).json({ message: "Failed to send invitation" });
+      return res.status(500).json({ message: "Failed to send invitation" });
     }
   });
 
   // Accept a pool invite — validated against both the poolInvites record and the pending notification
   app.post("/api/pool-invites/:inviteId/accept", authMiddleware, async (req, res) => {
     try {
-      const inviteId = parseInt(req.params.inviteId);
+      const inviteId = parseInt(req.params.inviteId as string);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
 
       // Verify the invite record is PENDING and belongs to this user
@@ -10808,17 +10808,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         participantCount: participants.length + 1,
       });
 
-      res.json({ success: true, participant });
+      return res.json({ success: true, participant });
     } catch (error) {
       logRouteError('Error accepting pool invite', error, req);
-      res.status(500).json({ message: "Failed to accept invitation" });
+      return res.status(500).json({ message: "Failed to accept invitation" });
     }
   });
 
   // Decline a pool invite — validated against both the poolInvites record and the pending notification
   app.post("/api/pool-invites/:inviteId/decline", authMiddleware, async (req, res) => {
     try {
-      const inviteId = parseInt(req.params.inviteId);
+      const inviteId = parseInt(req.params.inviteId as string);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid invite ID" });
 
       // Verify the invite record is PENDING and belongs to this user
@@ -10849,16 +10849,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       await db.update(poolInvites).set({ status: 'DECLINED', respondedAt: new Date() }).where(eq(poolInvites.id, inviteId));
       await db.update(userNotifications).set({ isRead: true }).where(eq(userNotifications.id, notif.id));
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error declining pool invite', error, req);
-      res.status(500).json({ message: "Failed to decline invitation" });
+      return res.status(500).json({ message: "Failed to decline invitation" });
     }
   });
 
   app.post("/api/pool-shares/:id/add-by-account", authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { userId: memberUserId, guestName } = req.body;
       
@@ -10910,7 +10910,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         isPaid: false
       });
 
-      res.status(201).json({
+      return res.status(201).json({
         ...participant,
         displayName,
         isLinked: true,
@@ -10918,7 +10918,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error adding participant by account', error, req);
-      res.status(500).json({ error: "Failed to add participant" });
+      return res.status(500).json({ error: "Failed to add participant" });
     }
   });
 
@@ -10946,10 +10946,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
       
-      res.json(enrichedInvites);
+      return res.json(enrichedInvites);
     } catch (error) {
       logRouteError('Error fetching pool invites', error, req);
-      res.status(500).json({ message: "Failed to fetch pool invites" });
+      return res.status(500).json({ message: "Failed to fetch pool invites" });
     }
   });
 
@@ -10959,7 +10959,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const inviteId = parseInt(req.params.id);
+      const inviteId = parseInt(req.params.id as string);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid ID" });
       const { accept } = req.body;
 
@@ -10983,17 +10983,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updatePoolInviteStatus(inviteId, 'DECLINED');
       }
 
-      res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
+      return res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
     } catch (error) {
       logRouteError('Error responding to pool invite', error, req);
-      res.status(500).json({ message: "Failed to respond to invite" });
+      return res.status(500).json({ message: "Failed to respond to invite" });
     }
   });
 
   // Event invite routes
   app.post("/api/events/:eventId/invite", authMiddleware, async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid event ID" });
       const { friendIds } = req.body;
 
@@ -11038,10 +11038,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         results.push({ friendId, inviteId: invite.id, status: 'invited' });
       }
 
-      res.status(201).json({ results });
+      return res.status(201).json({ results });
     } catch (error) {
       logRouteError('Error inviting to event', error, req);
-      res.status(500).json({ message: "Failed to send event invites" });
+      return res.status(500).json({ message: "Failed to send event invites" });
     }
   });
 
@@ -11061,16 +11061,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedInvites);
+      return res.json(enrichedInvites);
     } catch (error) {
       logRouteError('Error fetching event invites', error, req);
-      res.status(500).json({ message: "Failed to fetch event invites" });
+      return res.status(500).json({ message: "Failed to fetch event invites" });
     }
   });
 
   app.post("/api/event-invites/:id/respond", authMiddleware, async (req, res) => {
     try {
-      const inviteId = parseInt(req.params.id);
+      const inviteId = parseInt(req.params.id as string);
       if (isNaN(inviteId)) return res.status(400).json({ message: "Invalid ID" });
       const { accept } = req.body;
 
@@ -11130,10 +11130,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
+      return res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
     } catch (error) {
       logRouteError('Error responding to event invite', error, req);
-      res.status(500).json({ message: "Failed to respond to event invite" });
+      return res.status(500).json({ message: "Failed to respond to event invite" });
     }
   });
 
@@ -11143,7 +11143,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
       const { menuItemId, productId, serviceId, itemName, itemPrice, quantity, specialInstructions, size, itemImageUrl } = req.body;
 
@@ -11279,7 +11279,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Return item with enriched data for the UI
       const addingUser = await storage.getUser(req.user!.id);
-      res.status(201).json({
+      return res.status(201).json({
         ...item,
         addedAt: item.createdAt,
         addedByDisplayName: addingUser?.fullName || addingUser?.username || 'Unknown',
@@ -11287,7 +11287,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error adding pool item', error, req);
-      res.status(500).json({ message: "Failed to add item to pool" });
+      return res.status(500).json({ message: "Failed to add item to pool" });
     }
   });
 
@@ -11297,9 +11297,9 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const poolId = parseInt(req.params.poolId);
+      const poolId = parseInt(req.params.poolId as string);
       if (isNaN(poolId)) return res.status(400).json({ message: "Invalid ID" });
-      const itemId = parseInt(req.params.itemId);
+      const itemId = parseInt(req.params.itemId as string);
       if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
 
       const items = await storage.getPoolItems(poolId);
@@ -11403,10 +11403,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         removedByName: req.user.fullName || req.user!.username,
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error removing pool item', error, req);
-      res.status(500).json({ message: "Failed to remove item from pool" });
+      return res.status(500).json({ message: "Failed to remove item from pool" });
     }
   });
 
@@ -11476,10 +11476,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           result = { valid: false, message: "Unknown QR type" };
       }
 
-      res.json(result);
+      return res.json(result);
     } catch (error) {
       logRouteError('Error validating QR code', error, req);
-      res.status(500).json({ message: "Failed to validate QR code" });
+      return res.status(500).json({ message: "Failed to validate QR code" });
     }
   });
 
@@ -11522,10 +11522,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         metadata: metadata || null
       });
 
-      res.status(201).json(qrToken);
+      return res.status(201).json(qrToken);
     } catch (error) {
       logRouteError('Error creating QR token', error, req);
-      res.status(500).json({ message: "Failed to create QR token" });
+      return res.status(500).json({ message: "Failed to create QR token" });
     }
   });
 
@@ -11571,7 +11571,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ valid: false, error: "Event ticket not found for this QR code" });
     } catch (error) {
       logRouteError('Error peeking event ticket QR', error, req);
-      res.status(500).json({ valid: false, error: "Failed to look up QR code" });
+      return res.status(500).json({ valid: false, error: "Failed to look up QR code" });
     }
   });
 
@@ -11728,7 +11728,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           contextData = { referenceId: qrToken.referenceId };
       }
 
-      res.json({
+      return res.json({
         valid: true,
         qrType: qrToken.qrType,
         referenceId: qrToken.referenceId,
@@ -11739,21 +11739,21 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error validating QR token', error, req);
-      res.status(500).json({ message: "Failed to validate QR token" });
+      return res.status(500).json({ message: "Failed to validate QR token" });
     }
   });
 
   // Get a QR token by its secure token string
   app.get("/api/qr/tokens/:token", async (req, res) => {
     try {
-      const qrToken = await storage.getQrToken(req.params.token);
+      const qrToken = await storage.getQrToken(req.params.token as string);
       
       if (!qrToken) {
         return res.status(404).json({ message: "QR token not found" });
       }
 
       // Don't expose sensitive data
-      res.json({
+      return res.json({
         token: qrToken.token,
         qrType: qrToken.qrType,
         status: qrToken.status,
@@ -11762,7 +11762,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching QR token', error, req);
-      res.status(500).json({ message: "Failed to fetch QR token" });
+      return res.status(500).json({ message: "Failed to fetch QR token" });
     }
   });
 
@@ -11773,7 +11773,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const qrToken = await storage.getQrToken(req.params.token);
+      const qrToken = await storage.getQrToken(req.params.token as string);
       
       if (!qrToken) {
         return res.status(404).json({ message: "QR token not found" });
@@ -11784,11 +11784,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized to revoke this QR token" });
       }
 
-      await storage.revokeQrToken(req.params.token);
-      res.json({ success: true, message: "QR token revoked" });
+      await storage.revokeQrToken(req.params.token as string);
+      return res.json({ success: true, message: "QR token revoked" });
     } catch (error) {
       logRouteError('Error revoking QR token', error, req);
-      res.status(500).json({ message: "Failed to revoke QR token" });
+      return res.status(500).json({ message: "Failed to revoke QR token" });
     }
   });
 
@@ -11798,10 +11798,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/tour-listings", async (req, res) => {
     try {
       const listings = await storage.getTourListings(true);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching tour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch tour listings" });
+      return res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
 
@@ -11809,39 +11809,39 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/admin/tour-listings", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const listings = await storage.getTourListings(false);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching all tour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch tour listings" });
+      return res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
 
   // Get tour listing by ID (public)
   app.get("/api/tour-listings/:id", async (req, res) => {
     try {
-      const listingId = parseInt(req.params.id);
+      const listingId = parseInt(req.params.id as string);
       if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const listing = await storage.getTourListing(listingId);
       if (!listing) {
         return res.status(404).json({ message: "Tour listing not found" });
       }
-      res.json(listing);
+      return res.json(listing);
     } catch (error) {
       logRouteError('Error fetching tour listing', error, req);
-      res.status(500).json({ message: "Failed to fetch tour listing" });
+      return res.status(500).json({ message: "Failed to fetch tour listing" });
     }
   });
 
   // Get tour listings by business (public)
   app.get("/api/business/:businessId/tour-listings", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const listings = await storage.getTourListingsByBusiness(businessId);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching business tour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch business tour listings" });
+      return res.status(500).json({ message: "Failed to fetch business tour listings" });
     }
   });
 
@@ -11853,10 +11853,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
     try {
       const listings = await storage.getTourListingsByUser(req.user!.id);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching user tour listings', error, req);
-      res.status(500).json({ message: "Failed to fetch tour listings" });
+      return res.status(500).json({ message: "Failed to fetch tour listings" });
     }
   });
 
@@ -11906,7 +11906,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: chargeResult.error });
       }
 
-      res.json({
+      return res.json({
         success: true,
         transactionId: chargeResult.transactionId,
         amount: tourFee,
@@ -11914,7 +11914,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error creating tour listing charge', error, req);
-      res.status(500).json({ message: "Failed to process tour listing charge" });
+      return res.status(500).json({ message: "Failed to process tour listing charge" });
     }
   });
 
@@ -11972,10 +11972,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         oneTimeFee: (isAdmin || isFounder) ? '0.00' : (await getAdPricing()).tourListing.toFixed(2),
       } as any);
 
-      res.status(201).json(listing);
+      return res.status(201).json(listing);
     } catch (error) {
       logRouteError('Error creating tour listing', error, req);
-      res.status(500).json({ message: "Failed to create tour listing" });
+      return res.status(500).json({ message: "Failed to create tour listing" });
     }
   });
 
@@ -11986,7 +11986,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const listingId = parseInt(req.params.id);
+      const listingId = parseInt(req.params.id as string);
       if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const listing = await storage.getTourListing(listingId);
       
@@ -12022,10 +12022,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (linkedBusinessId !== undefined) updateData.linkedBusinessId = linkedBusinessId;
 
       const updated = await storage.updateTourListing(listingId, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating tour listing', error, req);
-      res.status(500).json({ message: "Failed to update tour listing" });
+      return res.status(500).json({ message: "Failed to update tour listing" });
     }
   });
 
@@ -12036,7 +12036,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const listingId = parseInt(req.params.id);
+      const listingId = parseInt(req.params.id as string);
       if (isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const listing = await storage.getTourListing(listingId);
       
@@ -12050,17 +12050,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteTourListing(listingId);
-      res.json({ success: true, message: "Tour listing deleted" });
+      return res.json({ success: true, message: "Tour listing deleted" });
     } catch (error) {
       logRouteError('Error deleting tour listing', error, req);
-      res.status(500).json({ message: "Failed to delete tour listing" });
+      return res.status(500).json({ message: "Failed to delete tour listing" });
     }
   });
 
   // Get reviews for a tour listing (public)
   app.get("/api/tour-listings/:id/reviews", async (req, res) => {
     try {
-      const tourListingId = parseInt(req.params.id);
+      const tourListingId = parseInt(req.params.id as string);
       if (isNaN(tourListingId)) return res.status(400).json({ message: "Invalid ID" });
       const reviews = await storage.getTourListingReviews(tourListingId);
       const reviewsWithUser = await Promise.all(
@@ -12076,10 +12076,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           };
         })
       );
-      res.json(reviewsWithUser);
+      return res.json(reviewsWithUser);
     } catch (error) {
       logRouteError('Error fetching tour listing reviews', error, req);
-      res.status(500).json({ message: "Failed to fetch reviews" });
+      return res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
 
@@ -12095,7 +12095,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Only consumers can post reviews" });
       }
 
-      const tourListingId = parseInt(req.params.id);
+      const tourListingId = parseInt(req.params.id as string);
       if (isNaN(tourListingId)) return res.status(400).json({ message: "Invalid ID" });
       const { rating, comment } = req.body;
 
@@ -12116,10 +12116,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         comment: comment || null,
       });
 
-      res.status(201).json(review);
+      return res.status(201).json(review);
     } catch (error) {
       logRouteError('Error creating tour listing review', error, req);
-      res.status(500).json({ message: "Failed to create review" });
+      return res.status(500).json({ message: "Failed to create review" });
     }
   });
 
@@ -12130,8 +12130,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
     try {
       const user = req.user!;
-      const reviewId = parseInt(req.params.reviewId);
-      const listingId = parseInt(req.params.listingId);
+      const reviewId = parseInt(req.params.reviewId as string);
+      const listingId = parseInt(req.params.listingId as string);
       if (isNaN(reviewId) || isNaN(listingId)) return res.status(400).json({ message: "Invalid ID" });
       const reviews = await storage.getTourListingReviews(listingId);
       const review = reviews.find(r => r.id === reviewId);
@@ -12141,10 +12141,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "You can only delete your own reviews" });
       }
       await storage.deleteTourListingReview(reviewId, isAdmin ? review.userId : user.id);
-      res.json({ message: "Review deleted" });
+      return res.json({ message: "Review deleted" });
     } catch (error) {
       logRouteError('Error deleting tour listing review', error, req);
-      res.status(500).json({ message: "Failed to delete review" });
+      return res.status(500).json({ message: "Failed to delete review" });
     }
   });
 
@@ -12152,10 +12152,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/service-businesses", async (req, res) => {
     try {
       const businesses = await storage.getBusinessesByType('SERVICE');
-      res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logoUrl })));
+      return res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logoUrl })));
     } catch (error) {
       logRouteError('Error fetching service businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch service businesses" });
+      return res.status(500).json({ message: "Failed to fetch service businesses" });
     }
   });
 
@@ -12187,10 +12187,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Ensure user has notification preferences
       await storage.updateNotificationPreferences(req.user!.id, {});
 
-      res.status(201).json({ success: true, subscription });
+      return res.status(201).json({ success: true, subscription });
     } catch (error) {
       logRouteError('Error saving notification subscription', error, req);
-      res.status(500).json({ message: "Failed to save notification subscription" });
+      return res.status(500).json({ message: "Failed to save notification subscription" });
     }
   });
 
@@ -12201,10 +12201,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
     try {
       await storage.deleteNotificationSubscription(req.user!.id);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error removing notification subscription', error, req);
-      res.status(500).json({ message: "Failed to remove notification subscription" });
+      return res.status(500).json({ message: "Failed to remove notification subscription" });
     }
   });
 
@@ -12222,10 +12222,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.json(newPreferences);
       }
 
-      res.json(preferences);
+      return res.json(preferences);
     } catch (error) {
       logRouteError('Error fetching notification preferences', error, req);
-      res.status(500).json({ message: "Failed to fetch notification preferences" });
+      return res.status(500).json({ message: "Failed to fetch notification preferences" });
     }
   });
 
@@ -12251,30 +12251,30 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const updatedPreferences = await storage.updateNotificationPreferences(req.user!.id, validPreferences);
 
-      res.json(updatedPreferences);
+      return res.json(updatedPreferences);
     } catch (error) {
       logRouteError('Error updating notification preferences', error, req);
-      res.status(500).json({ message: "Failed to update notification preferences" });
+      return res.status(500).json({ message: "Failed to update notification preferences" });
     }
   });
 
   app.get("/api/users/:id/call-availability", authMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
       const prefs = await storage.getNotificationPreferences(userId);
-      res.json({
+      return res.json({
         callsEnabled: prefs?.callsEnabled ?? true,
         videoCallsEnabled: prefs?.videoCallsEnabled ?? true
       });
     } catch (error) {
       logRouteError('Error fetching call availability', error, req);
-      res.status(500).json({ error: 'Failed to fetch call availability' });
+      return res.status(500).json({ error: 'Failed to fetch call availability' });
     }
   });
 
   app.get("/api/notifications/vapid-public-key", (req, res) => {
-    res.json({ publicKey: getVapidPublicKey() });
+    return res.json({ publicKey: getVapidPublicKey() });
   });
 
   // Business account routes
@@ -12335,13 +12335,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       // Log the user in using Passport
-      req.login(user, (err) => {
+      return req.login(user, (err) => {
         if (err) {
           logger.error("Session creation error:", err);
           return res.status(500).json({ message: "Failed to create session" });
         }
 
-        res.json({ 
+        return res.json({ 
           user: {
             id: user.id,
             email: user.email,
@@ -12354,7 +12354,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Social authentication error', error, req);
-      res.status(500).json({ message: "Authentication failed" });
+      return res.status(500).json({ message: "Authentication failed" });
     }
   });
 
@@ -12365,20 +12365,20 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get all bookings for a business
   app.get("/api/business/:businessId/bookings", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const bookings = await storage.getBookingsByBusiness(businessId);
-      res.json(bookings);
+      return res.json(bookings);
     } catch (error) {
       logRouteError('Error fetching business bookings', error, req);
-      res.status(500).json({ message: "Failed to fetch bookings" });
+      return res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
 
   // Get a specific booking
   app.get("/api/bookings/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid booking ID" });
       const booking = await storage.getBooking(id);
       
@@ -12386,10 +12386,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ message: "Booking not found" });
       }
 
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       logRouteError('Error fetching booking', error, req);
-      res.status(500).json({ message: "Failed to fetch booking" });
+      return res.status(500).json({ message: "Failed to fetch booking" });
     }
   });
 
@@ -12502,13 +12502,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('Failed to send booking notification:', notifyErr);
       }
 
-      res.status(201).json(booking);
+      return res.status(201).json(booking);
     } catch (error) {
       if (error instanceof BookingCapacityError) {
         return res.status(409).json({ message: "Sorry, that slot just filled up — please choose another time." });
       }
       logRouteError('Error creating booking', error, req);
-      res.status(500).json({ message: "Failed to create booking" });
+      return res.status(500).json({ message: "Failed to create booking" });
     }
   });
 
@@ -12572,13 +12572,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('Failed to send reservation notification:', notifyErr);
       }
       
-      res.status(201).json(booking);
+      return res.status(201).json(booking);
     } catch (error) {
       if (error instanceof BookingCapacityError) {
         return res.status(409).json({ message: "Sorry, that slot just filled up — please choose another time." });
       }
       logRouteError('Error creating reservation', error, req);
-      res.status(500).json({ message: "Failed to create reservation" });
+      return res.status(500).json({ message: "Failed to create reservation" });
     }
   });
 
@@ -12598,10 +12598,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json(ownedBusinesses);
+      return res.json(ownedBusinesses);
     } catch (error) {
       logRouteError('Error fetching user businesses', error, req);
-      res.status(500).json({ message: "Failed to fetch businesses" });
+      return res.status(500).json({ message: "Failed to fetch businesses" });
     }
   });
 
@@ -12634,16 +12634,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       // Broadcast real-time sync update
       syncManager.syncInventoryUpdated(requestedBusinessId, { action: 'created', item });
-      res.status(201).json(item);
+      return res.status(201).json(item);
     } catch (error) {
       logRouteError('Error creating inventory item via shortcut', error, req);
-      res.status(500).json({ error: 'Failed to create inventory item' });
+      return res.status(500).json({ error: 'Failed to create inventory item' });
     }
   });
 
   app.patch('/api/business/inventory/:itemId', authMiddleware, async (req, res) => {
     try {
-      const itemId = parseInt(req.params.itemId);
+      const itemId = parseInt(req.params.itemId as string);
       if (isNaN(itemId)) {
         return res.status(400).json({ error: 'Invalid item ID' });
       }
@@ -12655,7 +12655,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           businessId = businessAccount.businessId;
         } else {
           const session = await storage.getActiveClockSession(req.user!.id);
-          if (session) businessId = session.businessId;
+          if (session) businessId = session!.businessId;
         }
         if (!businessId) {
           return res.status(403).json({ error: 'No business account found' });
@@ -12717,16 +12717,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       // Broadcast real-time sync update (authoritative businessId from persisted item)
       syncManager.syncInventoryUpdated(updatedBusinessId, { action: 'updated', item });
-      res.json(item);
+      return res.json(item);
     } catch (error) {
       logRouteError('Error updating inventory item via shortcut', error, req);
-      res.status(500).json({ error: 'Failed to update inventory item' });
+      return res.status(500).json({ error: 'Failed to update inventory item' });
     }
   });
 
   app.delete('/api/business/inventory/:itemId', authMiddleware, async (req, res) => {
     try {
-      const itemId = parseInt(req.params.itemId);
+      const itemId = parseInt(req.params.itemId as string);
       if (isNaN(itemId)) {
         return res.status(400).json({ error: 'Invalid item ID' });
       }
@@ -12736,7 +12736,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId = businessAccount.businessId;
       } else {
         const session = await storage.getActiveClockSession(req.user!.id);
-        if (session) businessId = session.businessId;
+        if (session) businessId = session!.businessId;
       }
       if (!businessId) {
         return res.status(403).json({ error: 'No business account found' });
@@ -12744,10 +12744,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       await storage.deleteInventoryItem(businessId, itemId);
       // Broadcast real-time sync update
       syncManager.syncInventoryUpdated(businessId, { action: 'deleted', itemId });
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting inventory item via shortcut', error, req);
-      res.status(500).json({ error: 'Failed to delete inventory item' });
+      return res.status(500).json({ error: 'Failed to delete inventory item' });
     }
   });
 
@@ -12759,16 +12759,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId = businessAccount.businessId;
       } else {
         const session = await storage.getActiveClockSession(req.user!.id);
-        if (session) businessId = session.businessId;
+        if (session) businessId = session!.businessId;
       }
       if (!businessId) {
         return res.json([]);
       }
       const items = await storage.getInventoryItems(businessId);
-      res.json(items || []);
+      return res.json(items || []);
     } catch (error) {
       logRouteError('Error fetching inventory via shortcut', error, req);
-      res.status(500).json({ error: 'Failed to fetch inventory' });
+      return res.status(500).json({ error: 'Failed to fetch inventory' });
     }
   });
 
@@ -12779,7 +12779,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const booking = await storage.getBooking(id);
       
@@ -12811,10 +12811,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         bookingUpdateData.endTime = new Date(bookingUpdateData.endTime);
       }
       const updated = await storage.updateBooking(id, bookingUpdateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating booking', error, req);
-      res.status(500).json({ message: "Failed to update booking" });
+      return res.status(500).json({ message: "Failed to update booking" });
     }
   });
 
@@ -12825,7 +12825,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
@@ -12854,10 +12854,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateBookingStatus(id, status);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating booking status', error, req);
-      res.status(500).json({ message: "Failed to update booking status" });
+      return res.status(500).json({ message: "Failed to update booking status" });
     }
   });
 
@@ -12868,7 +12868,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
       
@@ -12897,17 +12897,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const cancelled = await storage.cancelBooking(id, reason);
-      res.json(cancelled);
+      return res.json(cancelled);
     } catch (error) {
       logRouteError('Error cancelling booking', error, req);
-      res.status(500).json({ message: "Failed to cancel booking" });
+      return res.status(500).json({ message: "Failed to cancel booking" });
     }
   });
 
   // Send a reminder notification for an upcoming booking (consumer-triggered, within 24h)
   app.post("/api/bookings/:id/reminder", authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid booking ID" });
 
       const booking = await storage.getBooking(id);
@@ -12937,12 +12937,12 @@ The image must be print-ready and commercially polished. Do not include any spel
           .where(eq(businesses.id, booking.businessId))
           .limit(1);
         if (bizRows[0]) {
-          broadcastToUser(bizRows[0].ownerId, {
+          broadcastToUser(bizRows[0].ownerId!, {
             type: 'BOOKING_REMINDER',
             data: { bookingId: id, userId: req.user!.id, userName, startTime, businessName: bizRows[0].name },
           });
           sendNotificationToUser(
-            bizRows[0].ownerId,
+            bizRows[0].ownerId!,
             `Upcoming booking: ${userName}`,
             `${userName} has a booking at ${formattedTime}`,
             `/my-business/bookings`
@@ -12958,10 +12958,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         `/bookings`
       ).catch(() => {});
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error sending booking reminder', error, req);
-      res.status(500).json({ message: "Failed to send booking reminder" });
+      return res.status(500).json({ message: "Failed to send booking reminder" });
     }
   });
 
@@ -12972,13 +12972,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteBooking(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting booking', error, req);
-      res.status(500).json({ message: "Failed to delete booking" });
+      return res.status(500).json({ message: "Failed to delete booking" });
     }
   });
 
@@ -12990,7 +12990,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/business/:businessId/waitlist", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
@@ -12998,31 +12998,31 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized" });
       }
       const waitlist = await storage.getDineInWaitlist(businessId);
-      res.json(waitlist);
+      return res.json(waitlist);
     } catch (error) {
       logRouteError('Error fetching waitlist', error, req);
-      res.status(500).json({ message: "Failed to fetch waitlist" });
+      return res.status(500).json({ message: "Failed to fetch waitlist" });
     }
   });
 
   // Public queue summary (no PII, consumer-safe)
   app.get("/api/business/:businessId/waitlist/summary", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const waitlist = await storage.getDineInWaitlist(businessId);
       const waiting = waitlist.filter((e: any) => e.status === 'WAITING');
-      res.json({ count: waiting.length, estimatedWaitMinutes: waiting.length * 15 });
+      return res.json({ count: waiting.length, estimatedWaitMinutes: waiting.length * 15 });
     } catch (error) {
       logRouteError('Error fetching waitlist summary', error, req);
-      res.status(500).json({ message: "Failed to fetch waitlist summary" });
+      return res.status(500).json({ message: "Failed to fetch waitlist summary" });
     }
   });
 
   // Add to waitlist
   app.post("/api/business/:businessId/waitlist", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.isAuthenticated() ? req.user!.id : null;
       
@@ -13033,10 +13033,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       };
       
       const entry = await storage.addToWaitlist(entryData);
-      res.status(201).json(entry);
+      return res.status(201).json(entry);
     } catch (error) {
       logRouteError('Error adding to waitlist', error, req);
-      res.status(500).json({ message: "Failed to add to waitlist" });
+      return res.status(500).json({ message: "Failed to add to waitlist" });
     }
   });
 
@@ -13044,8 +13044,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch("/api/business/:businessId/waitlist/:id", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
-      const businessId = parseInt(req.params.businessId);
-      const id = parseInt(req.params.id);
+      const businessId = parseInt(req.params.businessId as string);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id) || isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
@@ -13073,10 +13073,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating waitlist entry', error, req);
-      res.status(500).json({ message: "Failed to update waitlist entry" });
+      return res.status(500).json({ message: "Failed to update waitlist entry" });
     }
   });
 
@@ -13084,8 +13084,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete("/api/business/:businessId/waitlist/:id", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
-      const businessId = parseInt(req.params.businessId);
-      const id = parseInt(req.params.id);
+      const businessId = parseInt(req.params.businessId as string);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id) || isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ message: "Business not found" });
@@ -13103,10 +13103,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error removing from waitlist', error, req);
-      res.status(500).json({ message: "Failed to remove from waitlist" });
+      return res.status(500).json({ message: "Failed to remove from waitlist" });
     }
   });
 
@@ -13115,10 +13115,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
       const entries = await storage.getWaitlistByUser(req.user!.id);
-      res.json(entries);
+      return res.json(entries);
     } catch (error) {
       logRouteError('Error fetching user dine-in waitlist', error, req);
-      res.status(500).json({ message: "Failed to fetch waitlist entries" });
+      return res.status(500).json({ message: "Failed to fetch waitlist entries" });
     }
   });
 
@@ -13126,16 +13126,16 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete("/api/dine-in-waitlist/my/:entryId", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "You must be logged in" });
     try {
-      const entryId = parseInt(req.params.entryId);
+      const entryId = parseInt(req.params.entryId as string);
       if (isNaN(entryId)) return res.status(400).json({ message: "Invalid entry ID" });
       const entries = await storage.getWaitlistByUser(req.user!.id);
       const owned = entries.find((e: any) => e.id === entryId);
       if (!owned) return res.status(404).json({ message: "Waitlist entry not found" });
       await storage.removeFromWaitlist(entryId);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error consumer leaving waitlist', error, req);
-      res.status(500).json({ message: "Failed to leave waitlist" });
+      return res.status(500).json({ message: "Failed to leave waitlist" });
     }
   });
 
@@ -13146,13 +13146,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get floor plan tables for a business
   app.get("/api/business/:businessId/floorplan", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const tables = await storage.getFloorPlanTables(businessId);
-      res.json(tables);
+      return res.json(tables);
     } catch (error) {
       logRouteError('Error fetching floor plan tables', error, req);
-      res.status(500).json({ message: "Failed to fetch floor plan tables" });
+      return res.status(500).json({ message: "Failed to fetch floor plan tables" });
     }
   });
 
@@ -13163,7 +13163,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const tableData = {
         ...req.body,
@@ -13171,10 +13171,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       };
       
       const table = await storage.createFloorPlanTable(tableData);
-      res.status(201).json(table);
+      return res.status(201).json(table);
     } catch (error) {
       logRouteError('Error creating floor plan table', error, req);
-      res.status(500).json({ message: "Failed to create floor plan table" });
+      return res.status(500).json({ message: "Failed to create floor plan table" });
     }
   });
 
@@ -13185,20 +13185,20 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateFloorPlanTable(id, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating floor plan table', error, req);
-      res.status(500).json({ message: "Failed to update floor plan table" });
+      return res.status(500).json({ message: "Failed to update floor plan table" });
     }
   });
 
   // Update floor plan table status
   app.patch("/api/floorplan/:id/status", authMiddleware, async (req: any, res: any) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Only business staff (owner, employee) or admins may update table status
@@ -13216,10 +13216,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const { status } = req.body;
       const updated = await storage.updateFloorPlanTableStatus(id, status);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating floor plan table status', error, req);
-      res.status(500).json({ message: "Failed to update table status" });
+      return res.status(500).json({ message: "Failed to update table status" });
     }
   });
 
@@ -13230,13 +13230,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteFloorPlanTable(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting floor plan table', error, req);
-      res.status(500).json({ message: "Failed to delete floor plan table" });
+      return res.status(500).json({ message: "Failed to delete floor plan table" });
     }
   });
 
@@ -13247,7 +13247,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get all modifier groups for a business
   app.get("/api/business/:businessId/modifier-groups", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const groups = await storage.getModifierGroups(businessId);
       const groupsWithModifiers = await Promise.all(
@@ -13256,10 +13256,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           return { ...group, modifiers };
         })
       );
-      res.json(groupsWithModifiers);
+      return res.json(groupsWithModifiers);
     } catch (error) {
       logRouteError('Error fetching modifier groups', error, req);
-      res.status(500).json({ message: "Failed to fetch modifier groups" });
+      return res.status(500).json({ message: "Failed to fetch modifier groups" });
     }
   });
 
@@ -13269,13 +13269,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const group = await storage.createModifierGroup({ ...req.body, businessId });
-      res.status(201).json(group);
+      return res.status(201).json(group);
     } catch (error) {
       logRouteError('Error creating modifier group', error, req);
-      res.status(500).json({ message: "Failed to create modifier group" });
+      return res.status(500).json({ message: "Failed to create modifier group" });
     }
   });
 
@@ -13285,13 +13285,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateModifierGroup(id, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating modifier group', error, req);
-      res.status(500).json({ message: "Failed to update modifier group" });
+      return res.status(500).json({ message: "Failed to update modifier group" });
     }
   });
 
@@ -13301,26 +13301,26 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteModifierGroup(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting modifier group', error, req);
-      res.status(500).json({ message: "Failed to delete modifier group" });
+      return res.status(500).json({ message: "Failed to delete modifier group" });
     }
   });
 
   // Get modifiers for a group
   app.get("/api/modifier-groups/:groupId/modifiers", async (req, res) => {
     try {
-      const groupId = parseInt(req.params.groupId);
+      const groupId = parseInt(req.params.groupId as string);
       if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       const modifiers = await storage.getModifiers(groupId);
-      res.json(modifiers);
+      return res.json(modifiers);
     } catch (error) {
       logRouteError('Error fetching modifiers', error, req);
-      res.status(500).json({ message: "Failed to fetch modifiers" });
+      return res.status(500).json({ message: "Failed to fetch modifiers" });
     }
   });
 
@@ -13330,13 +13330,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const groupId = parseInt(req.params.groupId);
+      const groupId = parseInt(req.params.groupId as string);
       if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       const modifier = await storage.createModifier({ ...req.body, groupId });
-      res.status(201).json(modifier);
+      return res.status(201).json(modifier);
     } catch (error) {
       logRouteError('Error creating modifier', error, req);
-      res.status(500).json({ message: "Failed to create modifier" });
+      return res.status(500).json({ message: "Failed to create modifier" });
     }
   });
 
@@ -13346,13 +13346,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateModifier(id, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating modifier', error, req);
-      res.status(500).json({ message: "Failed to update modifier" });
+      return res.status(500).json({ message: "Failed to update modifier" });
     }
   });
 
@@ -13362,13 +13362,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteModifier(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting modifier', error, req);
-      res.status(500).json({ message: "Failed to delete modifier" });
+      return res.status(500).json({ message: "Failed to delete modifier" });
     }
   });
 
@@ -13378,27 +13378,27 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const menuItemId = parseInt(req.params.menuItemId);
+      const menuItemId = parseInt(req.params.menuItemId as string);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
       const { modifierGroupId, sortOrder } = req.body;
       const link = await storage.linkModifierGroupToMenuItem(menuItemId, modifierGroupId, sortOrder || 0);
-      res.status(201).json(link);
+      return res.status(201).json(link);
     } catch (error) {
       logRouteError('Error linking modifier group', error, req);
-      res.status(500).json({ message: "Failed to link modifier group" });
+      return res.status(500).json({ message: "Failed to link modifier group" });
     }
   });
 
   // Get modifier groups for a menu item
   app.get("/api/menu-items/:menuItemId/modifier-groups", async (req, res) => {
     try {
-      const menuItemId = parseInt(req.params.menuItemId);
+      const menuItemId = parseInt(req.params.menuItemId as string);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
       const groups = await storage.getMenuItemModifierGroups(menuItemId);
-      res.json(groups);
+      return res.json(groups);
     } catch (error) {
       logRouteError('Error fetching menu item modifier groups', error, req);
-      res.status(500).json({ message: "Failed to fetch modifier groups" });
+      return res.status(500).json({ message: "Failed to fetch modifier groups" });
     }
   });
 
@@ -13408,15 +13408,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const menuItemId = parseInt(req.params.menuItemId);
+      const menuItemId = parseInt(req.params.menuItemId as string);
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid ID" });
-      const groupId = parseInt(req.params.groupId);
+      const groupId = parseInt(req.params.groupId as string);
       if (isNaN(groupId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.unlinkModifierGroupFromMenuItem(menuItemId, groupId);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error unlinking modifier group', error, req);
-      res.status(500).json({ message: "Failed to unlink modifier group" });
+      return res.status(500).json({ message: "Failed to unlink modifier group" });
     }
   });
 
@@ -13427,13 +13427,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get held orders for a business
   app.get("/api/business/:businessId/held-orders", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const orders = await storage.getHeldOrders(businessId);
-      res.json(orders);
+      return res.json(orders);
     } catch (error) {
       logRouteError('Error fetching held orders', error, req);
-      res.status(500).json({ message: "Failed to fetch held orders" });
+      return res.status(500).json({ message: "Failed to fetch held orders" });
     }
   });
 
@@ -13443,17 +13443,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
       const order = await storage.createHeldOrder({
         ...req.body,
         businessId,
         staffUserId: req.user!.id
       });
-      res.status(201).json(order);
+      return res.status(201).json(order);
     } catch (error) {
       logRouteError('Error parking order', error, req);
-      res.status(500).json({ message: "Failed to park order" });
+      return res.status(500).json({ message: "Failed to park order" });
     }
   });
 
@@ -13463,13 +13463,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid held order ID" });
       const order = await storage.resumeHeldOrder(id);
-      res.json(order);
+      return res.json(order);
     } catch (error) {
       logRouteError('Error resuming held order', error, req);
-      res.status(500).json({ message: "Failed to resume order" });
+      return res.status(500).json({ message: "Failed to resume order" });
     }
   });
 
@@ -13479,13 +13479,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid held order ID" });
       await storage.cancelHeldOrder(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error cancelling held order', error, req);
-      res.status(500).json({ message: "Failed to cancel order" });
+      return res.status(500).json({ message: "Failed to cancel order" });
     }
   });
 
@@ -13496,13 +13496,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get services for a business
   app.get("/api/business/:businessId/services", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const services = await storage.getBusinessServices(businessId);
-      res.json(services);
+      return res.json(services);
     } catch (error) {
       logRouteError('Error fetching business services', error, req);
-      res.status(500).json({ message: "Failed to fetch services" });
+      return res.status(500).json({ message: "Failed to fetch services" });
     }
   });
 
@@ -13513,7 +13513,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       let parsedDuration = req.body.duration;
@@ -13558,10 +13558,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const service = await storage.createBusinessService(serviceData);
-      res.status(201).json(service);
+      return res.status(201).json(service);
     } catch (error) {
       logRouteError('Error creating service', error, req);
-      res.status(500).json({ message: "Failed to create service" });
+      return res.status(500).json({ message: "Failed to create service" });
     }
   });
 
@@ -13572,7 +13572,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const allowedServiceUpdateFields = [
@@ -13612,10 +13612,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateBusinessService(id, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating service', error, req);
-      res.status(500).json({ message: "Failed to update service" });
+      return res.status(500).json({ message: "Failed to update service" });
     }
   });
 
@@ -13626,11 +13626,11 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const existing = await storage.getBusinessService(id);
       await storage.deleteBusinessService(id);
-      res.status(204).send();
+      return res.status(204).send();
       // Clean up associated image from cloud storage (best-effort, after response)
       if ((existing as any)?.imageUrl) {
         deleteFirebaseStorageFile((existing as any).imageUrl).catch(() => {});
@@ -13638,7 +13638,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error) {
       logRouteError('Error deleting service', error, req);
-      res.status(500).json({ message: "Failed to delete service" });
+      return res.status(500).json({ message: "Failed to delete service" });
     }
   });
 
@@ -13649,29 +13649,29 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get all staff for a business
   app.get("/api/business/:businessId/staff", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const staff = await storage.getBusinessStaff(businessId);
-      res.json(staff);
+      return res.json(staff);
     } catch (error) {
       logRouteError('Error fetching business staff', error, req);
-      res.status(500).json({ message: "Failed to fetch staff" });
+      return res.status(500).json({ message: "Failed to fetch staff" });
     }
   });
 
   // Get single staff member
   app.get("/api/staff/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const staff = await storage.getBusinessStaffMember(id);
       if (!staff) {
         return res.status(404).json({ message: "Staff member not found" });
       }
-      res.json(staff);
+      return res.json(staff);
     } catch (error) {
       logRouteError('Error fetching staff member', error, req);
-      res.status(500).json({ message: "Failed to fetch staff member" });
+      return res.status(500).json({ message: "Failed to fetch staff member" });
     }
   });
 
@@ -13710,7 +13710,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       if (req.body.weeklySchedule !== undefined) {
@@ -13753,10 +13753,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logRouteError('Non-critical: failed to sync staff to employee', syncErr, req);
       }
 
-      res.status(201).json(staff);
+      return res.status(201).json(staff);
     } catch (error) {
       logRouteError('Error creating staff member', error, req);
-      res.status(500).json({ message: "Failed to create staff member" });
+      return res.status(500).json({ message: "Failed to create staff member" });
     }
   });
 
@@ -13767,7 +13767,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       if (req.body.weeklySchedule !== undefined) {
@@ -13787,10 +13787,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateBusinessStaff(id, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating staff member', error, req);
-      res.status(500).json({ message: "Failed to update staff member" });
+      return res.status(500).json({ message: "Failed to update staff member" });
     }
   });
 
@@ -13801,7 +13801,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const staffMember = await storage.getBusinessStaffMember(id);
@@ -13816,10 +13816,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteBusinessStaff(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting staff member', error, req);
-      res.status(500).json({ message: "Failed to delete staff member" });
+      return res.status(500).json({ message: "Failed to delete staff member" });
     }
   });
 
@@ -13827,7 +13827,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get("/api/staff/:staffId/bookings", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const staffId = parseInt(req.params.staffId);
+      const staffId = parseInt(req.params.staffId as string);
       if (isNaN(staffId)) return res.status(400).json({ message: "Invalid ID" });
 
       const staffMember = await storage.getBusinessStaffMember(staffId);
@@ -13865,10 +13865,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           businessId: b.businessId,
         };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching staff bookings', error, req);
-      res.status(500).json({ message: "Failed to fetch bookings" });
+      return res.status(500).json({ message: "Failed to fetch bookings" });
     }
   });
 
@@ -13876,8 +13876,8 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Used by the customer-facing booking calendar to block unavailable days.
   app.get("/api/business/:businessId/staff/:staffId/time-off-approved", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
-      const staffId = parseInt(req.params.staffId);
+      const businessId = parseInt(req.params.businessId as string);
+      const staffId = parseInt(req.params.staffId as string);
       if (isNaN(businessId) || isNaN(staffId)) {
         return res.status(400).json({ message: "Invalid IDs" });
       }
@@ -13897,10 +13897,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .filter((r) => r.status === 'APPROVED')
         .map((r) => ({ startDate: r.startDate, endDate: r.endDate }));
 
-      res.json(approved);
+      return res.json(approved);
     } catch (error) {
       logRouteError('Error fetching staff time-off', error, req);
-      res.status(500).json({ message: "Failed to fetch time-off data" });
+      return res.status(500).json({ message: "Failed to fetch time-off data" });
     }
   });
 
@@ -13908,7 +13908,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch("/api/bookings/:id/confirm-arrival", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const bookingId = parseInt(req.params.id);
+      const bookingId = parseInt(req.params.id as string);
       if (isNaN(bookingId)) return res.status(400).json({ message: "Invalid ID" });
 
       const booking = await storage.getBooking(bookingId);
@@ -13930,10 +13930,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateBooking(bookingId, { status: 'CONFIRMED' as any });
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error confirming arrival', error, req);
-      res.status(500).json({ message: "Failed to confirm arrival" });
+      return res.status(500).json({ message: "Failed to confirm arrival" });
     }
   });
 
@@ -13945,10 +13945,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!employee) return res.json(null);
 
       const staffRecord = await storage.getStaffMemberByLinkedEmployee(employee.id);
-      res.json(staffRecord || null);
+      return res.json(staffRecord || null);
     } catch (error) {
       logRouteError('Error fetching my staff record', error, req);
-      res.status(500).json({ message: "Failed to fetch staff record" });
+      return res.status(500).json({ message: "Failed to fetch staff record" });
     }
   });
 
@@ -13959,13 +13959,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get booking settings for a business
   app.get("/api/business/:businessId/booking-settings", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const settings = await storage.getBusinessBookingSettings(businessId);
-      res.json(settings || { businessId, enableBookings: false });
+      return res.json(settings || { businessId, enableBookings: false });
     } catch (error) {
       logRouteError('Error fetching booking settings', error, req);
-      res.status(500).json({ message: "Failed to fetch booking settings" });
+      return res.status(500).json({ message: "Failed to fetch booking settings" });
     }
   });
 
@@ -13976,13 +13976,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const settings = await storage.upsertBusinessBookingSettings(businessId, req.body);
-      res.json(settings);
+      return res.json(settings);
     } catch (error) {
       logRouteError('Error updating booking settings', error, req);
-      res.status(500).json({ message: "Failed to update booking settings" });
+      return res.status(500).json({ message: "Failed to update booking settings" });
     }
   });
 
@@ -14004,10 +14004,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else {
         tickets = await storage.getSupportTickets(status as string);
       }
-      res.json(tickets);
+      return res.json(tickets);
     } catch (error) {
       logRouteError('Error fetching support tickets', error, req);
-      res.status(500).json({ message: "Failed to fetch tickets" });
+      return res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
 
@@ -14019,10 +14019,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
     try {
       const tickets = await storage.getSupportTicketsByUser(req.user!.id);
-      res.json(tickets);
+      return res.json(tickets);
     } catch (error) {
       logRouteError('Error fetching user tickets', error, req);
-      res.status(500).json({ message: "Failed to fetch tickets" });
+      return res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
 
@@ -14033,7 +14033,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(id);
       
@@ -14049,10 +14049,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Access denied" });
       }
 
-      res.json(ticket);
+      return res.json(ticket);
     } catch (error) {
       logRouteError('Error fetching ticket', error, req);
-      res.status(500).json({ message: "Failed to fetch ticket" });
+      return res.status(500).json({ message: "Failed to fetch ticket" });
     }
   });
 
@@ -14097,10 +14097,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('[SupportTicket] Failed to notify agents of new ticket:', notifyErr);
       }
 
-      res.status(201).json(ticket);
+      return res.status(201).json(ticket);
     } catch (error) {
       logRouteError('Error creating ticket', error, req);
-      res.status(500).json({ message: "Failed to create ticket" });
+      return res.status(500).json({ message: "Failed to create ticket" });
     }
   });
 
@@ -14116,7 +14116,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
@@ -14125,10 +14125,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateSupportTicketStatus(id, status);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating ticket status', error, req);
-      res.status(500).json({ message: "Failed to update ticket status" });
+      return res.status(500).json({ message: "Failed to update ticket status" });
     }
   });
 
@@ -14139,13 +14139,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteSupportTicket(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting ticket', error, req);
-      res.status(500).json({ message: "Failed to delete ticket" });
+      return res.status(500).json({ message: "Failed to delete ticket" });
     }
   });
 
@@ -14160,7 +14160,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(ticketId);
       
@@ -14182,10 +14182,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const readerRole = isAdmin ? 'AGENT' : 'CUSTOMER';
       await storage.markSupportChatMessagesAsRead(ticketId, readerRole);
       
-      res.json(messages);
+      return res.json(messages);
     } catch (error) {
       logRouteError('Error fetching chat messages', error, req);
-      res.status(500).json({ message: "Failed to fetch messages" });
+      return res.status(500).json({ message: "Failed to fetch messages" });
     }
   });
 
@@ -14196,7 +14196,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: "Invalid ID" });
       const ticket = await storage.getSupportTicket(ticketId);
       
@@ -14267,10 +14267,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      res.status(201).json(message);
+      return res.status(201).json(message);
     } catch (error) {
       logRouteError('Error sending chat message', error, req);
-      res.status(500).json({ message: "Failed to send message" });
+      return res.status(500).json({ message: "Failed to send message" });
     }
   });
 
@@ -14289,10 +14289,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const articles = await storage.getKnowledgeBaseArticles(category as string, true);
-      res.json(articles);
+      return res.json(articles);
     } catch (error) {
       logRouteError('Error fetching knowledge base articles', error, req);
-      res.status(500).json({ message: "Failed to fetch articles" });
+      return res.status(500).json({ message: "Failed to fetch articles" });
     }
   });
 
@@ -14305,17 +14305,17 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { category } = req.query;
       const articles = await storage.getKnowledgeBaseArticles(category as string, false);
-      res.json(articles);
+      return res.json(articles);
     } catch (error) {
       logRouteError('Error fetching all articles', error, req);
-      res.status(500).json({ message: "Failed to fetch articles" });
+      return res.status(500).json({ message: "Failed to fetch articles" });
     }
   });
 
   // Get a specific article
   app.get("/api/knowledge-base/articles/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const article = await storage.getKnowledgeBaseArticle(id);
       
@@ -14326,10 +14326,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Increment view count
       await storage.incrementArticleViewCount(id);
       
-      res.json(article);
+      return res.json(article);
     } catch (error) {
       logRouteError('Error fetching article', error, req);
-      res.status(500).json({ message: "Failed to fetch article" });
+      return res.status(500).json({ message: "Failed to fetch article" });
     }
   });
 
@@ -14346,10 +14346,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       };
       
       const article = await storage.createKnowledgeBaseArticle(articleData);
-      res.status(201).json(article);
+      return res.status(201).json(article);
     } catch (error) {
       logRouteError('Error creating article', error, req);
-      res.status(500).json({ message: "Failed to create article" });
+      return res.status(500).json({ message: "Failed to create article" });
     }
   });
 
@@ -14360,20 +14360,20 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteKnowledgeBaseArticle(id);
-      res.status(204).send();
+      return res.status(204).send();
     } catch (error) {
       logRouteError('Error deleting article', error, req);
-      res.status(500).json({ message: "Failed to delete article" });
+      return res.status(500).json({ message: "Failed to delete article" });
     }
   });
 
   // Rate article helpfulness
   app.post("/api/knowledge-base/articles/:id/helpful", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { helpful } = req.body;
       
@@ -14407,10 +14407,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('[KBRating] Failed to notify agents of article rating:', notifyErr);
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error rating article', error, req);
-      res.status(500).json({ message: "Failed to rate article" });
+      return res.status(500).json({ message: "Failed to rate article" });
     }
   });
 
@@ -15156,7 +15156,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       syncManager.syncOrderCreated(order);
 
-      res.json({ 
+      return res.json({ 
         order,
         groupOrderToken: groupOrderToken,
         poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
@@ -15195,14 +15195,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
       logRouteError('Error creating order', error, req);
-      res.status(500).json({ error: 'Failed to create order' });
+      return res.status(500).json({ error: 'Failed to create order' });
     }
   });
 
   // Check wallet balance before paying for an order (consumer orders are wallet-only)
   app.post('/api/orders/:orderId/payment-intent', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
       const order = await storage.getOrder(orderId);
@@ -15217,7 +15217,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const availableBalance = await storage.getUserAvailableBalance(req.user!.id);
       const orderTotal = parseFloat(order.totalAmount || '0');
 
-      res.json({
+      return res.json({
         walletBalance: availableBalance,
         orderTotal,
         sufficient: availableBalance >= orderTotal,
@@ -15225,18 +15225,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error checking wallet balance for order', error, req);
-      res.status(500).json({ error: 'Failed to check wallet balance' });
+      return res.status(500).json({ error: 'Failed to check wallet balance' });
     }
   });
 
   // Pay for order — deducts from consumer's inWallet balance (wallet-only for consumers)
   app.post('/api/orders/:orderId/confirm-payment', authMiddleware, async (req, res) => {
-    const lockKey = `confirm-payment-${req.params.orderId}`;
+    const lockKey = `confirm-payment-${req.params.orderId as string}`;
     if (!acquirePaymentLock(lockKey)) {
       return res.status(429).json({ error: 'Payment confirmation already in progress' });
     }
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
       const order = await storage.getOrder(orderId);
@@ -15310,7 +15310,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         String(order.totalAmount || '0')
       ).catch(err => logger.error('Failed to send wallet payment confirmation push:', err));
 
-      res.json({
+      return res.json({
         success: true,
         order: await storage.getOrder(order.id)
       });
@@ -15324,7 +15324,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
       logRouteError('Error confirming order payment', error, req);
-      res.status(500).json({ error: 'Failed to process payment' });
+      return res.status(500).json({ error: 'Failed to process payment' });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -15400,17 +15400,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({ order });
+      return res.json({ order });
     } catch (error) {
       logRouteError('Error joining group order', error, req);
-      res.status(500).json({ error: 'Failed to join group order' });
+      return res.status(500).json({ error: 'Failed to join group order' });
     }
   });
 
   // Get group order details
   app.get('/api/orders/group/:token', async (req, res) => {
     try {
-      const { token } = req.params;
+      const { token } = req.params as Record<string, string>;
       
       const mainOrder = await storage.getOrderByGroupToken(token);
       if (!mainOrder) {
@@ -15420,7 +15420,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const members = await storage.getGroupOrderMembers(mainOrder.id);
       const business = await storage.getBusiness(mainOrder.businessId);
 
-      res.json({
+      return res.json({
         mainOrder,
         members,
         business,
@@ -15428,7 +15428,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching group order', error, req);
-      res.status(500).json({ error: 'Failed to fetch group order details' });
+      return res.status(500).json({ error: 'Failed to fetch group order details' });
     }
   });
 
@@ -15436,10 +15436,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/orders', authMiddleware, async (req, res) => {
     try {
       const orders = await storage.getUserOrders(req.user!.id);
-      res.json(orders);
+      return res.json(orders);
     } catch (error) {
       logRouteError('Error fetching user orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch orders' });
+      return res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
 
@@ -15447,16 +15447,16 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/orders/my', authMiddleware, async (req, res) => {
     try {
       const orders = await storage.getUserOrders(req.user!.id);
-      res.json(orders);
+      return res.json(orders);
     } catch (error) {
       logRouteError('Error fetching user orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch orders' });
+      return res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
 
   app.get('/api/orders/:orderId', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
       const order = await storage.getOrder(orderId);
@@ -15484,17 +15484,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }
 
-      res.json({ ...order, deliveryInfo });
+      return res.json({ ...order, deliveryInfo });
     } catch (error) {
       logRouteError('Error fetching order', error, req);
-      res.status(500).json({ error: 'Failed to fetch order' });
+      return res.status(500).json({ error: 'Failed to fetch order' });
     }
   });
 
   // Receipt data for a specific order (consumer + ADMIN/SUPERADMIN only)
   app.get('/api/orders/:orderId/receipt', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
 
       const order = await storage.getOrder(orderId);
@@ -15528,7 +15528,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const discountAmount = Math.max(0, parseFloat((expectedTotal - totalAmount).toFixed(2)));
       const promoCode: string | null = (order as any).promoCode || null;
 
-      res.json({
+      return res.json({
         orderId: order.id,
         orderNumber: (order as any).orderNumber || `#${orderId}`,
         status: (order as any).status,
@@ -15559,14 +15559,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching order receipt', error, req);
-      res.status(500).json({ error: 'Failed to fetch receipt' });
+      return res.status(500).json({ error: 'Failed to fetch receipt' });
     }
   });
 
   // Get messages for a specific order (customer view)
   app.get('/api/orders/:orderId/messages', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
       const order = await storage.getOrder(orderId);
       
@@ -15580,10 +15580,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const messages = await storage.getMessagesByOrder(orderId);
-      res.json(messages);
+      return res.json(messages);
     } catch (error) {
       logRouteError('Error fetching order messages', error, req);
-      res.status(500).json({ error: 'Failed to fetch order messages' });
+      return res.status(500).json({ error: 'Failed to fetch order messages' });
     }
   });
 
@@ -15593,17 +15593,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       const messages = await storage.getMessagesByRecipient(req.user!.id);
       // Filter for unread order-related messages
       const unreadOrderMessages = messages.filter(m => m.orderId && !m.isRead);
-      res.json(unreadOrderMessages);
+      return res.json(unreadOrderMessages);
     } catch (error) {
       logRouteError('Error fetching unread order notifications', error, req);
-      res.status(500).json({ error: 'Failed to fetch notifications' });
+      return res.status(500).json({ error: 'Failed to fetch notifications' });
     }
   });
 
   // Mark order message as read
   app.patch('/api/orders/messages/:messageId/read', authMiddleware, async (req, res) => {
     try {
-      const messageId = parseInt(req.params.messageId);
+      const messageId = parseInt(req.params.messageId as string);
       if (isNaN(messageId)) return res.status(400).json({ error: 'Invalid message ID' });
       
       // Get the message to verify ownership
@@ -15615,17 +15615,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       await storage.markMessageAsRead(messageId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error marking message as read', error, req);
-      res.status(500).json({ error: 'Failed to mark message as read' });
+      return res.status(500).json({ error: 'Failed to mark message as read' });
     }
   });
 
   // Get business orders (orders received by the business)
   app.get('/api/business/orders/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -15637,16 +15637,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Get all orders for this business
       const orders = await storage.getOrdersByBusinessId(businessId);
-      res.json(orders);
+      return res.json(orders);
     } catch (error) {
       logRouteError('Error fetching business orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch business orders' });
+      return res.status(500).json({ error: 'Failed to fetch business orders' });
     }
   });
 
   app.get('/api/business/export/csv/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
 
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -15754,16 +15754,16 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
       }
 
-      res.end();
+      return res.end();
     } catch (error: any) {
       logRouteError('Error generating business CSV export', error, req);
-      res.status(500).json({ error: 'Failed to generate CSV' });
+      return res.status(500).json({ error: 'Failed to generate CSV' });
     }
   });
 
   app.get('/api/business/export/pdf/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
 
       const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -15902,10 +15902,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const filename = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${(from || 'all') as string}.pdf`;
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.send(pdfBuffer);
+      return res.send(pdfBuffer);
     } catch (error: any) {
       logRouteError('Error generating business PDF export', error, req);
-      res.status(500).json({ error: 'Failed to generate PDF' });
+      return res.status(500).json({ error: 'Failed to generate PDF' });
     }
   });
 
@@ -15943,10 +15943,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         messageType: 'TEXT',
       });
       
-      res.json({ success: true, message });
+      return res.json({ success: true, message });
     } catch (error) {
       logRouteError('Error sending order message', error, req);
-      res.status(500).json({ error: 'Failed to send message' });
+      return res.status(500).json({ error: 'Failed to send message' });
     }
   });
 
@@ -15976,7 +15976,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         favoriteBusinesses: favorites.length
       };
       
-      res.json({
+      return res.json({
         recentOrders,
         upcomingEvents,
         favorites: favorites.slice(0, 5),
@@ -15984,7 +15984,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching dashboard overview', error, req);
-      res.status(500).json({ error: 'Failed to fetch dashboard data' });
+      return res.status(500).json({ error: 'Failed to fetch dashboard data' });
     }
   });
 
@@ -16002,10 +16002,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const business = await storage.getBusiness(businessAccount.businessId);
         return res.json([{ ...businessAccount, business }]);
       }
-      res.json([]);
+      return res.json([]);
     } catch (error) {
       logRouteError('Error fetching business accounts', error, req);
-      res.status(500).json({ error: 'Failed to fetch business accounts' });
+      return res.status(500).json({ error: 'Failed to fetch business accounts' });
     }
   });
 
@@ -16056,13 +16056,13 @@ The image must be print-ready and commercially polished. Do not include any spel
     const sellerMap = new Map(sellers.map(s => [s.id, s]));
     return items.map(item => ({
       ...item,
-      seller: sellerMap.get(item.userId) || null,
+      seller: sellerMap.get((item as any).userId) || null,
     }));
   }
 
   // Trading options — categories and conditions (server-side source of truth)
   app.get('/api/trading/options', async (req, res) => {
-    res.json({
+    return res.json({
       categories: [
         "Electronics", "Clothing", "Furniture", "Sports", "Books",
         "Toys", "Vehicles", "Home & Garden", "Art", "Other"
@@ -16111,10 +16111,10 @@ The image must be print-ready and commercially polished. Do not include any spel
             (item.description || '').toLowerCase().includes(searchTerm)
           )
         : enriched;
-      res.json(results);
+      return res.json(results);
     } catch (error) {
       logRouteError('Error fetching trading items', error, req);
-      res.status(500).json({ error: 'Failed to fetch trading items' });
+      return res.status(500).json({ error: 'Failed to fetch trading items' });
     }
   });
 
@@ -16123,32 +16123,32 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
       const items = await storage.getTradingItems(userId);
       const enriched = await enrichTradingItemsWithSeller(items);
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching user trading items', error, req);
-      res.status(500).json({ error: 'Failed to fetch trading items' });
+      return res.status(500).json({ error: 'Failed to fetch trading items' });
     }
   });
 
   app.get('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getTradingItem(id);
       if (!item) {
         return res.status(404).json({ error: 'Trading item not found' });
       }
-      res.json(item);
+      return res.json(item);
     } catch (error) {
       logRouteError('Error fetching trading item', error, req);
-      res.status(500).json({ error: 'Failed to fetch trading item' });
+      return res.status(500).json({ error: 'Failed to fetch trading item' });
     }
   });
 
   // Record a view: always increments total viewCount; uniqueViewerCount only increments once per user
   app.post('/api/trading/items/:id/view', authMiddleware, async (req, res) => {
     if (!req.user) return res.json({ recorded: false });
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
     try {
       // Always increment total view count
@@ -16167,10 +16167,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           );
         }
       } catch { /* Firestore optional */ }
-      res.json({ recorded: true, isNewUniqueViewer });
+      return res.json({ recorded: true, isNewUniqueViewer });
     } catch (error) {
       logRouteError('Error recording trading item view', error, req);
-      res.status(500).json({ error: 'Failed to record view' });
+      return res.status(500).json({ error: 'Failed to record view' });
     }
   });
 
@@ -16213,16 +16213,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         expiresAt: expiresAt ? new Date(expiresAt) : null
       });
 
-      res.status(201).json(newItem);
+      return res.status(201).json(newItem);
     } catch (error) {
       logRouteError('Error creating trading item', error, req);
-      res.status(500).json({ error: 'Failed to create trading item' });
+      return res.status(500).json({ error: 'Failed to create trading item' });
     }
   });
 
   app.patch('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const item = await storage.getTradingItem(id);
@@ -16270,16 +16270,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         ...(expiresAt !== undefined && { expiresAt: expiresAt ? new Date(expiresAt) : null })
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating trading item', error, req);
-      res.status(500).json({ error: 'Failed to update trading item' });
+      return res.status(500).json({ error: 'Failed to update trading item' });
     }
   });
 
   app.delete('/api/trading/items/:id', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const item = await storage.getTradingItem(id);
@@ -16293,16 +16293,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteTradingItem(id);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting trading item', error, req);
-      res.status(500).json({ error: 'Failed to delete trading item' });
+      return res.status(500).json({ error: 'Failed to delete trading item' });
     }
   });
 
   app.post('/api/trading/items/:id/interest', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const buyerUserId = req.user!.id;
       const item = await storage.getTradingItem(id);
@@ -16310,7 +16310,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!item) {
         return res.status(404).json({ error: 'Trading item not found' });
       }
-      if (item.userId === buyerUserId) {
+      if ((item as any).userId === buyerUserId) {
         return res.status(400).json({ error: 'Cannot express interest in your own listing' });
       }
       if (item.status !== 'ACTIVE') {
@@ -16328,17 +16328,17 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const newMessage = await storage.createMessage({
         senderId: buyerUserId,
-        recipientId: item.userId,
+        recipientId: (item as any).userId,
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
         metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_INTEREST' }
       });
 
-      await ensureTradingConversation(buyerUserId, item.userId, newMessage.id);
+      await ensureTradingConversation(buyerUserId, (item as any).userId, newMessage.id);
 
       await storage.createUserNotification({
-        userId: item.userId,
+        userId: (item as any).userId,
         senderName: buyerName,
         type: 'social',
         details: `${buyerName} is interested in "${item.title}"`,
@@ -16348,7 +16348,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       sendNewMessageNotification(
-        item.userId,
+        (item as any).userId,
         buyerName,
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
@@ -16367,22 +16367,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       } catch { /* Firestore optional */ }
 
-      res.json({ success: true, conversationStarted: true, recipientId: item.userId });
+      return res.json({ success: true, conversationStarted: true, recipientId: (item as any).userId });
     } catch (error) {
       logRouteError('Error expressing interest', error, req);
-      res.status(500).json({ error: 'Failed to express interest' });
+      return res.status(500).json({ error: 'Failed to express interest' });
     }
   });
 
   app.post('/api/trading/items/:id/buy', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const buyerUserId = req.user!.id;
       const item = await storage.getTradingItem(id);
 
       if (!item) return res.status(404).json({ error: 'Trading item not found' });
-      if (item.userId === buyerUserId) return res.status(400).json({ error: 'Cannot buy your own listing' });
+      if ((item as any).userId === buyerUserId) return res.status(400).json({ error: 'Cannot buy your own listing' });
       if (item.status !== 'ACTIVE') return res.status(400).json({ error: 'Item is not available for purchase' });
       if (item.isFree) return res.status(400).json({ error: 'Free items cannot be purchased with wallet — use interest instead' });
 
@@ -16450,17 +16450,17 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const buyMsg = await storage.createMessage({
         senderId: buyerUserId,
-        recipientId: item.userId,
+        recipientId: (item as any).userId,
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
         metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_BUY' }
       });
 
-      await ensureTradingConversation(buyerUserId, item.userId, buyMsg.id);
+      await ensureTradingConversation(buyerUserId, (item as any).userId, buyMsg.id);
 
       await storage.createUserNotification({
-        userId: item.userId,
+        userId: (item as any).userId,
         senderName: result.buyerName,
         type: 'payment',
         details: `${result.buyerName} committed to buy "${item.title}" for ${priceText}. Funds are in escrow.`,
@@ -16470,13 +16470,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       sendNewMessageNotification(
-        item.userId,
+        (item as any).userId,
         result.buyerName,
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading purchase push:', err));
 
-      res.json({ success: true, holdId: result.holdId, status: 'RESERVED', sellerId: item.userId });
+      return res.json({ success: true, holdId: result.holdId, status: 'RESERVED', sellerId: (item as any).userId });
     } catch (error: unknown) {
       if (error instanceof Error) {
         if (error.message === 'ITEM_NOT_AVAILABLE') return res.status(409).json({ error: 'Item was already reserved by another buyer' });
@@ -16484,13 +16484,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (error.message === 'BUYER_NOT_FOUND') return res.status(400).json({ error: 'Buyer account not found' });
       }
       logRouteError('Error buying trading item', error, req);
-      res.status(500).json({ error: 'Failed to process purchase' });
+      return res.status(500).json({ error: 'Failed to process purchase' });
     }
   });
 
   app.post('/api/trading/items/:id/confirm-handoff', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
@@ -16608,7 +16608,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         sendNotificationToUser(otherUserId, 'Confirm Handoff', `The ${confirmerName.toLowerCase()} confirmed for "${result.itemTitle}". Your turn!`, '/trading').catch(() => {});
       }
 
-      res.json({
+      return res.json({
         success: true,
         buyerConfirmed: result.buyerConfirmed,
         sellerConfirmed: result.sellerConfirmed,
@@ -16627,13 +16627,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (error.message === 'BUYER_INSUFFICIENT_FUNDS') return res.status(400).json({ error: 'Buyer has insufficient funds to complete this transaction' });
       }
       logRouteError('Error confirming handoff', error, req);
-      res.status(500).json({ error: 'Failed to confirm handoff' });
+      return res.status(500).json({ error: 'Failed to confirm handoff' });
     }
   });
 
   app.post('/api/trading/items/:id/cancel-purchase', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
 
@@ -16693,7 +16693,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       sendNotificationToUser(result.otherUserId, 'Purchase Cancelled', `"${result.itemTitle}" purchase was cancelled`, '/trading').catch(() => {});
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: unknown) {
       if (error instanceof Error) {
         if (error.message === 'NOT_FOUND') return res.status(404).json({ error: 'Trading item not found' });
@@ -16702,21 +16702,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (error.message === 'CONFIRMATION_EXISTS') return res.status(400).json({ error: 'Cannot cancel after a confirmation has been made. Contact support for disputes.' });
       }
       logRouteError('Error cancelling purchase', error, req);
-      res.status(500).json({ error: 'Failed to cancel purchase' });
+      return res.status(500).json({ error: 'Failed to cancel purchase' });
     }
   });
 
   app.get('/api/trading/items/:id/seller', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const item = await storage.getTradingItem(id);
       if (!item) return res.status(404).json({ error: 'Trading item not found' });
 
-      const seller = await storage.getUser(item.userId);
+      const seller = await storage.getUser((item as any).userId);
       if (!seller) return res.status(404).json({ error: 'Seller not found' });
 
-      res.json({
+      return res.json({
         id: seller.id,
         username: seller.username,
         displayName: seller.displayName,
@@ -16725,7 +16725,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching seller profile', error, req);
-      res.status(500).json({ error: 'Failed to fetch seller' });
+      return res.status(500).json({ error: 'Failed to fetch seller' });
     }
   });
 
@@ -16737,10 +16737,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const listings = conditions.length > 0
         ? await db.select().from(rentalListings).where(and(...conditions))
         : await db.select().from(rentalListings);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching rentals', error, req);
-      res.status(500).json({ message: "Failed to fetch rentals" });
+      return res.status(500).json({ message: "Failed to fetch rentals" });
     }
   });
 
@@ -16752,10 +16752,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const listings = conditions.length > 0
         ? await db.select().from(tourListings).where(and(...conditions))
         : await db.select().from(tourListings);
-      res.json(listings);
+      return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching tours', error, req);
-      res.status(500).json({ message: "Failed to fetch tours" });
+      return res.status(500).json({ message: "Failed to fetch tours" });
     }
   });
 
@@ -16767,10 +16767,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.json(gifts);
       }
       const allGifts = await db.select().from(giftOrders);
-      res.json(allGifts);
+      return res.json(allGifts);
     } catch (error) {
       logRouteError('Error fetching gift cards', error, req);
-      res.status(500).json({ message: "Failed to fetch gift cards" });
+      return res.status(500).json({ message: "Failed to fetch gift cards" });
     }
   });
 
@@ -16863,10 +16863,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         } catch (e) {}
       }
 
-      res.json({ success: true, giftCard: card });
+      return res.json({ success: true, giftCard: card });
     } catch (error) {
       logRouteError('Error purchasing gift card', error, req);
-      res.status(500).json({ message: "Failed to purchase gift card" });
+      return res.status(500).json({ message: "Failed to purchase gift card" });
     }
   });
 
@@ -16903,7 +16903,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const balance = parseFloat(card.balance);
-      res.json({
+      return res.json({
         valid: true,
         giftCardId: card.id,
         code: card.code,
@@ -16913,7 +16913,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error validating gift card', error, req);
-      res.status(500).json({ valid: false, message: "Failed to validate gift card" });
+      return res.status(500).json({ valid: false, message: "Failed to validate gift card" });
     }
   });
 
@@ -16963,7 +16963,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         balanceAfter: newBalance,
       });
 
-      res.json({
+      return res.json({
         success: true,
         amountRedeemed: redeemAmount,
         remainingBalance: parseFloat(newBalance),
@@ -16971,7 +16971,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error redeeming gift card', error, req);
-      res.status(500).json({ message: "Failed to redeem gift card" });
+      return res.status(500).json({ message: "Failed to redeem gift card" });
     }
   });
 
@@ -16996,16 +16996,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching my gift cards', error, req);
-      res.status(500).json({ message: "Failed to fetch gift cards" });
+      return res.status(500).json({ message: "Failed to fetch gift cards" });
     }
   });
 
   app.get('/api/gift-cards/business/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) {
         return res.status(400).json({ message: "Invalid business ID" });
       }
@@ -17032,10 +17032,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching business gift cards', error, req);
-      res.status(500).json({ message: "Failed to fetch business gift cards" });
+      return res.status(500).json({ message: "Failed to fetch business gift cards" });
     }
   });
 
@@ -17131,19 +17131,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       } catch {}
 
-      res.json({ success: true, giftCard: card });
+      return res.json({ success: true, giftCard: card });
     } catch (error: any) {
       if (error?.message === 'INSUFFICIENT_BALANCE') {
         return res.status(400).json({ message: 'Insufficient wallet balance.' });
       }
       logRouteError('Error sending gift card', error, req);
-      res.status(500).json({ message: 'Failed to send gift card' });
+      return res.status(500).json({ message: 'Failed to send gift card' });
     }
   });
 
   app.post('/api/gift-cards/:id/accept', authMiddleware, async (req, res) => {
     try {
-      const cardId = parseInt(req.params.id);
+      const cardId = parseInt(req.params.id as string);
       const userId = req.user!.id;
       if (isNaN(cardId)) return res.status(400).json({ message: 'Invalid card ID.' });
 
@@ -17166,16 +17166,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       } catch {}
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error accepting gift card', error, req);
-      res.status(500).json({ message: 'Failed to accept gift card' });
+      return res.status(500).json({ message: 'Failed to accept gift card' });
     }
   });
 
   app.post('/api/gift-cards/:id/decline', authMiddleware, async (req, res) => {
     try {
-      const cardId = parseInt(req.params.id);
+      const cardId = parseInt(req.params.id as string);
       const userId = req.user!.id;
       if (isNaN(cardId)) return res.status(400).json({ message: 'Invalid card ID.' });
 
@@ -17217,10 +17217,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       } catch {}
 
-      res.json({ success: true, refunded: true });
+      return res.json({ success: true, refunded: true });
     } catch (error) {
       logRouteError('Error declining gift card', error, req);
-      res.status(500).json({ message: 'Failed to decline gift card' });
+      return res.status(500).json({ message: 'Failed to decline gift card' });
     }
   });
 
@@ -17229,14 +17229,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       const allListings = await db.select().from(rentalListings);
       const userId = req.user!.id;
       const userBookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId));
-      res.json({
+      return res.json({
         listings: allListings,
         active: userBookings.filter((b: any) => b.status === 'ACTIVE' || b.status === 'CONFIRMED'),
         requests: userBookings.filter((b: any) => b.status === 'PENDING')
       });
     } catch (error) {
       logRouteError('Error fetching rental listings', error, req);
-      res.status(500).json({ error: 'Failed to fetch rental listings' });
+      return res.status(500).json({ error: 'Failed to fetch rental listings' });
     }
   });
 
@@ -17299,17 +17299,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
       
-      res.json(enrichedBookings);
+      return res.json(enrichedBookings);
     } catch (error) {
       logRouteError('Error fetching bookings', error, req);
-      res.status(500).json({ error: 'Failed to fetch bookings' });
+      return res.status(500).json({ error: 'Failed to fetch bookings' });
     }
   });
 
   // Business Challenges API - For My Challenges tab in business dashboard
   app.get('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
@@ -17328,16 +17328,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         const [commentResult] = await db.select({ count: count() }).from(challengeComments).where(eq(challengeComments.challengeId, c.id));
         return { ...c, likeCount: likeResult?.count || 0, commentCount: commentResult?.count || 0 };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching business challenges', error, req);
-      res.status(500).json({ error: 'Failed to fetch business challenges' });
+      return res.status(500).json({ error: 'Failed to fetch business challenges' });
     }
   });
 
   app.post('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
@@ -17370,7 +17370,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!validationResult.success) {
         return res.status(400).json({ 
           error: 'Invalid challenge data', 
-          details: validationResult.error.errors 
+          details: validationResult.error.issues 
         });
       }
 
@@ -17392,16 +17392,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         steps.push(step);
       }
 
-      res.status(201).json({ ...challenge, steps });
+      return res.status(201).json({ ...challenge, steps });
     } catch (error) {
       logRouteError('Error creating business challenge', error, req);
-      res.status(500).json({ error: 'Failed to create challenge' });
+      return res.status(500).json({ error: 'Failed to create challenge' });
     }
   });
 
   app.get('/api/challenges/:id/participants', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       
@@ -17438,10 +17438,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedParticipants);
+      return res.json(enrichedParticipants);
     } catch (error) {
       logRouteError('Error fetching challenge participants', error, req);
-      res.status(500).json({ error: 'Failed to fetch participants' });
+      return res.status(500).json({ error: 'Failed to fetch participants' });
     }
   });
 
@@ -17449,10 +17449,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/challenges/active', async (req, res) => {
     try {
       const challenges = await storage.getChallenges('ACTIVE');
-      res.json(challenges);
+      return res.json(challenges);
     } catch (error) {
       logRouteError('Error fetching active challenges', error, req);
-      res.status(500).json({ error: 'Failed to fetch challenges' });
+      return res.status(500).json({ error: 'Failed to fetch challenges' });
     }
   });
 
@@ -17514,10 +17514,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           };
         }));
 
-      res.json(enriched.filter(Boolean));
+      return res.json(enriched.filter(Boolean));
     } catch (error) {
       logRouteError('Error fetching user challenges', error, req);
-      res.status(500).json({ error: 'Failed to fetch your challenges' });
+      return res.status(500).json({ error: 'Failed to fetch your challenges' });
     }
   });
 
@@ -17540,25 +17540,25 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.json(challenges);
       }
       const challenges = await storage.getChallenges(status, type);
-      res.json(challenges);
+      return res.json(challenges);
     } catch (error) {
       logRouteError('Error fetching challenges', error, req);
-      res.status(500).json({ error: 'Failed to fetch challenges' });
+      return res.status(500).json({ error: 'Failed to fetch challenges' });
     }
   });
 
   app.get('/api/challenges/:id', async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const challenge = await storage.getChallenge(id);
       if (!challenge) {
         return res.status(404).json({ error: 'Challenge not found' });
       }
-      res.json(challenge);
+      return res.json(challenge);
     } catch (error) {
       logRouteError('Error fetching challenge', error, req);
-      res.status(500).json({ error: 'Failed to fetch challenge' });
+      return res.status(500).json({ error: 'Failed to fetch challenge' });
     }
   });
 
@@ -17590,15 +17590,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!validationResult.success) {
         return res.status(400).json({ 
           error: 'Invalid challenge data', 
-          details: validationResult.error.errors 
+          details: validationResult.error.issues 
         });
       }
 
       const challenge = await storage.createChallenge(validationResult.data);
-      res.status(201).json(challenge);
+      return res.status(201).json(challenge);
     } catch (error) {
       logRouteError('Error creating challenge', error, req);
-      res.status(500).json({ error: 'Failed to create challenge' });
+      return res.status(500).json({ error: 'Failed to create challenge' });
     }
   });
 
@@ -17607,24 +17607,24 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const notifications = await db.select().from(userNotifications).where(eq(userNotifications.userId, userId));
-      res.json(notifications);
+      return res.json(notifications);
     } catch (error) {
       logRouteError('Error fetching notifications', error, req);
-      res.status(500).json({ error: 'Failed to fetch notifications' });
+      return res.status(500).json({ error: 'Failed to fetch notifications' });
     }
   });
 
   // Mark notification as read
   app.post('/api/notifications/:id/read', authMiddleware, async (req, res) => {
     try {
-      const notificationId = parseInt(req.params.id);
+      const notificationId = parseInt(req.params.id as string);
       if (isNaN(notificationId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       await db.update(userNotifications).set({ isRead: true }).where(and(eq(userNotifications.id, notificationId), eq(userNotifications.userId, userId)));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error marking notification as read', error, req);
-      res.status(500).json({ error: 'Failed to mark notification as read' });
+      return res.status(500).json({ error: 'Failed to mark notification as read' });
     }
   });
 
@@ -17636,7 +17636,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     for (const id of ids) {
       result[id] = onlineUserIds.has(id);
     }
-    res.json(result);
+    return res.json(result);
   });
 
   app.get('/api/messages', authMiddleware, async (req, res) => {
@@ -17670,7 +17670,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               isRead: false
             });
             
-            res.json([{
+            return res.json([{
               ...welcomeMessage,
               senderName: "inBonaire",
               businessName: "inBonaire",
@@ -17680,7 +17680,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           } catch (welcomeErr) {
             logRouteError('Failed to create welcome message, returning empty inbox', welcomeErr, req);
             // Graceful fallback: return empty list so user can still start a conversation
-            res.json([]);
+            return res.json([]);
           }
           return;
         }
@@ -17695,10 +17695,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         priority: "normal"
       }));
       
-      res.json(formattedMessages);
+      return res.json(formattedMessages);
     } catch (error) {
       logRouteError('Error fetching messages', error, req);
-      res.status(500).json({ error: 'Failed to fetch messages' });
+      return res.status(500).json({ error: 'Failed to fetch messages' });
     }
   });
 
@@ -17746,10 +17746,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         ).catch(err => logger.error('Failed to send message push notification:', err));
       }
       
-      res.json({ success: true, message: newMessage });
+      return res.json({ success: true, message: newMessage });
     } catch (error) {
       logRouteError('Error sending message', error, req);
-      res.status(500).json({ error: 'Failed to send message' });
+      return res.status(500).json({ error: 'Failed to send message' });
     }
   });
 
@@ -17759,9 +17759,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       const key = `linked_bank_account_${userId}`;
       const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, key)).limit(1);
       if (!rows[0]) return res.json(null);
-      res.json(JSON.parse(rows[0].value));
+      return res.json(JSON.parse(rows[0].value));
     } catch {
-      res.json(null);
+      return res.json(null);
     }
   });
 
@@ -17782,10 +17782,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       await db.insert(platformConfig)
         .values({ key, value: JSON.stringify(record) })
         .onConflictDoUpdate({ target: platformConfig.key, set: { value: JSON.stringify(record), updatedAt: new Date() } });
-      res.json(record);
+      return res.json(record);
     } catch (e) {
       logger.error('link-bank error', e);
-      res.status(500).json({ error: 'Failed to link bank account' });
+      return res.status(500).json({ error: 'Failed to link bank account' });
     }
   });
 
@@ -17794,10 +17794,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
       const key = `linked_bank_account_${userId}`;
       await db.delete(platformConfig).where(eq(platformConfig.key, key));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (e) {
       logger.error('unlink-bank error', e);
-      res.status(500).json({ error: 'Failed to unlink bank account' });
+      return res.status(500).json({ error: 'Failed to unlink bank account' });
     }
   });
 
@@ -17864,10 +17864,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         `/chat?userId=${req.user!.id}`
       ).catch(err => logger.error('Failed to send image message push notification:', err));
 
-      res.json({ success: true, message: newMessage });
+      return res.json({ success: true, message: newMessage });
     } catch (error) {
       logRouteError('Error sending image message', error, req);
-      res.status(500).json({ error: 'Failed to send image message' });
+      return res.status(500).json({ error: 'Failed to send image message' });
     }
   });
 
@@ -17938,10 +17938,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         `/chat?userId=${req.user!.id}`
       ).catch(err => logger.error('Failed to send voice message push notification:', err));
 
-      res.json({ success: true, message: newMessage });
+      return res.json({ success: true, message: newMessage });
     } catch (error) {
       logRouteError('Error sending voice message', error, req);
-      res.status(500).json({ error: 'Failed to send voice message' });
+      return res.status(500).json({ error: 'Failed to send voice message' });
     }
   });
 
@@ -17958,32 +17958,32 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       // Scope update to messages where the current user is the recipient (authz guard)
       await storage.markMessagesAsReadBatch(ids, userId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error batch-marking messages as read', error, req);
-      res.status(500).json({ error: 'Failed to mark messages as read' });
+      return res.status(500).json({ error: 'Failed to mark messages as read' });
     }
   });
 
   app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
     try {
-      const messageId = parseInt(req.params.id);
+      const messageId = parseInt(req.params.id as string);
       if (isNaN(messageId)) return res.status(400).json({ message: "Invalid ID" });
       
       // Update message status in database
       await storage.markMessageAsRead(messageId);
       
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error marking message as read', error, req);
-      res.status(500).json({ error: 'Failed to mark message as read' });
+      return res.status(500).json({ error: 'Failed to mark message as read' });
     }
   });
 
   app.delete('/api/messages/conversation/:recipientId', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const recipientId = parseInt(req.params.recipientId);
+      const recipientId = parseInt(req.params.recipientId as string);
       if (isNaN(recipientId)) return res.status(400).json({ error: 'Invalid recipient ID' });
 
       const conversationMessages = await db.select({ id: messages.id, metadata: messages.metadata }).from(messages).where(
@@ -18005,10 +18005,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).where(eq(messages.id, msg.id));
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error clearing conversation', error, req);
-      res.status(500).json({ error: 'Failed to clear conversation' });
+      return res.status(500).json({ error: 'Failed to clear conversation' });
     }
   });
 
@@ -18031,10 +18031,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const analytics = await storage.getPlatformAnalytics(start, end);
-      res.json(analytics);
+      return res.json(analytics);
     } catch (error) {
       logRouteError('Error fetching platform analytics', error, req);
-      res.status(500).json({ error: 'Failed to fetch platform analytics' });
+      return res.status(500).json({ error: 'Failed to fetch platform analytics' });
     }
   });
 
@@ -18054,10 +18054,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getBestsellersReport(start, end);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating bestsellers report', error, req);
-      res.status(500).json({ error: 'Failed to generate bestsellers report' });
+      return res.status(500).json({ error: 'Failed to generate bestsellers report' });
     }
   });
 
@@ -18071,10 +18071,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getTrendingProductsReport(itemLimit);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating trending products report', error, req);
-      res.status(500).json({ error: 'Failed to generate trending products report' });
+      return res.status(500).json({ error: 'Failed to generate trending products report' });
     }
   });
 
@@ -18099,10 +18099,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getMerchantPerformanceReport(start, end, merchantLimit);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating merchant performance report', error, req);
-      res.status(500).json({ error: 'Failed to generate merchant performance report' });
+      return res.status(500).json({ error: 'Failed to generate merchant performance report' });
     }
   });
 
@@ -18124,20 +18124,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const analytics = await storage.getPaymentAnalytics(start, end);
-      res.json(analytics);
+      return res.json(analytics);
     } catch (error) {
       logRouteError('Error fetching payment analytics', error, req);
-      res.status(500).json({ error: 'Failed to fetch payment analytics' });
+      return res.status(500).json({ error: 'Failed to fetch payment analytics' });
     }
   });
 
   app.get('/api/superadmin/analytics/payment-methods', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const report = await storage.getPaymentMethodBreakdown();
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating payment method breakdown', error, req);
-      res.status(500).json({ error: 'Failed to generate payment method breakdown' });
+      return res.status(500).json({ error: 'Failed to generate payment method breakdown' });
     }
   });
 
@@ -18156,10 +18156,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getSubscriptionRevenue(yearValue);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating subscription revenue report', error, req);
-      res.status(500).json({ error: 'Failed to generate subscription revenue report' });
+      return res.status(500).json({ error: 'Failed to generate subscription revenue report' });
     }
   });
 
@@ -18179,10 +18179,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getTransactionReport(start, end);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating transaction report', error, req);
-      res.status(500).json({ error: 'Failed to generate transaction report' });
+      return res.status(500).json({ error: 'Failed to generate transaction report' });
     }
   });
 
@@ -18208,15 +18208,15 @@ The image must be print-ready and commercially polished. Do not include any spel
     });
 
     // Log out the user
-    req.logout((err) => {
+    return req.logout((err) => {
       if (err) {
         logger.error("Error logging out during account deletion:", err);
       }
-      res.status(200).json({ message: "Account deletion process initiated" });
+      return res.status(200).json({ message: "Account deletion process initiated" });
     });
   } catch (error) {
     logRouteError('Error initiating account deletion', error, req);
-    res.status(500).json({ message: "Failed to initiate account deletion" });
+    return res.status(500).json({ message: "Failed to initiate account deletion" });
   }
 });
 
@@ -18248,10 +18248,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         score: 0,
       }).returning();
 
-      res.status(201).json(participation);
+      return res.status(201).json(participation);
     } catch (error) {
       logRouteError('Error joining challenge', error, req);
-      res.status(500).json({ message: "Failed to join challenge" });
+      return res.status(500).json({ message: "Failed to join challenge" });
     }
   });
 
@@ -18262,7 +18262,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
       const userId = req.user!.id;
 
@@ -18270,10 +18270,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .set({ status: 'WITHDRAWN', updatedAt: new Date() })
         .where(and(eq(challengeParticipations.challengeId, challengeId), eq(challengeParticipations.userId, userId)));
 
-      res.json({ success: true, message: "Successfully left the challenge" });
+      return res.json({ success: true, message: "Successfully left the challenge" });
     } catch (error) {
       logRouteError('Error leaving challenge', error, req);
-      res.status(500).json({ message: "Failed to leave challenge" });
+      return res.status(500).json({ message: "Failed to leave challenge" });
     }
   });
 
@@ -18284,7 +18284,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid challenge ID" });
       const userId = req.user!.id;
 
@@ -18311,10 +18311,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).returning();
       }
 
-      res.json({ success: true, message: "Successfully joined the challenge", participation });
+      return res.json({ success: true, message: "Successfully joined the challenge", participation });
     } catch (error) {
       logRouteError('Error joining challenge', error, req);
-      res.status(500).json({ message: "Failed to join challenge" });
+      return res.status(500).json({ message: "Failed to join challenge" });
     }
   });
 
@@ -18325,9 +18325,9 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
-      const stepId = parseInt(req.params.stepId);
+      const stepId = parseInt(req.params.stepId as string);
       if (isNaN(stepId)) return res.status(400).json({ message: "Invalid ID" });
       const { scannedQrData } = req.body;
       const userId = req.user!.id;
@@ -18516,7 +18516,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({ 
+      return res.json({ 
         success: true, 
         message: prizeResult ? "Challenge completed! Prize awarded!" : "Step completed successfully! Great progress!",
         progress,
@@ -18525,23 +18525,23 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error completing challenge step', error, req);
-      res.status(500).json({ message: "Failed to complete step" });
+      return res.status(500).json({ message: "Failed to complete step" });
     }
   });
 
   app.get("/api/challenges/:id/steps", async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [challenge] = await db.select().from(communityChallenges).where(eq(communityChallenges.id, challengeId));
       if (!challenge) {
         return res.status(404).json({ message: "Challenge not found" });
       }
       const steps = await db.select().from(challengeSteps).where(eq(challengeSteps.challengeId, challengeId)).orderBy(challengeSteps.stepNumber);
-      res.json(steps);
+      return res.json(steps);
     } catch (error) {
       logRouteError('Error fetching challenge steps', error, req);
-      res.status(500).json({ message: "Failed to fetch challenge steps" });
+      return res.status(500).json({ message: "Failed to fetch challenge steps" });
     }
   });
 
@@ -18552,25 +18552,25 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const participation = await storage.getChallengeParticipation(challengeId, userId);
       const progressRecords = await storage.getUserChallengeProgress(challengeId, userId);
       const completedSteps = progressRecords.map((p: any) => p.stepId);
       if (participation) {
-        res.json({
+        return res.json({
           ...participation,
           completedSteps,
           joinedAt: participation.createdAt,
           completedAt: participation.completedAt || null
         });
       } else {
-        res.json({ challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
+        return res.json({ challengeId, userId, completedSteps: [], joinedAt: null, completedAt: null });
       }
     } catch (error) {
       logRouteError('Error fetching challenge progress', error, req);
-      res.status(500).json({ message: "Failed to fetch progress" });
+      return res.status(500).json({ message: "Failed to fetch progress" });
     }
   });
 
@@ -18578,7 +18578,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/challenges/:id/comments', async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const comments = await db.select({
         id: challengeComments.id,
@@ -18597,16 +18597,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         .innerJoin(users, eq(challengeComments.userId, users.id))
         .where(eq(challengeComments.challengeId, challengeId))
         .orderBy(desc(challengeComments.createdAt));
-      res.json(comments);
+      return res.json(comments);
     } catch (error) {
       logRouteError('Error fetching challenge comments', error, req);
-      res.status(500).json({ error: 'Failed to fetch comments' });
+      return res.status(500).json({ error: 'Failed to fetch comments' });
     }
   });
 
   app.post('/api/challenges/:id/comments', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const { content } = req.body;
@@ -18631,7 +18631,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         content: content.trim(),
         isBusinessResponse,
       }).returning();
-      res.status(201).json({
+      return res.status(201).json({
         ...comment,
         username: user?.username || 'Unknown',
         fullName: user?.fullName || user?.username || 'Unknown',
@@ -18639,14 +18639,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error posting challenge comment', error, req);
-      res.status(500).json({ error: 'Failed to post comment' });
+      return res.status(500).json({ error: 'Failed to post comment' });
     }
   });
 
   app.delete('/api/challenges/:id/comments/:commentId', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
-      const commentId = parseInt(req.params.commentId);
+      const challengeId = parseInt(req.params.id as string);
+      const commentId = parseInt(req.params.commentId as string);
       if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const [comment] = await db.select().from(challengeComments).where(
@@ -18657,18 +18657,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'You can only delete your own comments' });
       }
       await db.delete(challengeComments).where(eq(challengeComments.id, commentId));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting challenge comment', error, req);
-      res.status(500).json({ error: 'Failed to delete comment' });
+      return res.status(500).json({ error: 'Failed to delete comment' });
     }
   });
 
   // Edit challenge comment (author only)
   app.put('/api/challenges/:id/comments/:commentId', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
-      const commentId = parseInt(req.params.commentId);
+      const challengeId = parseInt(req.params.id as string);
+      const commentId = parseInt(req.params.commentId as string);
       if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const { content } = req.body;
@@ -18696,17 +18696,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         .set({ content: content.trim(), isEdited: true, lastEditedAt: new Date(), updatedAt: new Date() })
         .where(eq(challengeComments.id, commentId))
         .returning();
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating challenge comment', error, req);
-      res.status(500).json({ error: 'Failed to update comment' });
+      return res.status(500).json({ error: 'Failed to update comment' });
     }
   });
 
   // Get edit history for a challenge comment (author only)
   app.get('/api/challenges/:id/comments/:commentId/edit-history', authMiddleware, async (req, res) => {
     try {
-      const commentId = parseInt(req.params.commentId);
+      const commentId = parseInt(req.params.commentId as string);
       if (isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
       const [comment] = await db.select().from(challengeComments).where(eq(challengeComments.id, commentId));
       if (!comment) return res.status(404).json({ error: 'Comment not found' });
@@ -18714,18 +18714,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       const history = await db.select().from(commentEditHistory)
         .where(and(eq(commentEditHistory.commentId, commentId), eq(commentEditHistory.source, 'challenge')))
         .orderBy(desc(commentEditHistory.editedAt));
-      res.json(history);
+      return res.json(history);
     } catch (error) {
       logRouteError('Error fetching comment edit history', error, req);
-      res.status(500).json({ error: 'Failed to fetch edit history' });
+      return res.status(500).json({ error: 'Failed to fetch edit history' });
     }
   });
 
   // Report a challenge comment
   app.post('/api/challenges/:id/comments/:commentId/report', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
-      const commentId = parseInt(req.params.commentId);
+      const challengeId = parseInt(req.params.id as string);
+      const commentId = parseInt(req.params.commentId as string);
       if (isNaN(challengeId) || isNaN(commentId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const description: string = req.body.description || '';
@@ -18746,16 +18746,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       await storage.createSupportTicket(ticketData);
 
-      res.status(201).json({ success: true });
+      return res.status(201).json({ success: true });
     } catch (error) {
       logRouteError('Error reporting challenge comment', error, req);
-      res.status(500).json({ error: 'Failed to submit report' });
+      return res.status(500).json({ error: 'Failed to submit report' });
     }
   });
 
   app.post('/api/challenges/:id/like', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const existing = await db.select().from(challengeLikes).where(
@@ -18766,32 +18766,32 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       await db.insert(challengeLikes).values({ challengeId, userId }).onConflictDoNothing();
       const [result] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
-      res.json({ success: true, likeCount: result?.count || 0 });
+      return res.json({ success: true, likeCount: result?.count || 0 });
     } catch (error) {
       logRouteError('Error liking challenge', error, req);
-      res.status(500).json({ error: 'Failed to like challenge' });
+      return res.status(500).json({ error: 'Failed to like challenge' });
     }
   });
 
   app.delete('/api/challenges/:id/like', authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       await db.delete(challengeLikes).where(
         and(eq(challengeLikes.challengeId, challengeId), eq(challengeLikes.userId, userId))
       );
       const [result] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
-      res.json({ success: true, likeCount: result?.count || 0 });
+      return res.json({ success: true, likeCount: result?.count || 0 });
     } catch (error) {
       logRouteError('Error unliking challenge', error, req);
-      res.status(500).json({ error: 'Failed to unlike challenge' });
+      return res.status(500).json({ error: 'Failed to unlike challenge' });
     }
   });
 
   app.get('/api/challenges/:id/like-status', async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [countResult] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
       let userLiked = false;
@@ -18801,16 +18801,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         );
         userLiked = existing.length > 0;
       }
-      res.json({ likeCount: countResult?.count || 0, userLiked });
+      return res.json({ likeCount: countResult?.count || 0, userLiked });
     } catch (error) {
       logRouteError('Error fetching like status', error, req);
-      res.status(500).json({ error: 'Failed to fetch like status' });
+      return res.status(500).json({ error: 'Failed to fetch like status' });
     }
   });
 
   app.get('/api/challenges/:id/leaderboard', async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [challenge] = await db.select({
         prizeDescription: communityChallenges.prizeDescription,
@@ -18839,7 +18839,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             (e.fullName || '').toLowerCase().includes(lbSearch)
           )
         : entries;
-      res.json({
+      return res.json({
         entries: filteredEntries,
         prize: challenge ? {
           description: challenge.prizeDescription,
@@ -18849,13 +18849,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching challenge leaderboard', error, req);
-      res.status(500).json({ error: 'Failed to fetch leaderboard' });
+      return res.status(500).json({ error: 'Failed to fetch leaderboard' });
     }
   });
 
   app.get('/api/challenges/:id/social-stats', async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const [likeResult] = await db.select({ count: count() }).from(challengeLikes).where(eq(challengeLikes.challengeId, challengeId));
       const [commentResult] = await db.select({ count: count() }).from(challengeComments).where(eq(challengeComments.challengeId, challengeId));
@@ -18866,37 +18866,37 @@ The image must be print-ready and commercially polished. Do not include any spel
         );
         userLiked = existing.length > 0;
       }
-      res.json({
+      return res.json({
         likeCount: likeResult?.count || 0,
         commentCount: commentResult?.count || 0,
         userLiked,
       });
     } catch (error) {
       logRouteError('Error fetching social stats', error, req);
-      res.status(500).json({ error: 'Failed to fetch social stats' });
+      return res.status(500).json({ error: 'Failed to fetch social stats' });
     }
   });
 
   app.get("/api/challenges/:id/prize-claim", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Authentication required" });
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const claims = await db.select().from(challengePrizeClaims).where(
         and(eq(challengePrizeClaims.challengeId, challengeId), eq(challengePrizeClaims.userId, userId))
       );
       if (claims.length === 0) return res.json(null);
-      res.json(claims[0]);
+      return res.json(claims[0]);
     } catch (error) {
       logRouteError('Error fetching prize claim', error, req);
-      res.status(500).json({ message: "Failed to fetch prize claim" });
+      return res.status(500).json({ message: "Failed to fetch prize claim" });
     }
   });
 
   app.get("/api/business/:businessId/challenges/prize-claims", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user!.id;
       const isSuperAdmin = req.user!.role === 'SUPERADMIN';
@@ -18924,16 +18924,16 @@ The image must be print-ready and commercially polished. Do not include any spel
           challengeTitle: challenge?.title || 'Unknown Challenge',
         };
       }));
-      res.json(enrichedClaims);
+      return res.json(enrichedClaims);
     } catch (error) {
       logRouteError('Error fetching prize claims', error, req);
-      res.status(500).json({ message: "Failed to fetch prize claims" });
+      return res.status(500).json({ message: "Failed to fetch prize claims" });
     }
   });
 
   app.post("/api/challenges/:id/verify-physical-claim", authMiddleware, async (req, res) => {
     try {
-      const challengeId = parseInt(req.params.id);
+      const challengeId = parseInt(req.params.id as string);
       if (isNaN(challengeId)) return res.status(400).json({ message: "Invalid ID" });
       const { claimQrCode } = req.body;
       if (!claimQrCode) return res.status(400).json({ message: "Claim QR code is required" });
@@ -18970,7 +18970,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const claimUser = await storage.getUser(updated.userId);
-      res.json({
+      return res.json({
         success: true,
         message: "Prize verified and claimed successfully!",
         claim: updated,
@@ -18978,7 +18978,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error verifying physical prize claim', error, req);
-      res.status(500).json({ message: "Failed to verify prize claim" });
+      return res.status(500).json({ message: "Failed to verify prize claim" });
     }
   });
 
@@ -19022,10 +19022,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         profilePicture: url
       });
 
-      res.json({ success: true, url });
+      return res.json({ success: true, url });
     } catch (error) {
       logRouteError('Error uploading profile picture', error, req);
-      res.status(500).json({ message: "Failed to upload profile picture" });
+      return res.status(500).json({ message: "Failed to upload profile picture" });
     }
   });
 
@@ -19074,10 +19074,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateUser(req.user!.id, { profilePicture: url });
       }
 
-      res.json({ success: true, url });
+      return res.json({ success: true, url });
     } catch (error) {
       logRouteError('Error uploading profile image', error, req);
-      res.status(500).json({ message: "Failed to upload image" });
+      return res.status(500).json({ message: "Failed to upload image" });
     }
   });
 
@@ -19100,7 +19100,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     }
 
-    const { type } = req.params;
+    const { type } = req.params as Record<string, string>;
     const { businessId, itemId } = req.body ?? {};
     const userRole = req.user!.role;
 
@@ -19446,7 +19446,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({ 
+      return res.json({ 
         success: true, 
         url,
         thumbnailUrl,
@@ -19458,7 +19458,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error: any) {
       logRouteError(`Error uploading ${type}`, error, req);
       const isStorageErr = error?.message?.toLowerCase().includes('storage') || error?.message?.toLowerCase().includes('firebase');
-      res.status(isStorageErr ? 503 : 500).json({
+      return res.status(isStorageErr ? 503 : 500).json({
         message: 'Image upload failed — please try again or contact support',
         ...(isStorageErr ? { code: 'STORAGE_ERROR' } : {}),
       });
@@ -19529,10 +19529,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true, url, gallery: updatedGallery });
+      return res.json({ success: true, url, gallery: updatedGallery });
     } catch (error) {
       logRouteError('Error uploading gallery photo', error, req);
-      res.status(500).json({ message: "Failed to upload gallery photo" });
+      return res.status(500).json({ message: "Failed to upload gallery photo" });
     }
   });
 
@@ -19543,7 +19543,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
 
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const { imageUrl } = req.body;
       if (!imageUrl) return res.status(400).json({ message: "imageUrl is required" });
 
@@ -19572,10 +19572,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true, gallery: updatedGallery });
+      return res.json({ success: true, gallery: updatedGallery });
     } catch (error) {
       logRouteError('Error deleting gallery photo', error, req);
-      res.status(500).json({ message: "Failed to delete gallery photo" });
+      return res.status(500).json({ message: "Failed to delete gallery photo" });
     }
   });
 
@@ -19623,10 +19623,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await deleteObjectStorageFile(imageUrl);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting file', error, req);
-      res.status(500).json({ message: "Failed to delete file" });
+      return res.status(500).json({ message: "Failed to delete file" });
     }
   });
 
@@ -19669,7 +19669,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }))
     };
 
-    res.json(permissions);
+    return res.json(permissions);
   });
 
   app.get('/api/superadmin/analytics/disputes', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
@@ -19688,10 +19688,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const report = await storage.getDisputeReport(start, end);
-      res.json(report);
+      return res.json(report);
     } catch (error) {
       logRouteError('Error generating dispute report', error, req);
-      res.status(500).json({ error: 'Failed to generate dispute report' });
+      return res.status(500).json({ error: 'Failed to generate dispute report' });
     }
   });
 
@@ -19700,10 +19700,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const analytics = req.body;
       const createdAnalytics = await storage.createPlatformAnalytics(analytics);
-      res.status(201).json(createdAnalytics);
+      return res.status(201).json(createdAnalytics);
     } catch (error) {
       logRouteError('Error creating platform analytics', error, req);
-      res.status(500).json({ error: 'Failed to create platform analytics' });
+      return res.status(500).json({ error: 'Failed to create platform analytics' });
     }
   });
 
@@ -19712,10 +19712,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const analytics = req.body;
       const createdAnalytics = await storage.createPaymentAnalytics(analytics);
-      res.status(201).json(createdAnalytics);
+      return res.status(201).json(createdAnalytics);
     } catch (error) {
       logRouteError('Error creating payment analytics', error, req);
-      res.status(500).json({ error: 'Failed to create payment analytics' });
+      return res.status(500).json({ error: 'Failed to create payment analytics' });
     }
   });
   
@@ -19733,7 +19733,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER']),
     async (req: any, res: any) => {
       try {
-        const businessId = Number(req.params.businessId);
+        const businessId = Number(req.params.businessId as string);
         if (isNaN(businessId)) {
           return res.status(400).json({ error: 'Invalid business ID' });
         }
@@ -19749,10 +19749,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         const items = await storage.getInventoryItems(businessId);
         const sellableItems = (items || []).filter((item: any) => item.sellable === true && (item.currentStock || 0) > 0);
-        res.json(sellableItems);
+        return res.json(sellableItems);
       } catch (error) {
         logRouteError('Error fetching sellable items', error, req);
-        res.status(500).json({ error: 'Failed to fetch sellable items' });
+        return res.status(500).json({ error: 'Failed to fetch sellable items' });
       }
     }
   );
@@ -19832,8 +19832,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
     async (req: any, res: any) => {
       try {
-        const businessId = Number(req.params.businessId);
-        const itemId = Number(req.params.itemId);
+        const businessId = Number(req.params.businessId as string);
+        const itemId = Number(req.params.itemId as string);
         const limit = Math.min(Number(req.query.limit) || 50, 200);
         if (isNaN(businessId) || isNaN(itemId)) {
           return res.status(400).json({ error: 'Invalid parameters' });
@@ -19858,10 +19858,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           ))
           .orderBy(desc(inventoryTransactions.transactionDate))
           .limit(limit);
-        res.json(rows);
+        return res.json(rows);
       } catch (error) {
         logRouteError('Error fetching stock history', error, req);
-        res.status(500).json({ error: 'Failed to fetch stock history' });
+        return res.status(500).json({ error: 'Failed to fetch stock history' });
       }
     }
   );
@@ -19872,8 +19872,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER']),
     async (req: any, res: any) => {
       try {
-        const businessId = Number(req.params.businessId);
-        const itemId = Number(req.params.itemId);
+        const businessId = Number(req.params.businessId as string);
+        const itemId = Number(req.params.itemId as string);
         const { quantity } = req.body;
         if (isNaN(businessId) || isNaN(itemId) || !quantity || quantity < 1) {
           return res.status(400).json({ error: 'Invalid parameters' });
@@ -19918,10 +19918,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         // Broadcast real-time sync update
         syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
-        res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
+        return res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
       } catch (error) {
         logRouteError('Error decrementing stock', error, req);
-        res.status(500).json({ error: 'Failed to decrement stock' });
+        return res.status(500).json({ error: 'Failed to decrement stock' });
       }
     }
   );
@@ -19932,8 +19932,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
     async (req, res) => {
       try {
-        const businessId = Number(req.params.businessId);
-        const itemId = Number(req.params.itemId);
+        const businessId = Number(req.params.businessId as string);
+        const itemId = Number(req.params.itemId as string);
         if (isNaN(businessId) || isNaN(itemId)) {
           return res.status(400).json({ error: 'Invalid ID parameters' });
         }
@@ -19965,10 +19965,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const updatedItem = await storage.updateInventoryItem(itemId, { imageUrl: fileUrl });
         // Broadcast real-time sync update
         syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
-        res.json({ imageUrl: fileUrl });
+        return res.json({ imageUrl: fileUrl });
       } catch (error) {
         logRouteError('Error uploading inventory photo', error, req);
-        res.status(500).json({ error: 'Failed to upload photo' });
+        return res.status(500).json({ error: 'Failed to upload photo' });
       }
     }
   );
@@ -20012,7 +20012,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER', 'SUPPORT']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
@@ -20355,16 +20355,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(result.status).json(result.body);
       }
 
-      res.json(result.data);
+      return res.json(result.data);
     } catch (error) {
       logRouteError('Error processing POS return', error, req);
-      res.status(500).json({ error: 'Failed to process return' });
+      return res.status(500).json({ error: 'Failed to process return' });
     }
   });
 
   app.get('/api/business/:businessId/pos-returns', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'CUSTOMER', 'SUPPORT']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
@@ -20379,17 +20379,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const returns = await storage.getPosReturnsByBusiness(businessId);
-      res.json(returns);
+      return res.json(returns);
     } catch (error) {
       logRouteError('Error fetching POS returns', error, req);
-      res.status(500).json({ error: 'Failed to fetch returns' });
+      return res.status(500).json({ error: 'Failed to fetch returns' });
     }
   });
 
   // Order lookup for return initiation — search by order number, customer name, or order ID
   app.get('/api/business/:businessId/pos-returns/lookup', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
@@ -20439,18 +20439,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         return { ...o, previousReturns: previousReturns.length, previouslyReturnedItems };
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error looking up orders for return', error, req);
-      res.status(500).json({ error: 'Failed to look up orders' });
+      return res.status(500).json({ error: 'Failed to look up orders' });
     }
   });
 
   // Get store credits for a user at a specific business
   app.get('/api/business/:businessId/store-credits/:userId', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const targetUserId = Number(req.params.userId);
+      const businessId = Number(req.params.businessId as string);
+      const targetUserId = Number(req.params.userId as string);
       if (isNaN(businessId) || isNaN(targetUserId)) return res.status(400).json({ error: 'Invalid IDs' });
 
       const userRole = req.user!.role;
@@ -20465,10 +20465,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const credits = await storage.getStoreCreditsByUser(businessId, targetUserId);
       const balance = await storage.getStoreCreditBalance(businessId, targetUserId);
-      res.json({ credits, balance });
+      return res.json({ credits, balance });
     } catch (error) {
       logRouteError('Error fetching store credits', error, req);
-      res.status(500).json({ error: 'Failed to fetch store credits' });
+      return res.status(500).json({ error: 'Failed to fetch store credits' });
     }
   });
 
@@ -20527,10 +20527,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return { ...o, businessName: biz?.name || null, customerName: customer?.username || null, customerEmail: customer?.email || null, previousReturns: prevReturns.length, previouslyReturnedItems };
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error looking up orders for admin return', error, req);
-      res.status(500).json({ error: 'Failed to look up orders' });
+      return res.status(500).json({ error: 'Failed to look up orders' });
     }
   });
 
@@ -20551,16 +20551,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       const [{ count: totalCount }] = await db.select({ count: count() }).from(posReturns)
         .where(condition);
 
-      res.json({ returns, total: Number(totalCount), limit: limitVal, offset: offsetVal });
+      return res.json({ returns, total: Number(totalCount), limit: limitVal, offset: offsetVal });
     } catch (error) {
       logRouteError('Error fetching admin returns', error, req);
-      res.status(500).json({ error: 'Failed to fetch returns' });
+      return res.status(500).json({ error: 'Failed to fetch returns' });
     }
   });
 
   app.get('/api/business/:businessId/analytics', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = req.user!.role;
 
@@ -20846,7 +20846,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         periodEnd: compareEnd ? compareEnd.toISOString().split('T')[0] : null,
       };
 
-      res.json({
+      return res.json({
         topItemsByRevenue,
         topItemsByQuantity,
         peakHours,
@@ -20866,7 +20866,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching business analytics', error, req);
-      res.status(500).json({ error: 'Failed to fetch business analytics' });
+      return res.status(500).json({ error: 'Failed to fetch business analytics' });
     }
   });
 
@@ -20874,7 +20874,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -20911,16 +20911,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const poItems = await storage.getPurchaseOrderItems(po.id);
-      res.json({ ...po, items: poItems });
+      return res.json({ ...po, items: poItems });
     } catch (error) {
       logRouteError('Error creating purchase order', error, req);
-      res.status(500).json({ error: 'Failed to create purchase order' });
+      return res.status(500).json({ error: 'Failed to create purchase order' });
     }
   });
 
   app.get('/api/business/:businessId/purchase-orders', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -20929,17 +20929,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const pos = await storage.getPurchaseOrdersByBusiness(businessId);
-      res.json(pos);
+      return res.json(pos);
     } catch (error) {
       logRouteError('Error fetching purchase orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch purchase orders' });
+      return res.status(500).json({ error: 'Failed to fetch purchase orders' });
     }
   });
 
   app.get('/api/business/:businessId/purchase-orders/:poId', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const poId = Number(req.params.poId);
+      const businessId = Number(req.params.businessId as string);
+      const poId = Number(req.params.poId as string);
       const po = await storage.getPurchaseOrder(poId);
       if (!po) return res.status(404).json({ error: 'Purchase order not found' });
       if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
@@ -20948,17 +20948,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
         return { ...item, itemName: invItem?.name || `Item #${item.inventoryItemId}` };
       }));
-      res.json({ ...po, items: enrichedItems });
+      return res.json({ ...po, items: enrichedItems });
     } catch (error) {
       logRouteError('Error fetching purchase order', error, req);
-      res.status(500).json({ error: 'Failed to fetch purchase order' });
+      return res.status(500).json({ error: 'Failed to fetch purchase order' });
     }
   });
 
   app.patch('/api/business/:businessId/purchase-orders/:poId', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const poId = Number(req.params.poId);
+      const businessId = Number(req.params.businessId as string);
+      const poId = Number(req.params.poId as string);
       const po = await storage.getPurchaseOrder(poId);
       if (!po) return res.status(404).json({ error: 'Purchase order not found' });
       if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
@@ -20968,17 +20968,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (notes !== undefined) updateData.notes = notes;
       if (expectedDelivery) updateData.expectedDelivery = new Date(expectedDelivery);
       const updated = await storage.updatePurchaseOrder(poId, updateData);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating purchase order', error, req);
-      res.status(500).json({ error: 'Failed to update purchase order' });
+      return res.status(500).json({ error: 'Failed to update purchase order' });
     }
   });
 
   app.post('/api/business/:businessId/purchase-orders/:poId/receive', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const poId = Number(req.params.poId);
+      const businessId = Number(req.params.businessId as string);
+      const poId = Number(req.params.poId as string);
       const po = await storage.getPurchaseOrder(poId);
       if (!po) return res.status(404).json({ error: 'Purchase order not found' });
       if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
@@ -20996,7 +20996,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Log PO_RECEIPT stock changes (fire-and-forget; don't fail the response)
       try {
         const actorId: number | null = req.user?.id ?? null;
-        const poRef = `PO #${po.orderNumber || poId}`;
+        const poRef = `PO #${(po as any).orderNumber || poId}`;
         for (const ri of receivedItems) {
           const before = beforeMap.get(ri.itemId) as any;
           if (!before) continue;
@@ -21036,10 +21036,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const items = await storage.getPurchaseOrderItems(poId);
-      res.json({ ...received, items });
+      return res.json({ ...received, items });
     } catch (error) {
       logRouteError('Error receiving purchase order', error, req);
-      res.status(500).json({ error: 'Failed to receive purchase order' });
+      return res.status(500).json({ error: 'Failed to receive purchase order' });
     }
   });
 
@@ -21047,8 +21047,8 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.patch('/api/business/:businessId/employees/:employeeId/pos-role', authMiddleware, rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), requireSubscriptionTier('INBONAIRE_TEAMS'), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const employeeId = Number(req.params.employeeId);
+      const businessId = Number(req.params.businessId as string);
+      const employeeId = Number(req.params.employeeId as string);
       const { posRole } = req.body;
       if (!['CASHIER', 'SUPERVISOR', 'MANAGER', 'OWNER'].includes(posRole)) {
         return res.status(400).json({ error: 'Invalid POS role' });
@@ -21065,16 +21065,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const [updated] = await db.update(businessEmployees).set({ posRole }).where(eq(businessEmployees.id, employeeId)).returning();
       if (!updated) return res.status(404).json({ error: 'Employee not found' });
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating employee POS role', error, req);
-      res.status(500).json({ error: 'Failed to update POS role' });
+      return res.status(500).json({ error: 'Failed to update POS role' });
     }
   });
 
   app.get('/api/business/:businessId/my-pos-role', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = (req.user as any).role;
       if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
@@ -21092,13 +21092,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ posRole: 'CASHIER', isOwner: false });
     } catch (error) {
       logRouteError('Error fetching POS role', error, req);
-      res.status(500).json({ error: 'Failed to fetch POS role' });
+      return res.status(500).json({ error: 'Failed to fetch POS role' });
     }
   });
 
   app.get('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -21135,16 +21135,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json(merged);
+      return res.json(merged);
     } catch (error) {
       logRouteError('Error fetching employees', error, req);
-      res.status(500).json({ error: 'Failed to fetch employees' });
+      return res.status(500).json({ error: 'Failed to fetch employees' });
     }
   });
 
   app.post('/api/business/:businessId/employees', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -21190,20 +21190,20 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       broadcastToUser(user.id, { type: 'teams:staff-update', data: { action: 'created', businessId, employeeId: employee.id } });
 
-      res.status(201).json({
+      return res.status(201).json({
         ...employee,
         user: { id: user.id, username: user.username, fullName: user.fullName, profilePicture: user.profilePicture }
       });
     } catch (error) {
       logRouteError('Error creating employee', error, req);
-      res.status(500).json({ error: 'Failed to create employee' });
+      return res.status(500).json({ error: 'Failed to create employee' });
     }
   });
 
   app.patch('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const employeeId = Number(req.params.employeeId);
+      const businessId = Number(req.params.businessId as string);
+      const employeeId = Number(req.params.employeeId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -21228,7 +21228,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const updated = await storage.updateBusinessEmployee(employeeId, updateData);
       const user = await storage.getUser(updated.userId);
-      res.json({
+      return res.json({
         ...updated,
         user: user ? {
           id: user.id,
@@ -21239,13 +21239,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error updating employee', error, req);
-      res.status(500).json({ error: 'Failed to update employee' });
+      return res.status(500).json({ error: 'Failed to update employee' });
     }
   });
 
   app.get('/api/business/:businessId/shift-summary', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const userRole = (req.user as any).role;
       let hasAccess = false;
@@ -21306,7 +21306,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         paymentTotals[method].amount += parseFloat(o.totalAmount || '0');
       }
       const paymentBreakdown = Object.entries(paymentTotals).map(([method, data]) => ({ method, ...data }));
-      res.json({
+      return res.json({
         totalOrders: completedOrders.length,
         totalSales,
         totalReturns: returnOrders.length,
@@ -21315,14 +21315,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error fetching shift summary', error, req);
-      res.status(500).json({ error: 'Failed to fetch shift summary' });
+      return res.status(500).json({ error: 'Failed to fetch shift summary' });
     }
   });
 
   app.delete('/api/business/:businessId/employees/:employeeId', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const employeeId = Number(req.params.employeeId);
+      const businessId = Number(req.params.businessId as string);
+      const employeeId = Number(req.params.employeeId as string);
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role)) {
         const biz = await storage.getBusinessByOwnerId(req.user!.id);
         if (!biz || biz.id !== businessId) {
@@ -21334,16 +21334,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Employee not found' });
       }
       await storage.deleteBusinessEmployee(employeeId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error deleting employee', error, req);
-      res.status(500).json({ error: 'Failed to delete employee' });
+      return res.status(500).json({ error: 'Failed to delete employee' });
     }
   });
 
   app.post('/api/business/:businessId/verify-staff-pin', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const { pin } = req.body;
       if (!pin) return res.status(400).json({ error: 'PIN required' });
       const pinStr = String(pin);
@@ -21370,14 +21370,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ valid: false });
     } catch (error) {
       logRouteError('Error verifying staff PIN', error, req);
-      res.status(500).json({ error: 'Failed to verify PIN' });
+      return res.status(500).json({ error: 'Failed to verify PIN' });
     }
   });
 
   // Verify manager override PIN against employee staffPin records (preferred) or business-level PIN (fallback)
   app.post('/api/business/:businessId/verify-manager-pin', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const { pin } = req.body;
       if (!pin || String(pin).length < 4) return res.status(400).json({ error: 'PIN required (min 4 digits)' });
       const pinStr = String(pin);
@@ -21426,15 +21426,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ valid: false });
     } catch (error) {
       logRouteError('Error verifying manager PIN', error, req);
-      res.status(500).json({ error: 'Failed to verify PIN' });
+      return res.status(500).json({ error: 'Failed to verify PIN' });
     }
   });
 
   // Set/update an employee's staff PIN (hashed) — MANAGER/OWNER only
   app.patch('/api/business/:businessId/employees/:employeeId/staff-pin', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const employeeId = Number(req.params.employeeId);
+      const businessId = Number(req.params.businessId as string);
+      const employeeId = Number(req.params.employeeId as string);
       const { pin } = req.body;
       if (!pin || String(pin).length < 4 || String(pin).length > 8) {
         return res.status(400).json({ error: 'PIN must be 4-8 digits' });
@@ -21457,10 +21457,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(and(eq(businessEmployees.id, employeeId), eq(businessEmployees.businessId, businessId)))
         .returning();
       if (!updated) return res.status(404).json({ error: 'Employee not found in this business' });
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error setting employee staff PIN', error, req);
-      res.status(500).json({ error: 'Failed to set staff PIN' });
+      return res.status(500).json({ error: 'Failed to set staff PIN' });
     }
   });
 
@@ -21478,7 +21478,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // POS Shift management — open a shift
   app.post('/api/business/:businessId/shifts/open', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
       if (denied) return res.status(403).json({ error: denied });
@@ -21493,17 +21493,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         openedAt: new Date(),
       }).returning();
       logger.info(`POS shift opened: shiftId=${shift.id} businessId=${businessId} userId=${userId}`);
-      res.json(shift);
+      return res.json(shift);
     } catch (error) {
       logRouteError('Error opening POS shift', error, req);
-      res.status(500).json({ error: 'Failed to open shift' });
+      return res.status(500).json({ error: 'Failed to open shift' });
     }
   });
 
   // POS Shift management — close a shift
   app.post('/api/business/:businessId/shifts/close', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
       if (denied) return res.status(403).json({ error: denied });
@@ -21517,17 +21517,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         .returning();
       if (!closed) return res.status(404).json({ error: 'No open shift found' });
       logger.info(`POS shift closed: shiftId=${closed.id} businessId=${businessId} userId=${userId} openedAt=${closed.openedAt}`);
-      res.json(closed);
+      return res.json(closed);
     } catch (error) {
       logRouteError('Error closing POS shift', error, req);
-      res.status(500).json({ error: 'Failed to close shift' });
+      return res.status(500).json({ error: 'Failed to close shift' });
     }
   });
 
   // Get current open shift for this business/user
   app.get('/api/business/:businessId/shifts/current', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
       const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
       if (denied) return res.status(403).json({ error: denied });
@@ -21535,16 +21535,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(and(eq(posShifts.businessId, businessId), eq(posShifts.openedByUserId, userId), eq(posShifts.status, 'OPEN')))
         .orderBy(desc(posShifts.openedAt))
         .limit(1);
-      res.json(shift || null);
+      return res.json(shift || null);
     } catch (error) {
       logRouteError('Error fetching current shift', error, req);
-      res.status(500).json({ error: 'Failed to fetch current shift' });
+      return res.status(500).json({ error: 'Failed to fetch current shift' });
     }
   });
 
   app.patch('/api/business/:businessId/manager-pin', authMiddleware, rbacMiddleware(['BUSINESS', 'ADMIN', 'SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const { pin } = req.body;
       if (!pin || String(pin).length < 4 || String(pin).length > 8) {
         return res.status(400).json({ error: 'PIN must be 4-8 digits' });
@@ -21556,24 +21556,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       await storage.updateBusiness(businessId, { managerOverridePin: String(pin) });
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error updating manager PIN', error, req);
-      res.status(500).json({ error: 'Failed to update PIN' });
+      return res.status(500).json({ error: 'Failed to update PIN' });
     }
   });
 
   app.get('/api/business/:businessId/supplier-names', authMiddleware, async (req: any, res: any) => {
     try {
-      const businessId = Number(req.params.businessId);
+      const businessId = Number(req.params.businessId as string);
       const items = await db.select({ supplier: inventoryItems.supplier })
         .from(inventoryItems)
         .where(eq(inventoryItems.businessId, businessId));
       const uniqueSuppliers = [...new Set(items.map(i => i.supplier).filter(Boolean))];
-      res.json(uniqueSuppliers.map((name, idx) => ({ id: idx + 1, name })));
+      return res.json(uniqueSuppliers.map((name, idx) => ({ id: idx + 1, name })));
     } catch (error) {
       logRouteError('Error fetching supplier names', error, req);
-      res.status(500).json({ error: 'Failed to fetch supplier names' });
+      return res.status(500).json({ error: 'Failed to fetch supplier names' });
     }
   });
 
@@ -21582,15 +21582,15 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Public: Get all products for a business (for storefront display)
   app.get('/api/businesses/:businessId/products', async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) {
         return res.status(400).json({ error: "Invalid business ID" });
       }
       const products = await db.select().from(productsTable).where(and(eq(productsTable.businessId, businessId), eq(productsTable.isActive, true)));
-      res.json(products);
+      return res.json(products);
     } catch (error) {
       logRouteError('Error fetching business products', error, req);
-      res.status(500).json({ error: "Failed to fetch products" });
+      return res.status(500).json({ error: "Failed to fetch products" });
     }
   });
 
@@ -21622,10 +21622,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const biz = await storage.getBusiness(p.businessId);
         return { ...p, businessName: biz?.name || null };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error searching products', error, req);
-      res.status(500).json({ message: "Failed to search products" });
+      return res.status(500).json({ message: "Failed to search products" });
     }
   });
 
@@ -21716,7 +21716,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Get all bookings for a business
   app.get('/api/bookings/business/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const businessBookings = await storage.getBookingsByBusiness(businessId);
       
@@ -21731,30 +21731,30 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
       
-      res.json(enrichedBookings);
+      return res.json(enrichedBookings);
     } catch (error) {
       logRouteError('Error fetching business bookings', error, req);
-      res.status(500).json({ error: 'Failed to fetch bookings' });
+      return res.status(500).json({ error: 'Failed to fetch bookings' });
     }
   });
 
   // Get all bookings for a customer
   app.get('/api/bookings/customer/:customerId', authMiddleware, async (req, res) => {
     try {
-      const customerId = parseInt(req.params.customerId);
+      const customerId = parseInt(req.params.customerId as string);
       if (isNaN(customerId)) return res.status(400).json({ message: "Invalid ID" });
       const bookings = await storage.getBookingsByCustomer(customerId);
-      res.json(bookings);
+      return res.json(bookings);
     } catch (error) {
       logRouteError('Error fetching customer bookings', error, req);
-      res.status(500).json({ error: 'Failed to fetch customer bookings' });
+      return res.status(500).json({ error: 'Failed to fetch customer bookings' });
     }
   });
 
   // Update booking status (PUT variant)
   app.put('/api/bookings/:id/status', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
 
@@ -21779,10 +21779,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const booking = await storage.updateBookingStatus(id, status);
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       logRouteError('Error updating booking status', error, req);
-      res.status(500).json({ error: 'Failed to update booking status' });
+      return res.status(500).json({ error: 'Failed to update booking status' });
     }
   });
 
@@ -21838,10 +21838,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return true;
       });
       
-      res.json(mealItems);
+      return res.json(mealItems);
     } catch (error) {
       logRouteError('Error fetching budget menu items', error, req);
-      res.status(500).json({ error: 'Failed to fetch budget menu items' });
+      return res.status(500).json({ error: 'Failed to fetch budget menu items' });
     }
   });
 
@@ -21874,10 +21874,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         return true;
       });
-      res.json(filtered);
+      return res.json(filtered);
     } catch (error) {
       logRouteError('Error fetching budget products', error, req);
-      res.status(500).json({ error: 'Failed to fetch budget products' });
+      return res.status(500).json({ error: 'Failed to fetch budget products' });
     }
   });
 
@@ -21953,8 +21953,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
 
           // Prefer explicit numeric fields; fall back to the price_range enum
-          let min = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
-          let max = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+          let min = (service as any).priceRangeMin != null ? Number((service as any).priceRangeMin) : null;
+          let max = (service as any).priceRangeMax != null ? Number((service as any).priceRangeMax) : null;
 
           if ((min === null || isNaN(min)) && (max === null || isNaN(max))) {
             const enumRange = enumToRange((service as any).priceRange);
@@ -21975,8 +21975,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         })
         .map((service) => {
           // Resolve numeric range for response (so the frontend card display works)
-          let resolvedMin = service.priceRangeMin != null ? Number(service.priceRangeMin) : null;
-          let resolvedMax = service.priceRangeMax != null ? Number(service.priceRangeMax) : null;
+          let resolvedMin = (service as any).priceRangeMin != null ? Number((service as any).priceRangeMin) : null;
+          let resolvedMax = (service as any).priceRangeMax != null ? Number((service as any).priceRangeMax) : null;
           if ((resolvedMin === null || isNaN(resolvedMin)) && (resolvedMax === null || isNaN(resolvedMax))) {
             const enumRange = enumToRange((service as any).priceRange);
             if (enumRange) { resolvedMin = enumRange.min; resolvedMax = enumRange.max; }
@@ -21988,13 +21988,13 @@ The image must be print-ready and commercially polished. Do not include any spel
           imageUrl: service.imageUrl,
           address: service.address,
           businessType: service.businessType,
-          categories: service.categories,
+          categories: (service as any).categories,
           priceRangeMin: resolvedMin,
           priceRangeMax: resolvedMax,
           priceRange: (service as any).priceRange,
-          avgRating: service.avgRating,
-          reviewCount: service.reviewCount,
-          isOpen: service.isOpen,
+          avgRating: (service as any).avgRating,
+          reviewCount: (service as any).reviewCount,
+          isOpen: (service as any).isOpen,
           isPremium: service.isPremium,
           verificationStatus: service.verificationStatus,
           safetyCertified: service.safetyCertified,
@@ -22007,10 +22007,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
         });
 
-      res.json(budgetServices);
+      return res.json(budgetServices);
     } catch (error) {
       logRouteError('Error fetching budget services', error, req);
-      res.status(500).json({ error: 'Failed to fetch budget services' });
+      return res.status(500).json({ error: 'Failed to fetch budget services' });
     }
   });
 
@@ -22021,10 +22021,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
         return res.json(items);
       }
-      res.json([]);
+      return res.json([]);
     } catch (error) {
       logRouteError('Error fetching menu items', error, req);
-      res.status(500).json({ message: "Failed to fetch menu items" });
+      return res.status(500).json({ message: "Failed to fetch menu items" });
     }
   });
 
@@ -22035,10 +22035,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const items = await db.select().from(productsTable).where(eq(productsTable.businessId, businessId));
         return res.json(items);
       }
-      res.json([]);
+      return res.json([]);
     } catch (error) {
       logRouteError('Error fetching products', error, req);
-      res.status(500).json({ message: "Failed to fetch products" });
+      return res.status(500).json({ message: "Failed to fetch products" });
     }
   });
 
@@ -22062,10 +22062,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .innerJoin(businesses, eq(menuItems.businessId, businesses.id))
         .where(ilike(menuItems.name, pattern))
         .limit(40);
-      res.json(results ?? []);
+      return res.json(results ?? []);
     } catch (error: any) {
       logger.error('Error searching menu items:', error?.message || error);
-      res.status(500).json({ error: 'Failed to search menu items' });
+      return res.status(500).json({ error: 'Failed to search menu items' });
     }
   });
 
@@ -22088,7 +22088,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Menu Items API - Get all menu items for a business with dietary tags
   app.get('/api/menu-items/:businessId', async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       
       // Get menu items from database
@@ -22135,10 +22135,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         })
       );
       
-      res.json(menuItemsWithTags);
+      return res.json(menuItemsWithTags);
     } catch (error) {
       logRouteError('Error fetching menu items', error, req);
-      res.status(500).json({ error: 'Failed to fetch menu items' });
+      return res.status(500).json({ error: 'Failed to fetch menu items' });
     }
   });
 
@@ -22149,10 +22149,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const methods = await storage.getPaymentMethodsByUser(userId);
-      res.json(methods);
+      return res.json(methods);
     } catch (error) {
       logRouteError('Get payment methods error', error, req);
-      res.status(500).json({ error: 'Failed to fetch payment methods' });
+      return res.status(500).json({ error: 'Failed to fetch payment methods' });
     }
   });
 
@@ -22177,10 +22177,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         billingAddress,
         isDefault: isDefault || false
       });
-      res.status(201).json(newMethod);
+      return res.status(201).json(newMethod);
     } catch (error) {
       logRouteError('Create payment method error', error, req);
-      res.status(500).json({ error: 'Failed to add payment method' });
+      return res.status(500).json({ error: 'Failed to add payment method' });
     }
   });
 
@@ -22188,13 +22188,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/payment-methods/:id/default', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const methodId = parseInt(req.params.id);
+      const methodId = parseInt(req.params.id as string);
       if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.setDefaultPaymentMethod(methodId, userId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Set default payment method error', error, req);
-      res.status(500).json({ error: 'Failed to set default payment method' });
+      return res.status(500).json({ error: 'Failed to set default payment method' });
     }
   });
 
@@ -22202,7 +22202,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/payment-methods/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const methodId = parseInt(req.params.id);
+      const methodId = parseInt(req.params.id as string);
       if (isNaN(methodId)) return res.status(400).json({ message: "Invalid ID" });
       // Verify ownership
       const method = await storage.getPaymentMethod(methodId);
@@ -22210,10 +22210,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Payment method not found' });
       }
       await storage.deletePaymentMethod(methodId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Delete payment method error', error, req);
-      res.status(500).json({ error: 'Failed to delete payment method' });
+      return res.status(500).json({ error: 'Failed to delete payment method' });
     }
   });
 
@@ -22224,10 +22224,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const carts = await storage.getSavedCartsByUser(userId);
-      res.json(carts);
+      return res.json(carts);
     } catch (error) {
       logRouteError('Get saved carts error', error, req);
-      res.status(500).json({ error: 'Failed to fetch saved carts' });
+      return res.status(500).json({ error: 'Failed to fetch saved carts' });
     }
   });
 
@@ -22245,10 +22245,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         name,
         items
       });
-      res.status(201).json(savedCart);
+      return res.status(201).json(savedCart);
     } catch (error) {
       logRouteError('Create saved cart error', error, req);
-      res.status(500).json({ error: 'Failed to save cart' });
+      return res.status(500).json({ error: 'Failed to save cart' });
     }
   });
 
@@ -22256,7 +22256,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const cartId = parseInt(req.params.id);
+      const cartId = parseInt(req.params.id as string);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
@@ -22265,10 +22265,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (cart.userId !== userId) {
         return res.status(403).json({ error: 'Not authorized to view this cart' });
       }
-      res.json(cart);
+      return res.json(cart);
     } catch (error) {
       logRouteError('Get saved cart error', error, req);
-      res.status(500).json({ error: 'Failed to fetch saved cart' });
+      return res.status(500).json({ error: 'Failed to fetch saved cart' });
     }
   });
 
@@ -22276,7 +22276,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const cartId = parseInt(req.params.id);
+      const cartId = parseInt(req.params.id as string);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
@@ -22287,10 +22287,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const { name, items } = req.body;
       const updated = await storage.updateSavedCart(cartId, { name, items });
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Update saved cart error', error, req);
-      res.status(500).json({ error: 'Failed to update saved cart' });
+      return res.status(500).json({ error: 'Failed to update saved cart' });
     }
   });
 
@@ -22298,7 +22298,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/saved-carts/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const cartId = parseInt(req.params.id);
+      const cartId = parseInt(req.params.id as string);
       if (isNaN(cartId)) return res.status(400).json({ message: "Invalid ID" });
       const cart = await storage.getSavedCartById(cartId);
       if (!cart) {
@@ -22308,10 +22308,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Not authorized to delete this cart' });
       }
       await storage.deleteSavedCart(cartId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Delete saved cart error', error, req);
-      res.status(500).json({ error: 'Failed to delete saved cart' });
+      return res.status(500).json({ error: 'Failed to delete saved cart' });
     }
   });
 
@@ -22322,10 +22322,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const addrs = await storage.getAddressesByUser(userId);
-      res.json(addrs);
+      return res.json(addrs);
     } catch (error) {
       logRouteError('Get addresses error', error, req);
-      res.status(500).json({ error: 'Failed to fetch addresses' });
+      return res.status(500).json({ error: 'Failed to fetch addresses' });
     }
   });
 
@@ -22353,10 +22353,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         longitude,
         instructions
       });
-      res.status(201).json(newAddr);
+      return res.status(201).json(newAddr);
     } catch (error) {
       logRouteError('Create address error', error, req);
-      res.status(500).json({ error: 'Failed to add address' });
+      return res.status(500).json({ error: 'Failed to add address' });
     }
   });
 
@@ -22364,7 +22364,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/addresses/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const addrId = parseInt(req.params.id);
+      const addrId = parseInt(req.params.id as string);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       // Verify ownership
       const addr = await storage.getAddress(addrId);
@@ -22372,10 +22372,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Address not found' });
       }
       const updated = await storage.updateAddress(addrId, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Update address error', error, req);
-      res.status(500).json({ error: 'Failed to update address' });
+      return res.status(500).json({ error: 'Failed to update address' });
     }
   });
 
@@ -22383,13 +22383,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/addresses/:id/default', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const addrId = parseInt(req.params.id);
+      const addrId = parseInt(req.params.id as string);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.setDefaultAddress(addrId, userId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Set default address error', error, req);
-      res.status(500).json({ error: 'Failed to set default address' });
+      return res.status(500).json({ error: 'Failed to set default address' });
     }
   });
 
@@ -22397,7 +22397,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/addresses/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const addrId = parseInt(req.params.id);
+      const addrId = parseInt(req.params.id as string);
       if (isNaN(addrId)) return res.status(400).json({ message: "Invalid ID" });
       // Verify ownership
       const addr = await storage.getAddress(addrId);
@@ -22405,10 +22405,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Address not found' });
       }
       await storage.deleteAddress(addrId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Delete address error', error, req);
-      res.status(500).json({ error: 'Failed to delete address' });
+      return res.status(500).json({ error: 'Failed to delete address' });
     }
   });
 
@@ -22419,10 +22419,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const items = await storage.getShoppingCartByUser(userId);
-      res.json(items);
+      return res.json(items);
     } catch (error) {
       logRouteError('Get cart error', error, req);
-      res.status(500).json({ error: 'Failed to fetch cart' });
+      return res.status(500).json({ error: 'Failed to fetch cart' });
     }
   });
 
@@ -22434,10 +22434,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         ...req.body,
         userId
       });
-      res.json(item);
+      return res.json(item);
     } catch (error) {
       logRouteError('Add to cart error', error, req);
-      res.status(500).json({ error: 'Failed to add item to cart' });
+      return res.status(500).json({ error: 'Failed to add item to cart' });
     }
   });
 
@@ -22445,7 +22445,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/cart/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const itemId = parseInt(req.params.id);
+      const itemId = parseInt(req.params.id as string);
       if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
       // Verify the cart item belongs to the user
       const cartItems = await storage.getShoppingCartByUser(userId);
@@ -22454,10 +22454,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Cart item not found' });
       }
       const updated = await storage.updateCartItem(itemId, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Update cart error', error, req);
-      res.status(500).json({ error: 'Failed to update cart item' });
+      return res.status(500).json({ error: 'Failed to update cart item' });
     }
   });
 
@@ -22465,7 +22465,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/cart/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const itemId = parseInt(req.params.id);
+      const itemId = parseInt(req.params.id as string);
       if (isNaN(itemId)) return res.status(400).json({ message: "Invalid ID" });
       // Verify the cart item belongs to the user
       const cartItems = await storage.getShoppingCartByUser(userId);
@@ -22474,10 +22474,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Cart item not found' });
       }
       await storage.removeFromCart(itemId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Remove from cart error', error, req);
-      res.status(500).json({ error: 'Failed to remove item from cart' });
+      return res.status(500).json({ error: 'Failed to remove item from cart' });
     }
   });
 
@@ -22486,10 +22486,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       await storage.clearCart(userId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Clear cart error', error, req);
-      res.status(500).json({ error: 'Failed to clear cart' });
+      return res.status(500).json({ error: 'Failed to clear cart' });
     }
   });
 
@@ -22500,10 +22500,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const savedEventsList = await storage.getSavedEventsByUser(userId);
-      res.json(savedEventsList);
+      return res.json(savedEventsList);
     } catch (error) {
       logRouteError('Get saved events error', error, req);
-      res.status(500).json({ error: 'Failed to fetch saved events' });
+      return res.status(500).json({ error: 'Failed to fetch saved events' });
     }
   });
 
@@ -22529,10 +22529,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isAddedToCalendar: false,
         calendarId: null
       });
-      res.json(savedEvent);
+      return res.json(savedEvent);
     } catch (error) {
       logRouteError('Save event error', error, req);
-      res.status(500).json({ error: 'Failed to save event' });
+      return res.status(500).json({ error: 'Failed to save event' });
     }
   });
 
@@ -22540,13 +22540,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.delete('/api/saved-events/:eventId', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const eventId = parseInt(req.params.eventId);
+      const eventId = parseInt(req.params.eventId as string);
       if (isNaN(eventId)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteSavedEvent(userId, eventId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Delete saved event error', error, req);
-      res.status(500).json({ error: 'Failed to remove saved event' });
+      return res.status(500).json({ error: 'Failed to remove saved event' });
     }
   });
 
@@ -22561,7 +22561,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const totalBalance = parseFloat(user?.walletBalance || '0') || 0;
       const heldAmount = activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0);
 
-      res.json({
+      return res.json({
         balance: totalBalance,
         totalBalance,
         availableBalance: availableBalance || 0,
@@ -22571,13 +22571,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Get wallet balance error', error, req);
-      res.status(500).json({ error: 'Failed to get wallet balance' });
+      return res.status(500).json({ error: 'Failed to get wallet balance' });
     }
   });
 
   app.get('/api/wallet/user/:userId', authMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.userId as string);
       
       if (isNaN(userId)) {
         return res.status(400).json({ error: 'Invalid user ID' });
@@ -22600,17 +22600,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'ACTIVE'
       };
 
-      res.json(walletData);
+      return res.json(walletData);
     } catch (error) {
       logRouteError('Wallet balance error', error, req);
-      res.status(500).json({ error: 'Failed to fetch wallet balance' });
+      return res.status(500).json({ error: 'Failed to fetch wallet balance' });
     }
   });
 
   // Wallet Transactions API
   app.get('/api/wallet/transactions/:userId', authMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.userId as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       
       if (req.user?.id !== userId && req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERADMIN') {
@@ -22670,14 +22670,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         orderId: tx.orderId ?? null,
       }));
 
-      res.json({
+      return res.json({
         transactions: formattedTransactions,
         hasMore: offset + limit < total,
         total
       });
     } catch (error) {
       logRouteError('Wallet transactions error', error, req);
-      res.status(500).json({ error: 'Failed to fetch wallet transactions' });
+      return res.status(500).json({ error: 'Failed to fetch wallet transactions' });
     }
   });
 
@@ -22815,7 +22815,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({
+      return res.json({
         success: true,
         transactionId: chargeResult.transactionId,
         amount,
@@ -22833,7 +22833,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.status(500).json({ error: 'Failed to process card top-up' });
+      return res.status(500).json({ error: 'Failed to process card top-up' });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -22909,7 +22909,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         description: `Wallet top-up via Local Bank (Sentoo: ${sentooResponse.transactionId})`
       });
 
-      res.json({
+      return res.json({
         success: true,
         paymentUrl: sentooResponse.paymentUrl,
         transactionId: sentooResponse.transactionId
@@ -22925,7 +22925,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.status(500).json({ error: 'Failed to initiate bank top-up' });
+      return res.status(500).json({ error: 'Failed to initiate bank top-up' });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -22979,7 +22979,6 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
 
         if (!pendingTx) {
-          const { walletTransactions } = await import('@shared/schema');
           const allPending = await db.select()
             .from(walletTransactions)
             .orderBy(desc(walletTransactions.createdAt))
@@ -23019,8 +23018,6 @@ The image must be print-ready and commercially polished. Do not include any spel
             logger.info(`Sentoo webhook: credited $${topUpAmount} to user ${pendingTx.userId} (new balance: $${newBalance})`);
           });
         }
-
-        const { newOrders, payments } = await import('@shared/schema');
         const orderId = req.body.orderId;
         if (orderId) {
           const order = await storage.getOrder(parseInt(orderId));
@@ -23054,7 +23051,6 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
       } else if (status === 'Cancelled' || status === 'Failed') {
-        const { newOrders, payments } = await import('@shared/schema');
 
         const orderId = req.body.orderId;
         if (orderId) {
@@ -23089,7 +23085,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.sendStatus(200);
+      return res.sendStatus(200);
     } catch (error) {
       logRouteError('Sentoo webhook error', error, req);
       logSecurityEvent('payment.webhook_error', {
@@ -23099,7 +23095,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.sendStatus(500);
+      return res.sendStatus(500);
     }
   });
 
@@ -23237,7 +23233,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.sendStatus(200);
+      return res.sendStatus(200);
     } catch (error) {
       logRouteError('CXPay webhook error', error, req);
       logSecurityEvent('payment.webhook_error', {
@@ -23247,7 +23243,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.sendStatus(500);
+      return res.sendStatus(500);
     }
   });
 
@@ -23335,7 +23331,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     const allConfigured = results.cxpay.credentialsPresent && results.sentoo.credentialsPresent;
     const anyUnreachable = (results.cxpay.reachable === false) || (results.sentoo.reachable === false);
 
-    res.json({
+    return res.json({
       status: allConfigured && !anyUnreachable ? 'ok' : 'degraded',
       gateways: results,
       webhookSecrets: {
@@ -23401,10 +23397,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({ status: sentooStatus.status || 'Pending', configured: true });
+      return res.json({ status: sentooStatus.status || 'Pending', configured: true });
     } catch (error) {
       logRouteError('Error checking bank payment status', error, req);
-      res.status(500).json({ error: 'Failed to check payment status' });
+      return res.status(500).json({ error: 'Failed to check payment status' });
     }
   });
 
@@ -23453,14 +23449,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ status: 'pending', configured: true });
     } catch (error) {
       logRouteError('Error checking Sentoo POS status', error, req);
-      res.json({ status: 'pending' });
+      return res.json({ status: 'pending' });
     }
   });
 
   // Confirm bank/Sentoo payment for a POS order (server-side mark as COMPLETED)
   app.post('/api/orders/:orderId/confirm-bank-payment', authMiddleware, async (req: any, res: any) => {
     try {
-      const orderId = Number(req.params.orderId);
+      const orderId = Number(req.params.orderId as string);
       const { sentooRef } = req.body;
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
       const order = await storage.getOrder(orderId);
@@ -23527,10 +23523,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn(`Failed to award loyalty points for POS order ${orderId}:`, loyaltyErr);
       }
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error confirming bank payment', error, req);
-      res.status(500).json({ error: 'Failed to confirm payment' });
+      return res.status(500).json({ error: 'Failed to confirm payment' });
     }
   });
 
@@ -23618,7 +23614,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'COMPLETED'
       };
 
-      res.json(transaction);
+      return res.json(transaction);
     } catch (error) {
       logRouteError('Wallet top-up error', error, req);
       logSecurityEvent('payment.failed', {
@@ -23629,7 +23625,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.status(500).json({ error: 'Failed to process top-up' });
+      return res.status(500).json({ error: 'Failed to process top-up' });
     } finally {
       releasePaymentLock(lockKey);
     }
@@ -23694,7 +23690,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({
+      return res.json({
         id: `withdraw_${Date.now()}`,
         amount,
         newBalance,
@@ -23703,7 +23699,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Wallet withdrawal error', error, req);
-      res.status(500).json({ error: 'Failed to process withdrawal' });
+      return res.status(500).json({ error: 'Failed to process withdrawal' });
     }
   });
 
@@ -23778,9 +23774,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'COMPLETED'
       };
 
-      res.json(transaction);
+      return res.json(transaction);
     } catch (error) {
-      res.status(500).json({ error: 'Failed to process transfer' });
+      return res.status(500).json({ error: 'Failed to process transfer' });
     }
   });
 
@@ -23850,7 +23846,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       logger.info('Gift request created:', { senderId, receiverId, totalAmount });
 
-      res.json({
+      return res.json({
         success: true,
         gift,
         breakdown: {
@@ -23862,7 +23858,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error sending gift', error, req);
-      res.status(500).json({ error: 'Failed to send gift' });
+      return res.status(500).json({ error: 'Failed to send gift' });
     }
   });
 
@@ -23870,7 +23866,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // This is a legacy endpoint - prefer using /api/gifts/:giftId/respond with response: 'ACCEPT'
   app.post('/api/gifts/:giftId/accept', authMiddleware, async (req, res) => {
     try {
-      const giftId = parseInt(req.params.giftId);
+      const giftId = parseInt(req.params.giftId as string);
       if (isNaN(giftId)) return res.status(400).json({ message: "Invalid ID" });
       const receiverId = req.user!.id;
 
@@ -23921,13 +23917,13 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       logger.info('Gift accepted:', { giftId, receiverId });
 
-      res.json({
+      return res.json({
         success: true,
         message: 'Gift accepted successfully'
       });
     } catch (error) {
       logRouteError('Error accepting gift', error, req);
-      res.status(500).json({ error: 'Failed to accept gift' });
+      return res.status(500).json({ error: 'Failed to accept gift' });
     }
   });
 
@@ -24062,7 +24058,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json(response);
+      return res.json(response);
     } catch (error) {
       logRouteError('Payment processing error', error, req);
       logSecurityEvent('payment.failed', {
@@ -24074,14 +24070,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         error: error instanceof Error ? error.message : String(error),
         ip: req.ip,
       });
-      res.status(500).json({ error: 'Failed to process payment' });
+      return res.status(500).json({ error: 'Failed to process payment' });
     }
   });
 
   // Order Status Updates API
   app.patch('/api/orders/:orderId/status', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { status, estimatedReadyTime } = req.body;
 
       if (isNaN(orderId)) {
@@ -24427,17 +24423,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json(updatedOrder);
+      return res.json(updatedOrder);
     } catch (error: any) {
       logRouteError('Failed to update order status', error, req);
-      res.status(500).json({ error: error.message || 'Failed to update order status' });
+      return res.status(500).json({ error: error.message || 'Failed to update order status' });
     }
   });
 
   // Order Rating API
   app.post('/api/orders/:orderId/rating', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { rating, comment } = req.body;
 
       if (isNaN(orderId)) {
@@ -24454,17 +24450,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(eq(newOrders.id, orderId))
         .returning();
 
-      res.json(updatedOrder[0]);
+      return res.json(updatedOrder[0]);
     } catch (error: any) {
       logRouteError('Failed to submit order rating', error, req);
-      res.status(500).json({ error: error.message || 'Failed to submit rating' });
+      return res.status(500).json({ error: error.message || 'Failed to submit rating' });
     }
   });
 
   // Send email receipt for an order
   app.post('/api/orders/:orderId/send-receipt', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { email } = req.body;
 
       if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
@@ -24526,17 +24522,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       `;
 
       await sendEmail(email, `Your Receipt from ${businessName} – Order ${orderNumber}`, emailHtml);
-      res.json({ success: true, message: 'Receipt sent successfully' });
+      return res.json({ success: true, message: 'Receipt sent successfully' });
     } catch (error: any) {
       logRouteError('Failed to send receipt email', error, req);
-      res.status(500).json({ error: error.message || 'Failed to send receipt' });
+      return res.status(500).json({ error: error.message || 'Failed to send receipt' });
     }
   });
 
   // Order Notes/Special Instructions Update API
   app.patch('/api/orders/:orderId', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { specialInstructions } = req.body;
       const userId = (req as any).user?.id;
@@ -24586,17 +24582,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         specialInstructions: specialInstructions || null 
       });
 
-      res.json(updatedOrder);
+      return res.json(updatedOrder);
     } catch (error: any) {
       logRouteError('Failed to update order', error, req);
-      res.status(500).json({ error: error.message || 'Failed to update order' });
+      return res.status(500).json({ error: error.message || 'Failed to update order' });
     }
   });
 
   // Order Items Modification API (Feature 50)
   app.patch('/api/orders/:orderId/items', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { items, subtotal, tax, total, modificationNote } = req.body;
 
       if (isNaN(orderId)) {
@@ -24681,17 +24677,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       });
 
-      res.json(updatedOrder);
+      return res.json(updatedOrder);
     } catch (error: any) {
       logRouteError('Failed to modify order items', error, req);
-      res.status(500).json({ error: error.message || 'Failed to modify order items' });
+      return res.status(500).json({ error: error.message || 'Failed to modify order items' });
     }
   });
 
   // Floor Plan Tables API - Get tables for a business (Feature 30)
   app.get('/api/floor-plan/tables/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) {
         return res.status(400).json({ error: 'Invalid business ID' });
       }
@@ -24702,17 +24698,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(eq(floorPlanTables.businessId, businessId))
         .orderBy(floorPlanTables.tableNumber);
       
-      res.json(tables);
+      return res.json(tables);
     } catch (error: any) {
       logRouteError('Failed to fetch floor plan tables', error, req);
-      res.status(500).json({ error: error.message || 'Failed to fetch tables' });
+      return res.status(500).json({ error: error.message || 'Failed to fetch tables' });
     }
   });
 
   // Floor Plan Tables - Update table section (Feature 30)
   app.patch('/api/floor-plan/tables/:tableId/section', authMiddleware, async (req, res) => {
     try {
-      const tableId = parseInt(req.params.tableId);
+      const tableId = parseInt(req.params.tableId as string);
       const { section } = req.body;
       
       if (isNaN(tableId)) {
@@ -24729,17 +24725,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Table not found' });
       }
       
-      res.json(updatedTable);
+      return res.json(updatedTable);
     } catch (error: any) {
       logRouteError('Failed to update table section', error, req);
-      res.status(500).json({ error: error.message || 'Failed to update table section' });
+      return res.status(500).json({ error: error.message || 'Failed to update table section' });
     }
   });
 
   // Delete Floor Plan Table
   app.delete('/api/floor-plan/tables/:tableId', authMiddleware, async (req, res) => {
     try {
-      const tableId = parseInt(req.params.tableId);
+      const tableId = parseInt(req.params.tableId as string);
       if (isNaN(tableId)) {
         return res.status(400).json({ error: 'Invalid table ID' });
       }
@@ -24748,17 +24744,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         .delete(floorPlanTables)
         .where(eq(floorPlanTables.id, tableId));
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Failed to delete floor plan table', error, req);
-      res.status(500).json({ error: error.message || 'Failed to delete table' });
+      return res.status(500).json({ error: error.message || 'Failed to delete table' });
     }
   });
 
   // Floor Plan Tables - Bulk create/update tables
   app.post('/api/floor-plan/tables/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       const { tables } = req.body;
       
       if (isNaN(businessId)) {
@@ -24812,10 +24808,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      res.json(results);
+      return res.json(results);
     } catch (error: any) {
       logRouteError('Failed to save floor plan tables', error, req);
-      res.status(500).json({ error: error.message || 'Failed to save tables' });
+      return res.status(500).json({ error: error.message || 'Failed to save tables' });
     }
   });
 
@@ -24864,9 +24860,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       });
 
-      res.json(responsePayload);
+      return res.json(responsePayload);
     } catch (error) {
-      res.status(500).json({ error: 'Failed to join payment pool' });
+      return res.status(500).json({ error: 'Failed to join payment pool' });
     }
   });
 
@@ -24909,7 +24905,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       // Return gift order with QR code data
-      res.json({
+      return res.json({
         success: true,
         giftOrder,
         qrCodeData: JSON.stringify({
@@ -24922,14 +24918,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Gift initiate error', error, req);
-      res.status(500).json({ error: 'Failed to initiate gift order' });
+      return res.status(500).json({ error: 'Failed to initiate gift order' });
     }
   });
 
   // Consumer: Claim a gift by scanning QR code
   app.post('/api/gifts/:giftCode/claim', authMiddleware, async (req, res) => {
     try {
-      const { giftCode } = req.params;
+      const { giftCode } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       // Find the gift order
@@ -24953,7 +24949,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get user's friends list for recipient selection
       const friends = await storage.getUserFriends(userId);
 
-      res.json({
+      return res.json({
         success: true,
         giftOrder: updatedGift,
         walletBalance: availableBalance,
@@ -24962,14 +24958,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Gift claim error', error, req);
-      res.status(500).json({ error: 'Failed to claim gift order' });
+      return res.status(500).json({ error: 'Failed to claim gift order' });
     }
   });
 
   // Consumer: Confirm gift (select recipient, freeze funds)
   app.post('/api/gifts/:giftId/confirm', authMiddleware, async (req, res) => {
     try {
-      const { giftId } = req.params;
+      const { giftId } = req.params as Record<string, string>;
       const { recipientUserId, giftMessage } = req.body;
       const senderUserId = req.user!.id;
 
@@ -25047,7 +25043,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create gift received notification:', notifError);
       }
 
-      res.json({
+      return res.json({
         success: true,
         giftOrder: updatedGift,
         holdId: hold.id,
@@ -25055,14 +25051,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Gift confirm error', error, req);
-      res.status(500).json({ error: 'Failed to confirm gift' });
+      return res.status(500).json({ error: 'Failed to confirm gift' });
     }
   });
 
   // Recipient: Respond to gift (accept or reject)
   app.post('/api/gifts/:giftId/respond', authMiddleware, async (req, res) => {
     try {
-      const { giftId } = req.params;
+      const { giftId } = req.params as Record<string, string>;
       const { response } = req.body; // 'ACCEPT' or 'REJECT'
       const userId = req.user!.id;
 
@@ -25124,7 +25120,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           logger.error('Failed to create gift accepted notification:', notifError);
         }
 
-        res.json({ success: true, status: 'ACCEPTED' });
+        return res.json({ success: true, status: 'ACCEPTED' });
       } else {
         // REJECT - Release frozen funds
         if (giftOrder.holdId) {
@@ -25149,11 +25145,11 @@ The image must be print-ready and commercially polished. Do not include any spel
             .catch(err => logger.error('Failed to send gift rejected push:', err));
         }
 
-        res.json({ success: true, status: 'REJECTED' });
+        return res.json({ success: true, status: 'REJECTED' });
       }
     } catch (error) {
       logRouteError('Gift respond error', error, req);
-      res.status(500).json({ error: 'Failed to respond to gift' });
+      return res.status(500).json({ error: 'Failed to respond to gift' });
     }
   });
 
@@ -25163,10 +25159,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const pendingGifts = await storage.getGiftOrdersForRecipient(userId);
-      res.json(pendingGifts);
+      return res.json(pendingGifts);
     } catch (error) {
       logRouteError('Get pending gifts error', error, req);
-      res.status(500).json({ error: 'Failed to get pending gifts' });
+      return res.status(500).json({ error: 'Failed to get pending gifts' });
     }
   });
 
@@ -25176,10 +25172,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const sentGifts = await storage.getGiftOrdersBySender(userId);
-      res.json(sentGifts);
+      return res.json(sentGifts);
     } catch (error) {
       logRouteError('Get sent gifts error', error, req);
-      res.status(500).json({ error: 'Failed to get sent gifts' });
+      return res.status(500).json({ error: 'Failed to get sent gifts' });
     }
   });
 
@@ -25189,22 +25185,22 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const notifications = await storage.getGiftNotifications(userId);
-      res.json(notifications);
+      return res.json(notifications);
     } catch (error) {
       logRouteError('Get gift notifications error', error, req);
-      res.status(500).json({ error: 'Failed to get notifications' });
+      return res.status(500).json({ error: 'Failed to get notifications' });
     }
   });
 
   // Mark gift notification as read
   app.patch('/api/gifts/notifications/:id/read', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const updated = await storage.markGiftNotificationAsRead(parseInt(id));
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Mark notification read error', error, req);
-      res.status(500).json({ error: 'Failed to update notification' });
+      return res.status(500).json({ error: 'Failed to update notification' });
     }
   });
 
@@ -25323,14 +25319,14 @@ The image must be print-ready and commercially polished. Do not include any spel
               .where(eq(challengeSteps.challengeId, join.challengeId)),
             db.select({
               stepId: userChallengeProgress.stepId,
-              createdAt: userChallengeProgress.createdAt,
+              createdAt: (userChallengeProgress as any).createdAt,
             })
               .from(userChallengeProgress)
               .where(and(
                 eq(userChallengeProgress.challengeId, join.challengeId),
                 eq(userChallengeProgress.userId, join.userId)
               ))
-              .orderBy(userChallengeProgress.createdAt),
+              .orderBy((userChallengeProgress as any).createdAt),
           ]);
 
           const totalCnt = totalStepsResult.length;
@@ -25378,10 +25374,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-      res.json(activities.slice(0, 20));
+      return res.json(activities.slice(0, 20));
     } catch (error) {
       logRouteError('Get friend activity feed error', error, req);
-      res.status(500).json({ error: 'Failed to get activity feed' });
+      return res.status(500).json({ error: 'Failed to get activity feed' });
     }
   });
 
@@ -25390,10 +25386,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const friends = await storage.getUserFriends(userId);
-      res.json(friends);
+      return res.json(friends);
     } catch (error) {
       logRouteError('Get friends error', error, req);
-      res.status(500).json({ error: 'Failed to get friends list' });
+      return res.status(500).json({ error: 'Failed to get friends list' });
     }
   });
 
@@ -25403,10 +25399,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const pendingRequests = await storage.getPendingFriendRequests(userId);
-      res.json(pendingRequests);
+      return res.json(pendingRequests);
     } catch (error) {
       logRouteError('Get pending friend requests error', error, req);
-      res.status(500).json({ error: 'Failed to get pending friend requests' });
+      return res.status(500).json({ error: 'Failed to get pending friend requests' });
     }
   });
 
@@ -25416,10 +25412,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const sentRequests = await storage.getSentFriendRequests(userId);
-      res.json(sentRequests);
+      return res.json(sentRequests);
     } catch (error) {
       logRouteError('Get sent friend requests error', error, req);
-      res.status(500).json({ error: 'Failed to get sent friend requests' });
+      return res.status(500).json({ error: 'Failed to get sent friend requests' });
     }
   });
 
@@ -25429,10 +25425,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
 
       const gifts = await storage.getFriendGiftsByReceiver(userId);
-      res.json(gifts);
+      return res.json(gifts);
     } catch (error) {
       logRouteError('Get friend gifts error', error, req);
-      res.status(500).json({ error: 'Failed to get friend gifts' });
+      return res.status(500).json({ error: 'Failed to get friend gifts' });
     }
   });
 
@@ -25517,10 +25513,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create friend request notification:', notifError);
       }
 
-      res.json({ success: true, friendship });
+      return res.json({ success: true, friendship });
     } catch (error) {
       logRouteError('Send friend request error', error, req);
-      res.status(500).json({ error: 'Failed to send friend request' });
+      return res.status(500).json({ error: 'Failed to send friend request' });
     }
   });
 
@@ -25529,7 +25525,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
 
-      const requestId = parseInt(req.params.requestId);
+      const requestId = parseInt(req.params.requestId as string);
       if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
       const friendship = await storage.getFriendship(requestId);
       
@@ -25562,10 +25558,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create friend accept notification:', notifError);
       }
 
-      res.json({ success: true, friendship: updated });
+      return res.json({ success: true, friendship: updated });
     } catch (error) {
       logRouteError('Accept friend request error', error, req);
-      res.status(500).json({ error: 'Failed to accept friend request' });
+      return res.status(500).json({ error: 'Failed to accept friend request' });
     }
   });
 
@@ -25574,7 +25570,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
 
-      const requestId = parseInt(req.params.requestId);
+      const requestId = parseInt(req.params.requestId as string);
       if (isNaN(requestId)) return res.status(400).json({ message: "Invalid ID" });
       const friendship = await storage.getFriendship(requestId);
       
@@ -25589,10 +25585,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       // If it's a pending request, we can just delete it or mark as declined
       // For cancel/withdraw (requester) or decline (addressee)
       await storage.updateFriendshipStatus(requestId, 'DECLINED');
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Decline friend request error', error, req);
-      res.status(500).json({ error: 'Failed to decline friend request' });
+      return res.status(500).json({ error: 'Failed to decline friend request' });
     }
   });
 
@@ -25601,7 +25597,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
 
-      const friendshipId = parseInt(req.params.friendshipId);
+      const friendshipId = parseInt(req.params.friendshipId as string);
       if (isNaN(friendshipId)) return res.status(400).json({ message: "Invalid ID" });
 
       // Verify the requesting user is part of this friendship
@@ -25615,10 +25611,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Delete the friendship record by ID
       await db.delete(friendships).where(eq(friendships.id, friendshipId));
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Remove friend error', error, req);
-      res.status(500).json({ error: 'Failed to remove friend' });
+      return res.status(500).json({ error: 'Failed to remove friend' });
     }
   });
 
@@ -25627,7 +25623,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const blockerId = req.user!.id;
 
-      const blockedUserId = parseInt(req.params.userId);
+      const blockedUserId = parseInt(req.params.userId as string);
       if (isNaN(blockedUserId)) return res.status(400).json({ message: "Invalid ID" });
       
       const existingFriendship = await storage.getFriendshipBetweenUsers(blockerId, blockedUserId);
@@ -25642,10 +25638,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
       
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Block user error', error, req);
-      res.status(500).json({ error: 'Failed to block user' });
+      return res.status(500).json({ error: 'Failed to block user' });
     }
   });
 
@@ -25701,22 +25697,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create gift received notification:', notifError);
       }
 
-      res.json({ success: true, gift });
+      return res.json({ success: true, gift });
     } catch (error) {
       logRouteError('Send gift error', error, req);
-      res.status(500).json({ error: 'Failed to send gift' });
+      return res.status(500).json({ error: 'Failed to send gift' });
     }
   });
 
   // Business: Get gift orders for their business
   app.get('/api/business/:businessId/gifts', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const gifts = await storage.getGiftOrdersByBusiness(parseInt(businessId));
-      res.json(gifts);
+      return res.json(gifts);
     } catch (error) {
       logRouteError('Get business gifts error', error, req);
-      res.status(500).json({ error: 'Failed to get gift orders' });
+      return res.status(500).json({ error: 'Failed to get gift orders' });
     }
   });
 
@@ -25748,10 +25744,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         processedCount++;
       }
 
-      res.json({ success: true, processedCount });
+      return res.json({ success: true, processedCount });
     } catch (error) {
       logRouteError('Expire gifts error', error, req);
-      res.status(500).json({ error: 'Failed to expire stale gifts' });
+      return res.status(500).json({ error: 'Failed to expire stale gifts' });
     }
   });
 
@@ -25773,9 +25769,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.json({ available: false, reserved: true });
       }
       const existing = await storage.getUserByAccountId(id.trim());
-      res.json({ available: !existing });
+      return res.json({ available: !existing });
     } catch (error) {
-      res.status(500).json({ available: false, message: 'Check failed' });
+      return res.status(500).json({ available: false, message: 'Check failed' });
     }
   });
 
@@ -25844,17 +25840,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         rank: offset + index + 1,
         avatar: entry.profilePicture,
       }));
-      res.json({ entries: ranked, total, hasMore: offset + limit < total });
+      return res.json({ entries: ranked, total, hasMore: offset + limit < total });
     } catch (error) {
       logRouteError('Error fetching leaderboard', error, req);
-      res.status(500).json({ error: 'Failed to fetch leaderboard' });
+      return res.status(500).json({ error: 'Failed to fetch leaderboard' });
     }
   });
 
   // Business settings PIN reset via email verification
   app.post('/api/business/:businessId/reset-pin', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { verificationCode, newPin } = req.body;
 
@@ -25883,10 +25879,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       verificationCodes.delete(req.user!.id);
 
       await storage.updateBusiness(businessId, { managerOverridePin: newPin });
-      res.json({ success: true, message: 'Business PIN reset successfully' });
+      return res.json({ success: true, message: 'Business PIN reset successfully' });
     } catch (error) {
       logRouteError('Error resetting business PIN', error, req);
-      res.status(500).json({ error: 'Failed to reset business PIN' });
+      return res.status(500).json({ error: 'Failed to reset business PIN' });
     }
   });
 
@@ -26124,7 +26120,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               const participantRow = await db
                 .select({ id: poolParticipants.id })
                 .from(poolParticipants)
-                .where(and(eq(poolParticipants.poolId, poolId), eq(poolParticipants.userId, authenticatedUserId)))
+                .where(and(eq(poolParticipants.poolId, poolId), eq(poolParticipants.userId, authenticatedUserId as number)))
                 .limit(1);
               if (!isCreator && !participantRow[0]) return; // Sender is not in this pool
 
@@ -26134,7 +26130,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                 .where(eq(businesses.id, businessId))
                 .limit(1);
               if (bizRows[0]) {
-                broadcastToUser(bizRows[0].ownerId, {
+                broadcastToUser(bizRows[0].ownerId!, {
                   type: 'POOL_ITEM_REMOVAL_EXPIRED',
                   poolId,
                   businessId,
@@ -26279,7 +26275,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           .limit(1);
         if (!bizRow[0]) continue;
 
-        const ownerId = bizRow[0].ownerId;
+        const ownerId = bizRow[0].ownerId!;
         broadcastToUser(ownerId, {
           type: 'POOL_ITEM_REMOVAL_EXPIRED',
           poolId: item.poolId,
@@ -26323,14 +26319,14 @@ The image must be print-ready and commercially polished. Do not include any spel
                 const existingNotifs = await db.select({ id: userNotifications.id })
                   .from(userNotifications)
                   .where(and(
-                    eq(userNotifications.userId, item.userId),
+                    eq(userNotifications.userId, (item as any).userId),
                     ilike(userNotifications.details, `%Escrow for "${item.title}" has expired but one party confirmed%`)
                   ))
                   .limit(1);
 
                 if (existingNotifs.length === 0) {
                   logger.info(`[TradingEscrow] Hold ${hold.id} expired but item ${hold.tradingItemId} has partial confirmation (buyer: ${item.buyerConfirmed}, seller: ${item.sellerConfirmed}) — keeping in escrow for admin review`);
-                  const notifyUsers = [item.userId];
+                  const notifyUsers = [(item as any).userId];
                   if (item.buyerId) notifyUsers.push(item.buyerId);
                   for (const uid of notifyUsers) {
                     await storage.createUserNotification({
@@ -26358,7 +26354,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                 updatedAt: new Date(),
               }).where(eq(tradingItems.id, hold.tradingItemId));
 
-              const notifyUsers = [item.userId];
+              const notifyUsers = [(item as any).userId];
               if (item.buyerId) notifyUsers.push(item.buyerId);
               for (const uid of notifyUsers) {
                 await storage.createUserNotification({
@@ -26444,6 +26440,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   const runFirestoreSync = async () => {
     try {
       logger.info('[FirestoreSync] Starting background sync of PostgreSQL → Firestore...');
+        // @ts-ignore — migration-service is optional
       const { runFullMigration } = await import('./migration-service');
       const report = await runFullMigration();
       logger.info(`[FirestoreSync] Sync complete — ${report.totalMigrated} records synced, ${report.totalErrors} errors, status: ${report.status}`);
@@ -26494,31 +26491,33 @@ The image must be print-ready and commercially polished. Do not include any spel
   
   app.get('/api/admin/migration/status', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
+        // @ts-ignore — migration-service is optional
       const { getMigrationStatus } = await import('./migration-service');
       const status = await getMigrationStatus();
-      res.json(status);
+      return res.json(status);
     } catch (error: any) {
       logRouteError('Error getting migration status', error, req);
-      res.status(500).json({ error: 'Failed to get migration status', message: error.message });
+      return res.status(500).json({ error: 'Failed to get migration status', message: error.message });
     }
   });
 
   app.post('/api/admin/migration/run-full', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
+        // @ts-ignore — migration-service is optional
       const { runFullMigration } = await import('./migration-service');
       
       // Send immediate response that migration has started
-      res.json({ message: 'Migration started. Check /api/admin/migration/status for progress.' });
+      return res.json({ message: 'Migration started. Check /api/admin/migration/status for progress.' });
       
       // Run migration in background
-      runFullMigration().then(report => {
+      runFullMigration().then((report: any) => {
         logger.info('Full migration completed:', report);
-      }).catch(error => {
+      }).catch((error: any) => {
         logRouteError('Full migration failed', error, req);
       });
     } catch (error: any) {
       logRouteError('Error starting full migration', error, req);
-      res.status(500).json({ error: 'Failed to start migration', message: error.message });
+      return res.status(500).json({ error: 'Failed to start migration', message: error.message });
     }
   });
 
@@ -26530,22 +26529,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'Collection name is required' });
       }
       
+        // @ts-ignore — migration-service is optional
       const { migrateCollection } = await import('./migration-service');
       const result = await migrateCollection(collection);
-      res.json(result);
+      return res.json(result);
     } catch (error: any) {
       logRouteError('Error migrating collection', error, req);
-      res.status(500).json({ error: 'Failed to migrate collection', message: error.message });
+      return res.status(500).json({ error: 'Failed to migrate collection', message: error.message });
     }
   });
 
   app.get('/api/admin/migration/collections', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
+        // @ts-ignore — migration-service is optional
       const { COLLECTIONS } = await import('./migration-service');
-      res.json(Object.values(COLLECTIONS));
+      return res.json(Object.values(COLLECTIONS));
     } catch (error: any) {
       logRouteError('Error getting collections', error, req);
-      res.status(500).json({ error: 'Failed to get collections' });
+      return res.status(500).json({ error: 'Failed to get collections' });
     }
   });
 
@@ -26600,7 +26601,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const lifetime = completedPayments
         .reduce((sum, p) => sum + calculateGrossProfit(p), 0);
       
-      res.json({
+      return res.json({
         today,
         thisWeek,
         thisMonth,
@@ -26610,7 +26611,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error getting revenue summary', error, req);
-      res.status(500).json({ error: 'Failed to get revenue summary', message: error.message });
+      return res.status(500).json({ error: 'Failed to get revenue summary', message: error.message });
     }
   });
 
@@ -26634,14 +26635,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const totalFees = rows.reduce((sum, r) => sum + parseFloat(r.feeTotal), 0);
 
-      res.json({
+      return res.json({
         transactions: rows,
         totalFees: parseFloat(totalFees.toFixed(2)),
         count: rows.length,
       });
     } catch (error: any) {
       logRouteError('Error getting event ticket fee report', error, req);
-      res.status(500).json({ error: 'Failed to get event ticket fee report', message: error.message });
+      return res.status(500).json({ error: 'Failed to get event ticket fee report', message: error.message });
     }
   });
 
@@ -26669,6 +26670,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Try to get actual migration status
       try {
+        // @ts-ignore — migration-service is optional
         const { getMigrationStatus } = await import('./migration-service');
         const status = await getMigrationStatus();
         logs.push({
@@ -26678,7 +26680,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
         
         if (status.firestoreConnected) {
-          const totalMigrated = status.collections.reduce((sum, c) => sum + c.count, 0);
+          const totalMigrated = status.collections.reduce((sum: any, c: any) => sum + c.count, 0);
           logs.push({
             timestamp: new Date(now.getTime() - 4000).toISOString(),
             level: 'INFO',
@@ -26693,10 +26695,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
       
-      res.json(logs);
+      return res.json(logs);
     } catch (error: any) {
       logRouteError('Error getting migration logs', error, req);
-      res.status(500).json({ error: 'Failed to get migration logs', message: error.message });
+      return res.status(500).json({ error: 'Failed to get migration logs', message: error.message });
     }
   });
 
@@ -26721,10 +26723,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         bookings: (await storage.getAllBookings()).length,
         businessServices: (await storage.getAllBusinessServices()).length
       };
-      res.json(counts);
+      return res.json(counts);
     } catch (error: any) {
       logRouteError('Error getting source counts', error, req);
-      res.status(500).json({ error: 'Failed to get source counts', message: error.message });
+      return res.status(500).json({ error: 'Failed to get source counts', message: error.message });
     }
   });
 
@@ -26752,10 +26754,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const results = await storage.searchBusinesses(query);
-      res.json(results);
+      return res.json(results);
     } catch (error: any) {
       logRouteError('Error searching businesses', error, req);
-      res.status(500).json({ error: 'Failed to search businesses', message: error.message });
+      return res.status(500).json({ error: 'Failed to search businesses', message: error.message });
     }
   });
 
@@ -26777,10 +26779,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           subscriptionTier: account?.subscriptionTier || 'basic'
         };
       }));
-      res.json(results);
+      return res.json(results);
     } catch (error: any) {
       logRouteError('Error getting businesses with credits', error, req);
-      res.status(500).json({ error: 'Failed to get businesses', message: error.message });
+      return res.status(500).json({ error: 'Failed to get businesses', message: error.message });
     }
   });
 
@@ -26827,7 +26829,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       logger.info(`SUPERADMIN (${req.user?.username}) sent ${creditAmount} advertisement credits to business ${business.name} (ID: ${businessId})`);
       
-      res.json({
+      return res.json({
         success: true,
         message: `Successfully sent ${creditAmount.toFixed(2)} credits to ${business.name}`,
         transaction,
@@ -26835,7 +26837,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error sending credits', error, req);
-      res.status(500).json({ error: 'Failed to send credits', message: error.message });
+      return res.status(500).json({ error: 'Failed to send credits', message: error.message });
     }
   });
 
@@ -26897,14 +26899,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({
+      return res.json({
         success: true,
         message: `Broadcast complete: ${results.successful} businesses received ${creditAmount.toFixed(2)} credits`,
         results
       });
     } catch (error: any) {
       logRouteError('Error broadcasting credits', error, req);
-      res.status(500).json({ error: 'Failed to broadcast credits', message: error.message });
+      return res.status(500).json({ error: 'Failed to broadcast credits', message: error.message });
     }
   });
 
@@ -27096,14 +27098,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({
+      return res.json({
         success: true,
         message: `Message sent to ${results.successful} businesses`,
         results
       });
     } catch (error: any) {
       logRouteError('Error sending broadcast message', error, req);
-      res.status(500).json({ error: 'Failed to send broadcast message', message: error.message });
+      return res.status(500).json({ error: 'Failed to send broadcast message', message: error.message });
     }
   });
 
@@ -27122,7 +27124,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         SERVICE: allBusinesses.filter(b => b.businessType === 'SERVICE').length,
       };
 
-      res.json({
+      return res.json({
         totalBusinesses: allBusinesses.length,
         activeSubscriptions: activeSubscriptions.length,
         inFreeTrial: inFreeTrial.length,
@@ -27133,7 +27135,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (b.ownerId) {
             try {
               const owner = await storage.getUser(b.ownerId);
-              ownerStatus = owner?.status || null;
+              ownerStatus = (owner as any)?.status || null;
             } catch {}
           }
           return {
@@ -27157,7 +27159,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching subscription overview', error, req);
-      res.status(500).json({ error: 'Failed to fetch subscription overview' });
+      return res.status(500).json({ error: 'Failed to fetch subscription overview' });
     }
   });
 
@@ -27240,14 +27242,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       logger.info(`SUPERADMIN (${req.user?.username}) sent subscription break (${breakType}, ${duration} days) to ${results.successful} businesses`);
 
-      res.json({
+      return res.json({
         success: true,
         message: `Subscription break sent to ${results.successful} businesses`,
         results
       });
     } catch (error: any) {
       logRouteError('Error sending subscription break', error, req);
-      res.status(500).json({ error: 'Failed to send subscription break' });
+      return res.status(500).json({ error: 'Failed to send subscription break' });
     }
   });
 
@@ -27275,10 +27277,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({ success: true, message: `Free trial granted for ${duration} days` });
+      return res.json({ success: true, message: `Free trial granted for ${duration} days` });
     } catch (error: any) {
       logRouteError('Error granting trial', error, req);
-      res.status(500).json({ error: 'Failed to grant trial' });
+      return res.status(500).json({ error: 'Failed to grant trial' });
     }
   });
 
@@ -27292,10 +27294,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         subscriptionStatus: 'inactive',
       } as any);
 
-      res.json({ success: true, message: 'Subscription revoked' });
+      return res.json({ success: true, message: 'Subscription revoked' });
     } catch (error: any) {
       logRouteError('Error revoking subscription', error, req);
-      res.status(500).json({ error: 'Failed to revoke subscription' });
+      return res.status(500).json({ error: 'Failed to revoke subscription' });
     }
   });
 
@@ -27372,14 +27374,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       logger.info(`SUPERADMIN (${req.user?.username}) granted free listings (${listingTypes.join(', ')}, ${duration} days) to ${results.successful} businesses`);
 
-      res.json({
+      return res.json({
         success: true,
         message: `Free listing access granted to ${results.successful} business${results.successful !== 1 ? 'es' : ''}`,
         results,
       });
     } catch (error: any) {
       logRouteError('Error granting free listings', error, req);
-      res.status(500).json({ error: 'Failed to grant free listings' });
+      return res.status(500).json({ error: 'Failed to grant free listings' });
     }
   });
 
@@ -27387,7 +27389,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Accepts: { tier: 'NONE' | 'BUSINESS_ACCOUNT' | 'INBONAIRE_BUSINESS_PRO', free: boolean, freeUntil?: string | null }
   app.patch('/api/admin/businesses/:id/subscription', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req: any, res: any) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
 
       const business = await storage.getBusiness(businessId);
@@ -27500,7 +27502,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           notifBody += ` Message from admin: ${adminMessage.trim()}`;
         }
 
-        const owner = await storage.getUser(business.ownerId);
+        const owner = await storage.getUser(business.ownerId!);
         if (owner) {
           await storage.createUserNotification({
             userId: owner.id,
@@ -27516,10 +27518,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.getBusiness(businessId);
-      res.json({ success: true, business: updated });
+      return res.json({ success: true, business: updated });
     } catch (error: any) {
       logRouteError('Error changing business subscription tier', error, req);
-      res.status(500).json({ error: 'Failed to update subscription' });
+      return res.status(500).json({ error: 'Failed to update subscription' });
     }
   });
 
@@ -27549,10 +27551,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessName: businessMap.get(t.businessId) || `Business #${t.businessId}`,
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error: any) {
       logRouteError('Error fetching billing history', error, req);
-      res.status(500).json({ error: 'Failed to fetch billing history' });
+      return res.status(500).json({ error: 'Failed to fetch billing history' });
     }
   });
 
@@ -27593,7 +27595,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       const updatedCredit = await storage.getBusinessCredit(parseInt(businessId));
 
-      res.json({
+      return res.json({
         success: true,
         message: `Successfully purchased ${creditAmount.toFixed(2)} credits`,
         transaction,
@@ -27601,14 +27603,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error purchasing credits', error, req);
-      res.status(500).json({ error: 'Failed to purchase credits', message: error.message });
+      return res.status(500).json({ error: 'Failed to purchase credits', message: error.message });
     }
   });
 
   // Campaign CRUD - Get all campaigns for a business
   app.get('/api/campaigns/:businessId', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       // Verify ownership
@@ -27621,10 +27623,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const campaigns = await storage.getAdCampaigns(parseInt(businessId));
-      res.json(campaigns);
+      return res.json(campaigns);
     } catch (error: any) {
       logRouteError('Error getting campaigns', error, req);
-      res.status(500).json({ error: 'Failed to get campaigns' });
+      return res.status(500).json({ error: 'Failed to get campaigns' });
     }
   });
 
@@ -27654,17 +27656,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'DRAFT'
       });
 
-      res.status(201).json(campaign);
+      return res.status(201).json(campaign);
     } catch (error: any) {
       logRouteError('Error creating campaign', error, req);
-      res.status(500).json({ error: 'Failed to create campaign' });
+      return res.status(500).json({ error: 'Failed to create campaign' });
     }
   });
 
   // Update a campaign
   app.patch('/api/campaigns/:id', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const userId = req.user!.id;
       const updates = req.body;
 
@@ -27680,17 +27682,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updatedCampaign = await storage.updateAdCampaign(parseInt(id), updates);
-      res.json(updatedCampaign);
+      return res.json(updatedCampaign);
     } catch (error: any) {
       logRouteError('Error updating campaign', error, req);
-      res.status(500).json({ error: 'Failed to update campaign' });
+      return res.status(500).json({ error: 'Failed to update campaign' });
     }
   });
 
   // Delete a campaign
   app.delete('/api/campaigns/:id', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       // Get campaign and verify ownership
@@ -27705,24 +27707,24 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteAdCampaign(parseInt(id));
-      res.json({ success: true, message: 'Campaign deleted' });
+      return res.json({ success: true, message: 'Campaign deleted' });
     } catch (error: any) {
       logRouteError('Error deleting campaign', error, req);
-      res.status(500).json({ error: 'Failed to delete campaign' });
+      return res.status(500).json({ error: 'Failed to delete campaign' });
     }
   });
 
   // Campaign analytics
   app.get('/api/campaigns/:id/analytics', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const campaign = await storage.getAdCampaign(parseInt(id));
       
       if (!campaign) {
         return res.status(404).json({ error: 'Campaign not found' });
       }
 
-      res.json({
+      return res.json({
         campaignId: campaign.id,
         impressions: campaign.impressions || 0,
         clicks: campaign.clicks || 0,
@@ -27732,14 +27734,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error getting campaign analytics', error, req);
-      res.status(500).json({ error: 'Failed to get campaign analytics' });
+      return res.status(500).json({ error: 'Failed to get campaign analytics' });
     }
   });
 
   // 2. BOOKING CALENDAR - Availability CRUD
   app.get('/api/business/:businessId/availability', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const { startDate, endDate } = req.query;
       
       // Verify business exists
@@ -27753,16 +27755,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         startDate ? new Date(startDate as string) : undefined,
         endDate ? new Date(endDate as string) : undefined
       );
-      res.json(availability);
+      return res.json(availability);
     } catch (error: any) {
       logRouteError('Error getting availability', error, req);
-      res.status(500).json({ error: 'Failed to get availability' });
+      return res.status(500).json({ error: 'Failed to get availability' });
     }
   });
 
   app.post('/api/business/:businessId/availability', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const userId = req.user!.id;
       const availabilityData = req.body;
 
@@ -27786,16 +27788,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         date: new Date(availabilityData.date)
       });
 
-      res.status(201).json(availability);
+      return res.status(201).json(availability);
     } catch (error: any) {
       logRouteError('Error creating availability', error, req);
-      res.status(500).json({ error: 'Failed to create availability' });
+      return res.status(500).json({ error: 'Failed to create availability' });
     }
   });
 
   app.patch('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const userId = req.user!.id;
       const updates = req.body;
 
@@ -27809,16 +27811,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const availability = await storage.updateBusinessAvailability(parseInt(id), updates);
-      res.json(availability);
+      return res.json(availability);
     } catch (error: any) {
       logRouteError('Error updating availability', error, req);
-      res.status(500).json({ error: 'Failed to update availability' });
+      return res.status(500).json({ error: 'Failed to update availability' });
     }
   });
 
   app.delete('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       // Verify ownership
@@ -27831,17 +27833,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteBusinessAvailability(parseInt(id));
-      res.json({ success: true, message: 'Availability slot deleted' });
+      return res.json({ success: true, message: 'Availability slot deleted' });
     } catch (error: any) {
       logRouteError('Error deleting availability', error, req);
-      res.status(500).json({ error: 'Failed to delete availability' });
+      return res.status(500).json({ error: 'Failed to delete availability' });
     }
   });
 
   // 3. GIFT REJECTION - Explicit endpoint alias (delegates to /respond logic)
   app.post('/api/gifts/:giftId/reject', authMiddleware, async (req, res) => {
     try {
-      const { giftId } = req.params;
+      const { giftId } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       const giftOrder = await storage.getGiftOrder(parseInt(giftId));
@@ -27880,10 +27882,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           .catch(err => logger.error('Failed to send gift rejected push:', err));
       }
 
-      res.json({ success: true, status: 'REJECTED' });
+      return res.json({ success: true, status: 'REJECTED' });
     } catch (error: any) {
       logRouteError('Error rejecting gift', error, req);
-      res.status(500).json({ error: 'Failed to reject gift' });
+      return res.status(500).json({ error: 'Failed to reject gift' });
     }
   });
 
@@ -27923,10 +27925,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isRead: false
       });
 
-      res.json({ success: true, request });
+      return res.json({ success: true, request });
     } catch (error: any) {
       logRouteError('Error creating money request', error, req);
-      res.status(500).json({ error: 'Failed to create money request' });
+      return res.status(500).json({ error: 'Failed to create money request' });
     }
   });
 
@@ -27950,10 +27952,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'OPEN'
       } as any);
 
-      res.status(201).json({ success: true, disputeId: dispute.id, status: 'OPEN' });
+      return res.status(201).json({ success: true, disputeId: dispute.id, status: 'OPEN' });
     } catch (error: any) {
       logRouteError('Error creating dispute', error, req);
-      res.status(500).json({ error: 'Failed to create dispute' });
+      return res.status(500).json({ error: 'Failed to create dispute' });
     }
   });
 
@@ -27964,10 +27966,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const tickets = await storage.getSupportTicketsByUser(userId);
       const disputes = tickets.filter(t => t.subject?.includes('Payment Dispute'));
-      res.json(disputes);
+      return res.json(disputes);
     } catch (error: any) {
       logRouteError('Error getting disputes', error, req);
-      res.status(500).json({ error: 'Failed to get disputes' });
+      return res.status(500).json({ error: 'Failed to get disputes' });
     }
   });
 
@@ -27991,10 +27993,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename=wallet-transactions-${Date.now()}.csv`);
-      res.send(csvHeader + csvRows);
+      return res.send(csvHeader + csvRows);
     } catch (error: any) {
       logRouteError('Error exporting transactions', error, req);
-      res.status(500).json({ error: 'Failed to export transactions' });
+      return res.status(500).json({ error: 'Failed to export transactions' });
     }
   });
 
@@ -28008,14 +28010,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'User not found' });
       }
 
-      res.json({
+      return res.json({
         enabled: user.autoTopUpEnabled ?? false,
         amount: parseFloat(user.autoTopUpAmount?.toString() ?? '50'),
         dayOfMonth: user.autoTopUpDay ?? 1
       });
     } catch (error: any) {
       logRouteError('Error getting auto top-up settings', error, req);
-      res.status(500).json({ error: 'Failed to get auto top-up settings' });
+      return res.status(500).json({ error: 'Failed to get auto top-up settings' });
     }
   });
 
@@ -28041,7 +28043,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         autoTopUpDay: dayOfMonth ?? 1
       });
 
-      res.json({
+      return res.json({
         success: true,
         enabled: !!enabled,
         amount: amount ?? 50,
@@ -28052,7 +28054,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error saving auto top-up settings', error, req);
-      res.status(500).json({ error: 'Failed to save auto top-up settings' });
+      return res.status(500).json({ error: 'Failed to save auto top-up settings' });
     }
   });
 
@@ -28060,7 +28062,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Business vacation mode - uses isActive field + businessVacationMode table
   app.get('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
     try {
-      const bId = parseInt(req.params.businessId);
+      const bId = parseInt(req.params.businessId as string);
       const userId = req.user!.id;
       const business = await storage.getBusiness(bId);
       
@@ -28078,7 +28080,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const [vacationRow] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, bId)).limit(1);
 
-      res.json({
+      return res.json({
         isOnVacation: !business.isActive,
         businessId: business.id,
         businessName: business.name,
@@ -28088,13 +28090,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error getting vacation status', error, req);
-      res.status(500).json({ error: 'Failed to get vacation status' });
+      return res.status(500).json({ error: 'Failed to get vacation status' });
     }
   });
 
   app.post('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
     try {
-      const bId = parseInt(req.params.businessId);
+      const bId = parseInt(req.params.businessId as string);
       const { isOnVacation, returnDate, vacationMessage, autoReactivate } = req.body;
       const userId = req.user!.id;
 
@@ -28137,7 +28139,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({
+      return res.json({
         success: true,
         isOnVacation: !business.isActive,
         businessId: business.id,
@@ -28147,14 +28149,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error setting vacation mode', error, req);
-      res.status(500).json({ error: 'Failed to set vacation mode' });
+      return res.status(500).json({ error: 'Failed to set vacation mode' });
     }
   });
 
   // Public vacation info endpoint (no auth required for business card/profile display)
   app.get('/api/business/:businessId/vacation-info', async (req, res) => {
     try {
-      const bId = parseInt(req.params.businessId);
+      const bId = parseInt(req.params.businessId as string);
       if (isNaN(bId)) return res.status(400).json({ error: 'Invalid ID' });
       const business = await storage.getBusiness(bId);
       if (!business) return res.status(404).json({ error: 'Business not found' });
@@ -28165,21 +28167,21 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const [vacationRow] = await db.select().from(businessVacationMode).where(eq(businessVacationMode.businessId, bId)).limit(1);
 
-      res.json({
+      return res.json({
         isOnVacation: true,
         returnDate: vacationRow?.endDate || null,
         vacationMessage: vacationRow?.message || null,
       });
     } catch (error: any) {
       logRouteError('Error getting public vacation info', error, req);
-      res.status(500).json({ error: 'Failed to get vacation info' });
+      return res.status(500).json({ error: 'Failed to get vacation info' });
     }
   });
 
   // POS Transaction Routes
   app.post('/api/business/:businessId/pos/transactions', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== req.user?.id) {
         return res.status(403).json({ error: 'Not authorized to access this business' });
@@ -28208,32 +28210,32 @@ The image must be print-ready and commercially polished. Do not include any spel
         receiptPrinted: receiptPrinted || false,
       });
 
-      res.status(201).json(transaction);
+      return res.status(201).json(transaction);
     } catch (error: any) {
       logRouteError('Error creating POS transaction', error, req);
-      res.status(500).json({ error: 'Failed to create POS transaction' });
+      return res.status(500).json({ error: 'Failed to create POS transaction' });
     }
   });
 
   app.get('/api/business/:businessId/pos/transactions', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== req.user?.id) {
         return res.status(403).json({ error: 'Not authorized to access this business' });
       }
 
       const transactions = await storage.getPosTransactionsByBusiness(parseInt(businessId));
-      res.json(transactions);
+      return res.json(transactions);
     } catch (error: any) {
       logRouteError('Error fetching POS transactions', error, req);
-      res.status(500).json({ error: 'Failed to fetch POS transactions' });
+      return res.status(500).json({ error: 'Failed to fetch POS transactions' });
     }
   });
 
   app.get('/api/business/:businessId/pos/transactions/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== req.user?.id) {
         return res.status(403).json({ error: 'Not authorized to access this business' });
@@ -28244,16 +28246,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Transaction not found' });
       }
 
-      res.json(transaction);
+      return res.json(transaction);
     } catch (error: any) {
       logRouteError('Error fetching POS transaction', error, req);
-      res.status(500).json({ error: 'Failed to fetch POS transaction' });
+      return res.status(500).json({ error: 'Failed to fetch POS transaction' });
     }
   });
 
   app.patch('/api/business/:businessId/pos/transactions/:id/status', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const { status } = req.body;
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business || business.ownerId !== req.user?.id) {
@@ -28270,17 +28272,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updatePosTransactionStatus(parseInt(id), status);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating POS transaction status', error, req);
-      res.status(500).json({ error: 'Failed to update POS transaction status' });
+      return res.status(500).json({ error: 'Failed to update POS transaction status' });
     }
   });
 
   // Business QR code
   app.get('/api/business/:businessId/qrcode', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const business = await storage.getBusiness(parseInt(businessId));
       
       if (!business) {
@@ -28293,14 +28295,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         : 'https://inbonaire.replit.app';
       const qrContent = `${baseUrl}/business/${businessId}`;
 
-      res.json({
+      return res.json({
         businessId: parseInt(businessId),
         qrContent,
         businessName: business.name
       });
     } catch (error: any) {
       logRouteError('Error getting QR code', error, req);
-      res.status(500).json({ error: 'Failed to get QR code' });
+      return res.status(500).json({ error: 'Failed to get QR code' });
     }
   });
 
@@ -28310,7 +28312,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Assign ticket to agent
   app.post('/api/support/tickets/:id/assign', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const { agentId } = req.body;
 
       const ticket = await storage.updateSupportTicket(parseInt(id), {
@@ -28318,17 +28320,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'IN_PROGRESS'
       } as any);
 
-      res.json(ticket);
+      return res.json(ticket);
     } catch (error: any) {
       logRouteError('Error assigning ticket', error, req);
-      res.status(500).json({ error: 'Failed to assign ticket' });
+      return res.status(500).json({ error: 'Failed to assign ticket' });
     }
   });
 
   // Update ticket priority
   app.patch('/api/support/tickets/:id/priority', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const { priority } = req.body;
 
       if (!['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(priority)) {
@@ -28336,10 +28338,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const ticket = await storage.updateSupportTicket(parseInt(id), { priority } as any);
-      res.json(ticket);
+      return res.json(ticket);
     } catch (error: any) {
       logRouteError('Error updating ticket priority', error, req);
-      res.status(500).json({ error: 'Failed to update priority' });
+      return res.status(500).json({ error: 'Failed to update priority' });
     }
   });
 
@@ -28347,10 +28349,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/support/canned-responses', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const responses = await storage.getCannedResponses();
-      res.json(responses);
+      return res.json(responses);
     } catch (error: any) {
       logRouteError('Error getting canned responses', error, req);
-      res.status(500).json({ error: 'Failed to get canned responses' });
+      return res.status(500).json({ error: 'Failed to get canned responses' });
     }
   });
 
@@ -28369,69 +28371,69 @@ The image must be print-ready and commercially polished. Do not include any spel
         createdBy: req.user!.id
       });
 
-      res.status(201).json(response);
+      return res.status(201).json(response);
     } catch (error: any) {
       logRouteError('Error creating canned response', error, req);
-      res.status(500).json({ error: 'Failed to create canned response' });
+      return res.status(500).json({ error: 'Failed to create canned response' });
     }
   });
 
   // Update canned response
   app.patch('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { title, content, category, isActive } = req.body;
       const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
       if (!updated) {
         return res.status(404).json({ error: 'Canned response not found' });
       }
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating canned response', error, req);
-      res.status(500).json({ error: 'Failed to update canned response' });
+      return res.status(500).json({ error: 'Failed to update canned response' });
     }
   });
 
   app.put('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const { title, content, category, isActive } = req.body;
       const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
       if (!updated) {
         return res.status(404).json({ error: 'Canned response not found' });
       }
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating canned response', error, req);
-      res.status(500).json({ error: 'Failed to update canned response' });
+      return res.status(500).json({ error: 'Failed to update canned response' });
     }
   });
 
   // Delete canned response
   app.delete('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.deleteCannedResponse(id);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error deleting canned response', error, req);
-      res.status(500).json({ error: 'Failed to delete canned response' });
+      return res.status(500).json({ error: 'Failed to delete canned response' });
     }
   });
 
   // Increment canned response usage count
   app.post('/api/support/canned-responses/:id/use', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       await storage.incrementCannedResponseUsage(id);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error incrementing canned response usage', error, req);
-      res.status(500).json({ error: 'Failed to increment usage count' });
+      return res.status(500).json({ error: 'Failed to increment usage count' });
     }
   });
 
@@ -28460,10 +28462,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         createdAt: u.createdAt,
         walletBalance: u.walletBalance
       }));
-      res.json(results);
+      return res.json(results);
     } catch (error: any) {
       logRouteError('Error in user lookup', error, req);
-      res.status(500).json({ error: 'Failed to search users' });
+      return res.status(500).json({ error: 'Failed to search users' });
     }
   });
 
@@ -28472,7 +28474,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const user = await storage.getUser(userId);
       if (!user) {
@@ -28481,7 +28483,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const orders = await storage.getOrdersByUserId(userId);
       const businesses = await storage.getBusinessesByOwner(userId);
       const tickets = await storage.getSupportTicketsByUser(userId).catch(() => []);
-      res.json({
+      return res.json({
         user: {
           id: user.id,
           username: user.username,
@@ -28499,7 +28501,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching user details', error, req);
-      res.status(500).json({ error: 'Failed to fetch user details' });
+      return res.status(500).json({ error: 'Failed to fetch user details' });
     }
   });
 
@@ -28522,10 +28524,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           o.businessName?.toLowerCase().includes(s)
         );
       }
-      res.json(filtered.slice(0, 50));
+      return res.json(filtered.slice(0, 50));
     } catch (error: any) {
       logRouteError('Error fetching support orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch orders' });
+      return res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
 
@@ -28534,7 +28536,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user!.role || '')) {
         return res.status(403).json({ error: 'Access denied' });
       }
-      const orderId = parseInt(req.params.id);
+      const orderId = parseInt(req.params.id as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
 
       const orderToCancel = await storage.getOrder(orderId);
@@ -28563,10 +28565,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       const updated = await storage.getOrder(orderId);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error cancelling order', error, req);
-      res.status(500).json({ error: 'Failed to cancel order' });
+      return res.status(500).json({ error: 'Failed to cancel order' });
     }
   });
 
@@ -28586,7 +28588,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           b.type?.toLowerCase().includes(s)
         );
       }
-      res.json(filtered.map((b: any) => ({
+      return res.json(filtered.map((b: any) => ({
         id: b.id,
         name: b.name,
         type: b.type,
@@ -28603,7 +28605,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       })));
     } catch (error: any) {
       logRouteError('Error fetching support businesses', error, req);
-      res.status(500).json({ error: 'Failed to fetch businesses' });
+      return res.status(500).json({ error: 'Failed to fetch businesses' });
     }
   });
 
@@ -28613,10 +28615,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Access denied' });
       }
       const stats = await storage.getSupportStats();
-      res.json(stats);
+      return res.json(stats);
     } catch (error: any) {
       logRouteError('Error fetching support stats', error, req);
-      res.status(500).json({ error: 'Failed to fetch stats' });
+      return res.status(500).json({ error: 'Failed to fetch stats' });
     }
   });
 
@@ -28636,10 +28638,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           fullName: u.fullName,
           agentStatus: u.agentStatus || 'online',
         }));
-      res.json(agents);
+      return res.json(agents);
     } catch (error: any) {
       logRouteError('Error fetching agent status', error, req);
-      res.status(500).json({ error: 'Failed to fetch agent status' });
+      return res.status(500).json({ error: 'Failed to fetch agent status' });
     }
   });
 
@@ -28651,10 +28653,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: "status must be 'online', 'away', or 'busy'" });
       }
       const updated = await storage.updateUser(req.user!.id, { agentStatus: status });
-      res.json({ id: updated.id, agentStatus: updated.agentStatus });
+      return res.json({ id: updated.id, agentStatus: updated.agentStatus });
     } catch (error: any) {
       logRouteError('Error updating agent status', error, req);
-      res.status(500).json({ error: 'Failed to update agent status' });
+      return res.status(500).json({ error: 'Failed to update agent status' });
     }
   });
 
@@ -28671,10 +28673,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           role: u.role,
           agentStatus: u.agentStatus || 'online',
         }));
-      res.json(staff);
+      return res.json(staff);
     } catch (error: any) {
       logRouteError('Error fetching staff list', error, req);
-      res.status(500).json({ error: 'Failed to fetch staff list' });
+      return res.status(500).json({ error: 'Failed to fetch staff list' });
     }
   });
 
@@ -28687,10 +28689,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const user = await storage.getUser(req.user!.id);
       if (!user) return res.status(404).json({ error: 'User not found' });
       const defaultPrefs = { newTicket: true, ticketEscalated: true, newMessage: true, feedbackReceived: true };
-      res.json(user.supportNotificationPrefs || defaultPrefs);
+      return res.json(user.supportNotificationPrefs || defaultPrefs);
     } catch (error: any) {
       logRouteError('Error fetching notification prefs', error, req);
-      res.status(500).json({ error: 'Failed to fetch notification preferences' });
+      return res.status(500).json({ error: 'Failed to fetch notification preferences' });
     }
   });
 
@@ -28704,10 +28706,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         feedbackReceived: feedbackReceived !== false,
       };
       await storage.updateUser(req.user!.id, { supportNotificationPrefs: prefs });
-      res.json(prefs);
+      return res.json(prefs);
     } catch (error: any) {
       logRouteError('Error updating notification prefs', error, req);
-      res.status(500).json({ error: 'Failed to update notification preferences' });
+      return res.status(500).json({ error: 'Failed to update notification preferences' });
     }
   });
 
@@ -28717,7 +28719,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post('/api/support/businesses/:id/action', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
 
       const { action, note } = req.body;
@@ -28729,9 +28731,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!business) return res.status(404).json({ error: 'Business not found' });
 
       if (action === 'suspend') {
-        await storage.updateBusiness(businessId, { status: 'SUSPENDED' });
+        await storage.updateBusiness(businessId, { status: 'SUSPENDED' } as any);
       } else if (action === 'flag') {
-        await storage.updateBusiness(businessId, { status: 'FLAGGED' });
+        await storage.updateBusiness(businessId, { status: 'FLAGGED' } as any);
       }
 
       const auditNote = note ? `[${action.toUpperCase()}] ${note}` : `[${action.toUpperCase()}] Action taken by support agent ${req.user!.username}`;
@@ -28784,16 +28786,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const appliedStatus = action === 'suspend' ? 'SUSPENDED' : action === 'flag' ? 'FLAGGED' : null;
       await logSuperadminBusinessEdit(req, businessId, business.name, `SUPPORT_BUSINESS_${action.toUpperCase()}`, {
-        previousStatus: business.status,
-        newStatus: appliedStatus ?? business.status,
+        previousStatus: (business as any).status,
+        newStatus: appliedStatus ?? (business as any).status,
         note: note || null,
         performedByRole: (req.user as any)?.role ?? 'SUPPORT',
       });
 
-      res.json({ success: true, action, businessId, note: auditNote, newStatus: appliedStatus });
+      return res.json({ success: true, action, businessId, note: auditNote, newStatus: appliedStatus });
     } catch (error: any) {
       logRouteError('Error applying business action', error, req);
-      res.status(500).json({ error: 'Failed to apply business action' });
+      return res.status(500).json({ error: 'Failed to apply business action' });
     }
   });
 
@@ -28804,7 +28806,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Proper escalation: server finds an Admin/Superadmin, assigns, bumps priority, posts system message
   app.post('/api/support/tickets/:id/escalate', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: 'Invalid ticket ID' });
 
       const ticket = await storage.getSupportTicket(ticketId);
@@ -28861,10 +28863,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         assignedTo: assignee.id,
       });
 
-      res.json({ success: true, assignedTo: { id: assignee.id, name: assignee.fullName || assignee.username } });
+      return res.json({ success: true, assignedTo: { id: assignee.id, name: assignee.fullName || assignee.username } });
     } catch (error: any) {
       logRouteError('Error escalating ticket', error, req);
-      res.status(500).json({ message: 'Failed to escalate ticket' });
+      return res.status(500).json({ message: 'Failed to escalate ticket' });
     }
   });
 
@@ -28876,7 +28878,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // shared markArticleHelpful logic and respects feedbackReceived notification preferences.
   app.post('/api/support/knowledge-base/:id/rate', async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid article ID' });
 
       const { helpful } = req.body;
@@ -28910,17 +28912,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('[KBRating] Failed to notify agents of article rating:', notifyErr);
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
       logRouteError('Error rating KB article', error, req);
-      res.status(500).json({ message: 'Failed to rate article' });
+      return res.status(500).json({ message: 'Failed to rate article' });
     }
   });
 
   // Append a system message when agent escalates or transfers ticket
   app.post('/api/support/tickets/:id/system-message', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT']), async (req, res) => {
     try {
-      const ticketId = parseInt(req.params.id);
+      const ticketId = parseInt(req.params.id as string);
       if (isNaN(ticketId)) return res.status(400).json({ message: 'Invalid ticket ID' });
       const { message } = req.body;
       if (!message) return res.status(400).json({ message: 'message is required' });
@@ -28931,10 +28933,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         senderRole: 'SYSTEM',
         message,
       });
-      res.status(201).json(msg);
+      return res.status(201).json(msg);
     } catch (error: any) {
       logRouteError('Error creating system message', error, req);
-      res.status(500).json({ message: 'Failed to create system message' });
+      return res.status(500).json({ message: 'Failed to create system message' });
     }
   });
 
@@ -28944,7 +28946,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   const BARCODE_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
   app.get('/api/barcode/lookup/:barcode', authMiddleware, async (req, res) => {
-    const { barcode } = req.params;
+    const { barcode } = req.params as Record<string, string>;
     if (!barcode || !/^\d{6,14}$/.test(barcode)) {
       return res.status(400).json({ error: 'Invalid barcode format' });
     }
@@ -28963,7 +28965,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         headers: { 'Accept': 'application/json' }
       });
       if (upcRes.ok) {
-        const upcData = await upcRes.json();
+        const upcData = await upcRes.json() as any;
         if (upcData.items && upcData.items.length > 0) {
           const item = upcData.items[0];
           result = {
@@ -28987,7 +28989,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const offRes = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
         if (offRes.ok) {
-          const offData = await offRes.json();
+          const offData = await offRes.json() as any;
           if (offData.status === 1 && offData.product) {
             const prod = offData.product;
             result = {
@@ -29014,31 +29016,31 @@ The image must be print-ready and commercially polished. Do not include any spel
     // Cache the result
     barcodeLookupCache.set(barcode, { data: result, cachedAt: Date.now() });
 
-    res.json(result);
+    return res.json(result);
   });
 
   // 7. INVENTORY ENHANCEMENTS
   // Barcode lookup
   app.get('/api/inventory/barcode/:barcode', authMiddleware, async (req, res) => {
     try {
-      const { barcode } = req.params;
+      const { barcode } = req.params as Record<string, string>;
       const item = await storage.getInventoryItemByBarcode(barcode);
       
       if (!item) {
         return res.status(404).json({ error: 'Item not found with this barcode' });
       }
 
-      res.json(item);
+      return res.json(item);
     } catch (error: any) {
       logRouteError('Error looking up barcode', error, req);
-      res.status(500).json({ error: 'Failed to lookup barcode' });
+      return res.status(500).json({ error: 'Failed to lookup barcode' });
     }
   });
 
   // Supplier management
   app.get('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const bId = parseInt(businessId);
       const userId = req.user!.id;
 
@@ -29053,16 +29055,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const suppliers = await storage.getBusinessSuppliers(bId);
-      res.json(suppliers);
+      return res.json(suppliers);
     } catch (error: any) {
       logRouteError('Error getting suppliers', error, req);
-      res.status(500).json({ error: 'Failed to get suppliers' });
+      return res.status(500).json({ error: 'Failed to get suppliers' });
     }
   });
 
   app.post('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29081,16 +29083,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId: parseInt(businessId)
       });
 
-      res.status(201).json(supplier);
+      return res.status(201).json(supplier);
     } catch (error: any) {
       logRouteError('Error creating supplier', error, req);
-      res.status(500).json({ error: 'Failed to create supplier' });
+      return res.status(500).json({ error: 'Failed to create supplier' });
     }
   });
 
   app.patch('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29100,16 +29102,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const updates = req.body;
       const supplier = await storage.updateBusinessSupplier(parseInt(id), updates);
-      res.json(supplier);
+      return res.json(supplier);
     } catch (error: any) {
       logRouteError('Error updating supplier', error, req);
-      res.status(500).json({ error: 'Failed to update supplier' });
+      return res.status(500).json({ error: 'Failed to update supplier' });
     }
   });
 
   app.delete('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const userId = req.user!.id;
       
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29118,17 +29120,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteBusinessSupplier(parseInt(id));
-      res.json({ success: true, message: 'Supplier deleted' });
+      return res.json({ success: true, message: 'Supplier deleted' });
     } catch (error: any) {
       logRouteError('Error deleting supplier', error, req);
-      res.status(500).json({ error: 'Failed to delete supplier' });
+      return res.status(500).json({ error: 'Failed to delete supplier' });
     }
   });
 
   // Barcode management
   app.get('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29137,16 +29139,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const barcodes = await storage.getInventoryBarcodes(parseInt(businessId));
-      res.json(barcodes);
+      return res.json(barcodes);
     } catch (error: any) {
       logRouteError('Error getting barcodes', error, req);
-      res.status(500).json({ error: 'Failed to get barcodes' });
+      return res.status(500).json({ error: 'Failed to get barcodes' });
     }
   });
 
   app.post('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29166,16 +29168,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         barcodeType: barcodeType || 'EAN13'
       });
 
-      res.status(201).json(created);
+      return res.status(201).json(created);
     } catch (error: any) {
       logRouteError('Error creating barcode', error, req);
-      res.status(500).json({ error: 'Failed to create barcode' });
+      return res.status(500).json({ error: 'Failed to create barcode' });
     }
   });
 
   app.delete('/api/business/:businessId/barcodes/:id', authMiddleware, async (req, res) => {
     try {
-      const { businessId, id } = req.params;
+      const { businessId, id } = req.params as Record<string, string>;
       const userId = req.user!.id;
 
       const business = await storage.getBusiness(parseInt(businessId));
@@ -29184,17 +29186,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteInventoryBarcode(parseInt(id));
-      res.json({ success: true, message: 'Barcode deleted' });
+      return res.json({ success: true, message: 'Barcode deleted' });
     } catch (error: any) {
       logRouteError('Error deleting barcode', error, req);
-      res.status(500).json({ error: 'Failed to delete barcode' });
+      return res.status(500).json({ error: 'Failed to delete barcode' });
     }
   });
 
   // 8. REVIEWS - Business owner response
   app.post('/api/reviews/:id/respond', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = req.params as Record<string, string>;
       const { response } = req.body;
       const userId = req.user!.id;
 
@@ -29228,10 +29230,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         responseText: response
       });
 
-      res.json(updatedReview);
+      return res.json(updatedReview);
     } catch (error: any) {
       logRouteError('Error responding to review', error, req);
-      res.status(500).json({ error: 'Failed to respond to review' });
+      return res.status(500).json({ error: 'Failed to respond to review' });
     }
   });
 
@@ -29269,7 +29271,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Generate receipt number
       const receiptNumber = `RCP-${businessId}-${Date.now()}`;
 
-      res.json({
+      return res.json({
         success: true,
         orderId: order.id,
         paymentId: payment.id,
@@ -29280,14 +29282,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error processing POS transaction', error, req);
-      res.status(500).json({ error: 'Failed to process transaction' });
+      return res.status(500).json({ error: 'Failed to process transaction' });
     }
   });
 
   // Get receipt details
   app.get('/api/pos/receipts/:orderId', authMiddleware, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const { orderId } = req.params as Record<string, string>;
       const order = await storage.getOrder(parseInt(orderId));
       
       if (!order) {
@@ -29297,7 +29299,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const business = await storage.getBusiness(order.businessId);
       const customer = order.customerId ? await storage.getUser(order.customerId) : null;
 
-      res.json({
+      return res.json({
         receiptNumber: `RCP-${order.businessId}-${order.id}`,
         businessName: business?.name || 'Unknown Business',
         businessAddress: business?.address || '',
@@ -29312,7 +29314,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error getting receipt', error, req);
-      res.status(500).json({ error: 'Failed to get receipt' });
+      return res.status(500).json({ error: 'Failed to get receipt' });
     }
   });
 
@@ -29342,7 +29344,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Store in analytics or dedicated table
       logger.info(`Cash drawer ${operation} for business ${businessId}: ${amount || 0}`);
 
-      res.json({
+      return res.json({
         success: true,
         operation,
         amount: amount || 0,
@@ -29350,14 +29352,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error with cash drawer operation', error, req);
-      res.status(500).json({ error: 'Failed to perform cash drawer operation' });
+      return res.status(500).json({ error: 'Failed to perform cash drawer operation' });
     }
   });
 
   // Daily sales summary
   app.get('/api/pos/daily-summary/:businessId', authMiddleware, async (req, res) => {
     try {
-      const { businessId } = req.params;
+      const { businessId } = req.params as Record<string, string>;
       const { date } = req.query;
 
       const targetDate = date ? new Date(date as string) : new Date();
@@ -29384,10 +29386,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       };
 
-      res.json(summary);
+      return res.json(summary);
     } catch (error: any) {
       logRouteError('Error getting daily summary', error, req);
-      res.status(500).json({ error: 'Failed to get daily summary' });
+      return res.status(500).json({ error: 'Failed to get daily summary' });
     }
   });
 
@@ -29401,7 +29403,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user?.role || '')) {
       return res.status(403).json({ error: 'Admin access required' });
     }
-    next();
+    return next();
   };
 
   // 1. USER MANAGEMENT DASHBOARD
@@ -29451,16 +29453,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         lockedUntil: u.lockedUntil
       }));
 
-      res.json({ users: safeUsers, total: count });
+      return res.json({ users: safeUsers, total: count });
     } catch (error: any) {
       logRouteError('Error fetching users', error, req);
-      res.status(500).json({ error: 'Failed to fetch users' });
+      return res.status(500).json({ error: 'Failed to fetch users' });
     }
   });
 
   app.post('/api/admin/users/:id/suspend', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
 
@@ -29484,16 +29486,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error suspending user', error, req);
-      res.status(500).json({ error: 'Failed to suspend user' });
+      return res.status(500).json({ error: 'Failed to suspend user' });
     }
   });
 
   app.post('/api/admin/users/:id/unsuspend', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
 
       await storage.unsuspendUser(userId);
@@ -29513,16 +29515,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         ip: req.ip,
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error unsuspending user', error, req);
-      res.status(500).json({ error: 'Failed to unsuspend user' });
+      return res.status(500).json({ error: 'Failed to unsuspend user' });
     }
   });
 
   app.patch('/api/admin/users/:id/role', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const { role } = req.body;
 
@@ -29558,16 +29560,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         userAgent: req.get('user-agent') || undefined,
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating user role', error, req);
-      res.status(500).json({ error: 'Failed to update user role' });
+      return res.status(500).json({ error: 'Failed to update user role' });
     }
   });
 
   app.post('/api/admin/users/:id/reset-password', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ message: "Invalid ID" });
       const user = await storage.getUser(userId);
       if (!user) {
@@ -29576,7 +29578,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!user.email) {
         return res.status(400).json({ error: 'Cannot reset password: user has no email address on file' });
       }
-      const { hashPassword } = await import('./auth');
+      const { hashPassword } = await import('../auth');
       // Generate a cryptographically random temporary password — never use a fixed constant
       const tempPassword = randomUUID().replace(/-/g, '').slice(0, 16);
       const hashedPassword = await hashPassword(tempPassword);
@@ -29626,7 +29628,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         emailWarning = 'Password was reset but the notification email could not be sent. Please inform the user manually.';
       }
 
-      res.json({
+      return res.json({
         success: true,
         emailSent,
         ...(emailWarning ? { warning: emailWarning } : {}),
@@ -29636,14 +29638,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error resetting user password', error, req);
-      res.status(500).json({ error: 'Failed to reset password' });
+      return res.status(500).json({ error: 'Failed to reset password' });
     }
   });
 
   // Assign (or reassign) any account ID — including reserved ones — to an existing user (SUPERADMIN only)
   app.patch('/api/admin/users/:id/account-id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
 
       const { accountId } = req.body as { accountId?: string };
@@ -29684,16 +29686,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         userAgent: req.get('user-agent') || undefined,
       });
 
-      res.json({ success: true, user: updated });
+      return res.json({ success: true, user: updated });
     } catch (error: any) {
       logRouteError('Error assigning account ID', error, req);
-      res.status(500).json({ error: 'Failed to assign account ID' });
+      return res.status(500).json({ error: 'Failed to assign account ID' });
     }
   });
 
   app.delete('/api/admin/users/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
       if (userId <= 0) return res.status(403).json({ error: 'Cannot delete system or founder accounts' });
 
@@ -29711,32 +29713,32 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       await storage.deleteUser(userId);
 
-      res.json({ success: true, message: `User "${user.username}" has been deleted` });
+      return res.json({ success: true, message: `User "${user.username}" has been deleted` });
     } catch (error: any) {
       logRouteError('Error deleting user', error, req);
-      res.status(500).json({ error: 'Failed to delete user' });
+      return res.status(500).json({ error: 'Failed to delete user' });
     }
   });
 
   app.get('/api/admin/users/:id/orders', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
 
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ error: 'User not found' });
 
       const allOrders = await storage.getOrdersByUserId(userId);
-      res.json(allOrders);
+      return res.json(allOrders);
     } catch (error: any) {
       logRouteError('Error fetching user orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch user orders' });
+      return res.status(500).json({ error: 'Failed to fetch user orders' });
     }
   });
 
   app.get('/api/admin/users/:id/activity', adminMiddleware, async (req, res) => {
     try {
-      const userId = parseInt(req.params.id);
+      const userId = parseInt(req.params.id as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
 
       const user = await storage.getUser(userId);
@@ -29760,7 +29762,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Basic account info for the summary
       const orderCount = (await storage.getOrdersByUserId(userId)).length;
 
-      res.json({
+      return res.json({
         userId,
         orderCount,
         adminEvents: userAdminEvents,
@@ -29769,7 +29771,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching user activity', error, req);
-      res.status(500).json({ error: 'Failed to fetch user activity' });
+      return res.status(500).json({ error: 'Failed to fetch user activity' });
     }
   });
 
@@ -29800,16 +29802,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         search: search as string
       });
 
-      res.json({ businesses, total: count });
+      return res.json({ businesses, total: count });
     } catch (error: any) {
       logRouteError('Error fetching businesses', error, req);
-      res.status(500).json({ error: 'Failed to fetch businesses' });
+      return res.status(500).json({ error: 'Failed to fetch businesses' });
     }
   });
 
   app.post('/api/admin/businesses/:id/approve', adminMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
 
       const businessBeforeApprove = await storage.getBusiness(businessId);
@@ -29823,7 +29825,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       await logSuperadminBusinessEdit(req, businessId, businessBeforeApprove?.name || '', 'ADMIN_BUSINESS_APPROVED', {
-        previousStatus: businessBeforeApprove?.status || 'PENDING',
+        previousStatus: (businessBeforeApprove as any)?.status || 'PENDING',
         newStatus: 'APPROVED',
       });
 
@@ -29833,20 +29835,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         adminUsername: req.user!.username,
         businessId,
         businessName: businessBeforeApprove?.name || '',
-        previousStatus: businessBeforeApprove?.status || 'PENDING',
+        previousStatus: (businessBeforeApprove as any)?.status || 'PENDING',
         ip: req.ip,
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error approving business', error, req);
-      res.status(500).json({ error: 'Failed to approve business' });
+      return res.status(500).json({ error: 'Failed to approve business' });
     }
   });
 
   app.post('/api/admin/businesses/:id/reject', adminMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { reason } = req.body;
 
@@ -29862,7 +29864,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       await logSuperadminBusinessEdit(req, businessId, businessBeforeReject?.name || '', 'ADMIN_BUSINESS_REJECTED', {
-        previousStatus: businessBeforeReject?.status || 'PENDING',
+        previousStatus: (businessBeforeReject as any)?.status || 'PENDING',
         newStatus: 'REJECTED',
         reason: reason || 'Did not meet requirements',
       });
@@ -29888,16 +29890,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error rejecting business', error, req);
-      res.status(500).json({ error: 'Failed to reject business' });
+      return res.status(500).json({ error: 'Failed to reject business' });
     }
   });
 
   app.patch('/api/admin/businesses/:id', adminMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { name, type } = req.body;
       const updated = await storage.updateBusiness(businessId, { name } as any);
@@ -29913,16 +29915,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { name, type }
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating business', error, req);
-      res.status(500).json({ error: 'Failed to update business' });
+      return res.status(500).json({ error: 'Failed to update business' });
     }
   });
 
   app.delete('/api/admin/businesses/:id', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
 
       const [business] = await db.select().from(businesses).where(eq(businesses.id, businessId));
@@ -29938,10 +29940,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { name: business.name }
       });
 
-      res.json({ success: true, message: `Business "${business.name}" has been deleted` });
+      return res.json({ success: true, message: `Business "${business.name}" has been deleted` });
     } catch (error: any) {
       logRouteError('Error deleting business', error, req);
-      res.status(500).json({ error: 'Failed to delete business' });
+      return res.status(500).json({ error: 'Failed to delete business' });
     }
   });
 
@@ -29949,10 +29951,10 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/admin/financial/summary', adminMiddleware, async (req, res) => {
     try {
       const summary = await storage.getFinancialSummary();
-      res.json(summary);
+      return res.json(summary);
     } catch (error: any) {
       logRouteError('Error fetching financial summary', error, req);
-      res.status(500).json({ error: 'Failed to fetch financial summary' });
+      return res.status(500).json({ error: 'Failed to fetch financial summary' });
     }
   });
 
@@ -29963,10 +29965,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         limit ? parseInt(limit as string) : 100,
         offset ? parseInt(offset as string) : 0
       );
-      res.json(wallets);
+      return res.json(wallets);
     } catch (error: any) {
       logRouteError('Error fetching wallet balances', error, req);
-      res.status(500).json({ error: 'Failed to fetch wallet balances' });
+      return res.status(500).json({ error: 'Failed to fetch wallet balances' });
     }
   });
 
@@ -29978,10 +29980,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         limit ? parseInt(limit as string) : 50
       );
 
-      res.json(transactions);
+      return res.json(transactions);
     } catch (error: any) {
       logRouteError('Error fetching transactions', error, req);
-      res.status(500).json({ error: 'Failed to fetch transactions' });
+      return res.status(500).json({ error: 'Failed to fetch transactions' });
     }
   });
 
@@ -30026,10 +30028,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessName: o.businessId ? (businessMap[o.businessId] || `Business #${o.businessId}`) : 'N/A',
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error: any) {
       logRouteError('Error fetching all orders for export', error, req);
-      res.status(500).json({ error: 'Failed to fetch orders' });
+      return res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
 
@@ -30168,14 +30170,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (!sent) {
           return res.status(502).json({ error: 'Email delivery failed after retries. Try downloading the report instead.' });
         }
-        res.json({ success: true, message: `Report with CSV attachment sent to ${recipientEmail}` });
+        return res.json({ success: true, message: `Report with CSV attachment sent to ${recipientEmail}` });
       } catch (emailError: any) {
         logger.error('Failed to send financial report email:', emailError);
-        res.status(500).json({ error: 'Failed to send email. Try downloading the report instead.' });
+        return res.status(500).json({ error: 'Failed to send email. Try downloading the report instead.' });
       }
     } catch (error: any) {
       logRouteError('Error emailing financial report', error, req);
-      res.status(500).json({ error: 'Failed to send report email' });
+      return res.status(500).json({ error: 'Failed to send report email' });
     }
   });
 
@@ -30242,7 +30244,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         pushStatus = 'error';
       }
 
-      res.json({
+      return res.json({
         ...health,
         services: {
           objectStorage: objectStorageStatus,
@@ -30253,7 +30255,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching system health', error, req);
-      res.status(500).json({ error: 'Failed to fetch system health' });
+      return res.status(500).json({ error: 'Failed to fetch system health' });
     }
   });
 
@@ -30291,7 +30293,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         ? parseFloat((recentErrors.length / recentRequests.length * 100).toFixed(4))
         : 0;
 
-      res.json({
+      return res.json({
         activeUsers,
         requestsPerMinute: rpm,
         averageResponseTime: avgResponseTime,
@@ -30303,17 +30305,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching system metrics', error, req);
-      res.status(500).json({ error: 'Failed to fetch system metrics' });
+      return res.status(500).json({ error: 'Failed to fetch system metrics' });
     }
   });
 
   app.post('/api/admin/system/metrics', adminMiddleware, async (req, res) => {
     try {
       const metric = await storage.recordSystemMetric(req.body);
-      res.json(metric);
+      return res.json(metric);
     } catch (error: any) {
       logRouteError('Error recording system metric', error, req);
-      res.status(500).json({ error: 'Failed to record metric' });
+      return res.status(500).json({ error: 'Failed to record metric' });
     }
   });
 
@@ -30411,7 +30413,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({
+      return res.json({
         logs: logsWithUsernames,
         total,
         pendingCount,
@@ -30421,7 +30423,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logger.error('Error fetching moderation logs:', error);
-      res.status(500).json({ error: 'Failed to fetch moderation logs' });
+      return res.status(500).json({ error: 'Failed to fetch moderation logs' });
     }
   });
 
@@ -30431,7 +30433,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: 'SuperAdmin access required' });
       }
 
-      const logId = parseInt(req.params.id);
+      const logId = parseInt(req.params.id as string);
       if (isNaN(logId)) return res.status(400).json({ error: 'Invalid log ID' });
 
       const { action } = req.body;
@@ -30487,10 +30489,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         },
       });
 
-      res.json({ success: true, action });
+      return res.json({ success: true, action });
     } catch (error: any) {
       logRouteError('Error performing moderation action', error, req);
-      res.status(500).json({ error: 'Failed to perform moderation action' });
+      return res.status(500).json({ error: 'Failed to perform moderation action' });
     }
   });
 
@@ -30500,7 +30502,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: 'SuperAdmin access required' });
       }
 
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.userId as string);
       if (isNaN(userId)) return res.status(400).json({ error: 'Invalid user ID' });
 
       await storage.suspendUser(userId, 'Content moderation: repeat offender');
@@ -30522,10 +30524,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { reason: 'Repeat content violations' },
       });
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error suspending repeat offender', error, req);
-      res.status(500).json({ error: 'Failed to suspend user' });
+      return res.status(500).json({ error: 'Failed to suspend user' });
     }
   });
 
@@ -30561,16 +30563,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({ disputes: enriched, total: count });
+      return res.json({ disputes: enriched, total: count });
     } catch (error: any) {
       logRouteError('Error fetching disputes', error, req);
-      res.status(500).json({ error: 'Failed to fetch disputes' });
+      return res.status(500).json({ error: 'Failed to fetch disputes' });
     }
   });
 
   app.get('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const dispute = await storage.getDispute(disputeId);
       
@@ -30582,7 +30584,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const user = await storage.getUser(dispute.userId);
       const business = dispute.businessId ? await storage.getBusiness(dispute.businessId) : null;
 
-      res.json({
+      return res.json({
         ...dispute,
         messages,
         user: user ? { id: user.id, username: user.username, email: user.email } : null,
@@ -30590,7 +30592,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching dispute', error, req);
-      res.status(500).json({ error: 'Failed to fetch dispute' });
+      return res.status(500).json({ error: 'Failed to fetch dispute' });
     }
   });
 
@@ -30629,16 +30631,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.status(201).json(dispute);
+      return res.status(201).json(dispute);
     } catch (error: any) {
       logRouteError('Error creating dispute', error, req);
-      res.status(500).json({ error: 'Failed to create dispute' });
+      return res.status(500).json({ error: 'Failed to create dispute' });
     }
   });
 
   app.patch('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const updated = await storage.updateDispute(disputeId, req.body);
       
@@ -30650,29 +30652,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: req.body
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating dispute', error, req);
-      res.status(500).json({ error: 'Failed to update dispute' });
+      return res.status(500).json({ error: 'Failed to update dispute' });
     }
   });
 
   app.post('/api/admin/disputes/:id/unassign', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid dispute ID" });
 
       const updated = await storage.unassignDispute(disputeId);
-      res.json({ success: true, dispute: updated });
+      return res.json({ success: true, dispute: updated });
     } catch (error) {
       logRouteError('Error unassigning dispute', error, req);
-      res.status(500).json({ message: "Failed to unassign dispute" });
+      return res.status(500).json({ message: "Failed to unassign dispute" });
     }
   });
 
   app.post('/api/admin/disputes/:id/assign', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const { adminId } = req.body;
       
@@ -30686,16 +30688,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { assignedTo: adminId || req.user!.id }
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error assigning dispute', error, req);
-      res.status(500).json({ error: 'Failed to assign dispute' });
+      return res.status(500).json({ error: 'Failed to assign dispute' });
     }
   });
 
   app.post('/api/admin/disputes/:id/resolve', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const { resolution, refundAmount } = req.body;
       
@@ -30709,16 +30711,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         details: { resolution, refundAmount }
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error resolving dispute', error, req);
-      res.status(500).json({ error: 'Failed to resolve dispute' });
+      return res.status(500).json({ error: 'Failed to resolve dispute' });
     }
   });
 
   app.post('/api/admin/disputes/:id/messages', adminMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       
       const message = await storage.createDisputeMessage({
@@ -30729,17 +30731,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         isInternal: req.body.isInternal || false
       });
 
-      res.status(201).json(message);
+      return res.status(201).json(message);
     } catch (error: any) {
       logRouteError('Error creating dispute message', error, req);
-      res.status(500).json({ error: 'Failed to create message' });
+      return res.status(500).json({ error: 'Failed to create message' });
     }
   });
 
   // User dispute messages
   app.post('/api/disputes/:id/messages', authMiddleware, async (req, res) => {
     try {
-      const disputeId = parseInt(req.params.id);
+      const disputeId = parseInt(req.params.id as string);
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid ID" });
       const dispute = await storage.getDispute(disputeId);
       
@@ -30759,10 +30761,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isInternal: false
       });
 
-      res.status(201).json(message);
+      return res.status(201).json(message);
     } catch (error: any) {
       logRouteError('Error creating dispute message', error, req);
-      res.status(500).json({ error: 'Failed to create message' });
+      return res.status(500).json({ error: 'Failed to create message' });
     }
   });
 
@@ -30774,10 +30776,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         limit ? parseInt(limit as string) : 100,
         offset ? parseInt(offset as string) : 0
       );
-      res.json(log);
+      return res.json(log);
     } catch (error: any) {
       logRouteError('Error fetching activity log', error, req);
-      res.status(500).json({ error: 'Failed to fetch activity log' });
+      return res.status(500).json({ error: 'Failed to fetch activity log' });
     }
   });
 
@@ -30821,10 +30823,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json(merged);
+      return res.json(merged);
     } catch (error: any) {
       logRouteError('Error fetching employees', error, req);
-      res.status(500).json({ error: 'Failed to fetch employees' });
+      return res.status(500).json({ error: 'Failed to fetch employees' });
     }
   });
 
@@ -30896,7 +30898,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       broadcastToUser(user.id, { type: 'teams:staff-update', data: { action: 'created', businessId: business.id, employeeId: employee.id } });
 
-      res.status(201).json({
+      return res.status(201).json({
         ...employee,
         user: {
           id: user.id,
@@ -30907,7 +30909,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error creating employee', error, req);
-      res.status(500).json({ error: 'Failed to create employee' });
+      return res.status(500).json({ error: 'Failed to create employee' });
     }
   });
 
@@ -30919,7 +30921,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const employeeId = parseInt(req.params.id);
+      const employeeId = parseInt(req.params.id as string);
       if (isNaN(employeeId)) return res.status(400).json({ message: "Invalid ID" });
       const employee = await storage.getBusinessEmployee(employeeId);
       
@@ -30928,10 +30930,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateBusinessEmployee(employeeId, req.body);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating employee', error, req);
-      res.status(500).json({ error: 'Failed to update employee' });
+      return res.status(500).json({ error: 'Failed to update employee' });
     }
   });
 
@@ -30943,7 +30945,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const employeeId = parseInt(req.params.id);
+      const employeeId = parseInt(req.params.id as string);
       if (isNaN(employeeId)) return res.status(400).json({ message: "Invalid ID" });
       const employee = await storage.getBusinessEmployee(employeeId);
       
@@ -30952,10 +30954,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.deleteBusinessEmployee(employeeId);
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error deleting employee', error, req);
-      res.status(500).json({ error: 'Failed to delete employee' });
+      return res.status(500).json({ error: 'Failed to delete employee' });
     }
   });
 
@@ -30984,10 +30986,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedRecords);
+      return res.json(enrichedRecords);
     } catch (error: any) {
       logRouteError('Error fetching time records', error, req);
-      res.status(500).json({ error: 'Failed to fetch time records' });
+      return res.status(500).json({ error: 'Failed to fetch time records' });
     }
   });
 
@@ -31030,13 +31032,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         notes: null
       });
 
-      res.status(201).json({
+      return res.status(201).json({
         ...timeRecord,
         message: recordType === 'CLOCK_IN' ? 'Clocked in successfully' : 'Clocked out successfully'
       });
     } catch (error: any) {
       logRouteError('Error clocking in/out', error, req);
-      res.status(500).json({ error: 'Failed to clock in/out' });
+      return res.status(500).json({ error: 'Failed to clock in/out' });
     }
   });
 
@@ -31076,13 +31078,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         notes: null
       });
 
-      res.status(201).json({
+      return res.status(201).json({
         ...timeRecord,
         message: recordType === 'BREAK_START' ? 'Break started' : 'Break ended'
       });
     } catch (error: any) {
       logRouteError('Error clocking in/out', error, req);
-      res.status(500).json({ error: 'Failed to clock in/out' });
+      return res.status(500).json({ error: 'Failed to clock in/out' });
     }
   });
 
@@ -31106,10 +31108,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         metadata: { type: 'STAFF_CLOCK' }
       });
 
-      res.json({ token: token.token, expiresAt: token.expiresAt });
+      return res.json({ token: token.token, expiresAt: token.expiresAt });
     } catch (error: any) {
       logRouteError('Error creating clock QR token', error, req);
-      res.status(500).json({ error: 'Failed to create clock QR token' });
+      return res.status(500).json({ error: 'Failed to create clock QR token' });
     }
   });
 
@@ -31122,10 +31124,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const schedules = await storage.getEmployeeSchedules(business.id);
-      res.json(schedules);
+      return res.json(schedules);
     } catch (error: any) {
       logRouteError('Error fetching schedules', error, req);
-      res.status(500).json({ error: 'Failed to fetch schedules' });
+      return res.status(500).json({ error: 'Failed to fetch schedules' });
     }
   });
 
@@ -31173,10 +31175,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         isOff: isOff || false
       });
 
-      res.json(schedule);
+      return res.json(schedule);
     } catch (error: any) {
       logRouteError('Error updating schedule', error, req);
-      res.status(500).json({ error: 'Failed to update schedule' });
+      return res.status(500).json({ error: 'Failed to update schedule' });
     }
   });
 
@@ -31199,10 +31201,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       const isValid = await comparePasswords(password || '', settings.staffEditPassword);
       
-      res.json({ valid: isValid, hasPassword: true });
+      return res.json({ valid: isValid, hasPassword: true });
     } catch (error: any) {
       logRouteError('Error verifying password', error, req);
-      res.status(500).json({ error: 'Failed to verify password' });
+      return res.status(500).json({ error: 'Failed to verify password' });
     }
   });
 
@@ -31231,10 +31233,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const hashedPassword = await hashPassword(newPassword);
       await storage.upsertBusinessStaffSettings(business.id, hashedPassword);
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error setting password', error, req);
-      res.status(500).json({ error: 'Failed to set password' });
+      return res.status(500).json({ error: 'Failed to set password' });
     }
   });
 
@@ -31247,10 +31249,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const settings = await storage.getBusinessStaffSettings(business.id);
-      res.json({ hasPassword: !!settings?.staffEditPassword });
+      return res.json({ hasPassword: !!settings?.staffEditPassword });
     } catch (error: any) {
       logRouteError('Error checking password status', error, req);
-      res.status(500).json({ error: 'Failed to check password status' });
+      return res.status(500).json({ error: 'Failed to check password status' });
     }
   });
 
@@ -31263,14 +31265,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const settings = await storage.getBusinessStaffSettings(business.id);
-      res.json({
+      return res.json({
         regularHoursPerWeek: settings?.regularHoursPerWeek ?? 40,
         overtimeMultiplier: settings?.overtimeMultiplier ?? '1.50',
         maxConcurrentTimeOff: settings?.maxConcurrentTimeOff ?? null,
       });
     } catch (error: any) {
       logRouteError('Error fetching staff settings', error, req);
-      res.status(500).json({ error: 'Failed to fetch staff settings' });
+      return res.status(500).json({ error: 'Failed to fetch staff settings' });
     }
   });
 
@@ -31304,10 +31306,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         maxConcurrentTimeOff: parsedMaxConcurrent,
       });
       
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error updating staff settings', error, req);
-      res.status(500).json({ error: 'Failed to update staff settings' });
+      return res.status(500).json({ error: 'Failed to update staff settings' });
     }
   });
 
@@ -31320,10 +31322,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const tipsSummary = await storage.getBusinessTipsSummary(business.id);
-      res.json(tipsSummary);
+      return res.json(tipsSummary);
     } catch (error: any) {
       logRouteError('Error fetching tips summary', error, req);
-      res.status(500).json({ error: 'Failed to fetch tips summary' });
+      return res.status(500).json({ error: 'Failed to fetch tips summary' });
     }
   });
 
@@ -31336,10 +31338,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const employeeTips = await storage.getEmployeeTipsSummary(business.id);
-      res.json(employeeTips);
+      return res.json(employeeTips);
     } catch (error: any) {
       logRouteError('Error fetching employee tips', error, req);
-      res.status(500).json({ error: 'Failed to fetch employee tips' });
+      return res.status(500).json({ error: 'Failed to fetch employee tips' });
     }
   });
 
@@ -31372,10 +31374,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         allocatedBy: req.user!.id
       });
       
-      res.json(allocation);
+      return res.json(allocation);
     } catch (error: any) {
       logRouteError('Error creating tip allocation', error, req);
-      res.status(500).json({ error: 'Failed to create tip allocation' });
+      return res.status(500).json({ error: 'Failed to create tip allocation' });
     }
   });
 
@@ -31388,10 +31390,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const allocations = await storage.getTipAllocations(business.id);
-      res.json(allocations);
+      return res.json(allocations);
     } catch (error: any) {
       logRouteError('Error fetching tip allocations', error, req);
-      res.status(500).json({ error: 'Failed to fetch tip allocations' });
+      return res.status(500).json({ error: 'Failed to fetch tip allocations' });
     }
   });
 
@@ -31457,10 +31459,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedDeliveries);
+      return res.json(enrichedDeliveries);
     } catch (error: any) {
       logRouteError('Error fetching deliveries', error, req);
-      res.status(500).json({ error: 'Failed to fetch deliveries' });
+      return res.status(500).json({ error: 'Failed to fetch deliveries' });
     }
   });
 
@@ -31483,7 +31485,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const validationResult = createDeliverySchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.issues });
       }
 
       const { orderId, customerId, deliveryAddress, customerPhone, estimatedDeliveryTime, deliveryNotes } = validationResult.data;
@@ -31514,10 +31516,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         deliveryStatus: 'PENDING'
       });
 
-      res.json(delivery);
+      return res.json(delivery);
     } catch (error: any) {
       logRouteError('Error creating delivery', error, req);
-      res.status(500).json({ error: 'Failed to create delivery' });
+      return res.status(500).json({ error: 'Failed to create delivery' });
     }
   });
 
@@ -31533,14 +31535,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId) || orderId <= 0) {
         return res.status(400).json({ error: 'Invalid order ID' });
       }
 
       const validationResult = assignDriverSchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.issues });
       }
 
       const { driverId } = validationResult.data;
@@ -31605,14 +31607,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       await storage.setDeliveryPickupQr(orderId, pickupQr.id);
       await storage.setDeliveryDropoffQr(orderId, dropoffQr.id);
 
-      res.json({
+      return res.json({
         ...updated,
         pickupQrToken: pickupToken,
         dropoffQrToken: dropoffToken
       });
     } catch (error: any) {
       logRouteError('Error assigning driver', error, req);
-      res.status(500).json({ error: 'Failed to assign driver' });
+      return res.status(500).json({ error: 'Failed to assign driver' });
     }
   });
 
@@ -31625,7 +31627,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const validationResult = scanQrSchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.issues });
       }
 
       const { token } = validationResult.data;
@@ -31661,7 +31663,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
         await storage.validateAndUseQrToken(token, userId);
 
-        res.json({ 
+        return res.json({ 
           success: true, 
           message: 'Pickup confirmed - Order is now out for delivery',
           newStatus: 'OUT_FOR_DELIVERY'
@@ -31676,7 +31678,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.updateOrderStatus(orderId, 'COMPLETED');
         await storage.validateAndUseQrToken(token, userId);
 
-        res.json({ 
+        return res.json({ 
           success: true, 
           message: 'Delivery confirmed - Order has been delivered',
           newStatus: 'DELIVERED'
@@ -31687,14 +31689,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error: any) {
       logRouteError('Error scanning delivery QR', error, req);
-      res.status(500).json({ error: 'Failed to process QR scan' });
+      return res.status(500).json({ error: 'Failed to process QR scan' });
     }
   });
 
   // Get delivery QR codes for an order (business or driver view)
   app.get('/api/business/deliveries/:orderId/qr-codes', authMiddleware, async (req, res) => {
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const delivery = await storage.getOrderDelivery(orderId);
       
@@ -31714,7 +31716,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const pickupQr = delivery.pickupQrTokenId ? await storage.getQrTokenById(delivery.pickupQrTokenId) : null;
       const dropoffQr = delivery.dropoffQrTokenId ? await storage.getQrTokenById(delivery.dropoffQrTokenId) : null;
 
-      res.json({
+      return res.json({
         pickupQr: pickupQr ? {
           token: pickupQr.token,
           status: pickupQr.status,
@@ -31729,7 +31731,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching delivery QR codes', error, req);
-      res.status(500).json({ error: 'Failed to fetch QR codes' });
+      return res.status(500).json({ error: 'Failed to fetch QR codes' });
     }
   });
 
@@ -31745,14 +31747,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId) || orderId <= 0) {
         return res.status(400).json({ error: 'Invalid order ID' });
       }
 
       const validationResult = updateStatusSchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.issues });
       }
 
       const { status } = validationResult.data;
@@ -31763,10 +31765,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updated = await storage.updateDeliveryStatus(orderId, status);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error updating delivery status', error, req);
-      res.status(500).json({ error: 'Failed to update status' });
+      return res.status(500).json({ error: 'Failed to update status' });
     }
   });
 
@@ -31796,10 +31798,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           })
       );
 
-      res.json(drivers);
+      return res.json(drivers);
     } catch (error: any) {
       logRouteError('Error fetching delivery drivers', error, req);
-      res.status(500).json({ error: 'Failed to fetch drivers' });
+      return res.status(500).json({ error: 'Failed to fetch drivers' });
     }
   });
 
@@ -31818,17 +31820,17 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       // Get business details for the session
-      const business = await storage.getBusiness(session.businessId);
-      const employee = await storage.getBusinessEmployee(session.employeeId);
+      const business = await storage.getBusiness(session!.businessId);
+      const employee = await storage.getBusinessEmployee(session!.employeeId);
       
-      res.json({
+      return res.json({
         clockedIn: true,
         session: {
           id: session.id,
-          businessId: session.businessId,
+          businessId: session!.businessId,
           businessName: business?.name || 'Unknown Business',
           businessType: business?.businessType,
-          employeeId: session.employeeId,
+          employeeId: session!.employeeId,
           position: employee?.position,
           clockInTime: session.clockInTime,
           isOnBreak: session.isOnBreak || false,
@@ -31838,7 +31840,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching clock status', error, req);
-      res.status(500).json({ error: 'Failed to fetch clock status' });
+      return res.status(500).json({ error: 'Failed to fetch clock status' });
     }
   });
 
@@ -31854,8 +31856,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (session.notes && session.notes.includes('orphan_acknowledged')) {
         return res.json({ orphaned: false });
       }
-      const business = await storage.getBusiness(session.businessId);
-      res.json({
+      const business = await storage.getBusiness(session!.businessId);
+      return res.json({
         orphaned: true,
         session: {
           id: session.id,
@@ -31866,7 +31868,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error checking orphaned session', error, req);
-      res.status(500).json({ error: 'Failed to check session' });
+      return res.status(500).json({ error: 'Failed to check session' });
     }
   });
 
@@ -31886,8 +31888,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (action === 'end_shift') {
         const endedSession = await storage.endClockSession(session.id);
         await storage.createEmployeeTimeRecord({
-          employeeId: session.employeeId,
-          businessId: session.businessId,
+          employeeId: session!.employeeId,
+          businessId: session!.businessId,
           userId,
           recordType: 'CLOCK_OUT',
           timestamp: new Date(),
@@ -31907,7 +31909,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ resolved: true, action: 'resume' });
     } catch (error: any) {
       logRouteError('Error resolving orphaned session', error, req);
-      res.status(500).json({ error: 'Failed to resolve session' });
+      return res.status(500).json({ error: 'Failed to resolve session' });
     }
   });
 
@@ -31963,7 +31965,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const validationResult = clockQrSchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.issues });
       }
 
       const { token } = validationResult.data;
@@ -32036,7 +32038,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           timestamp: new Date()
         });
 
-        res.json({
+        return res.json({
           action: 'CLOCK_OUT',
           message: 'You have been clocked out successfully',
           session: {
@@ -32050,11 +32052,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         broadcastToUser(userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
         // Notify the business owner so the Time Record Corrections list refreshes in near real time
         if (business?.ownerId) {
-          broadcastToUser(business.ownerId, {
+          broadcastToUser(business!.ownerId!, {
             type: 'teams:clock-update',
             data: {
               businessId,
-              employeeId: employee.id,
+              employeeId: employee!.id,
               userId,
               action: 'CLOCK_OUT',
               sessionId: endedSession.id,
@@ -32085,7 +32087,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
         // Clock in
         const newSession = await storage.createClockSession({
-          employeeId: employee.id,
+          employeeId: employee!.id,
           businessId: businessId,
           userId: userId,
           clockInTime: new Date(),
@@ -32094,14 +32096,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
         // Create time record for clock-in
         await storage.createEmployeeTimeRecord({
-          employeeId: employee.id,
+          employeeId: employee!.id,
           businessId: businessId,
           userId: userId,
           recordType: 'CLOCK_IN',
           timestamp: new Date()
         });
 
-        res.json({
+        return res.json({
           action: 'CLOCK_IN',
           message: 'You have been clocked in successfully',
           session: {
@@ -32109,8 +32111,8 @@ The image must be print-ready and commercially polished. Do not include any spel
             businessId: businessId,
             businessName: business?.name,
             businessType: business?.businessType,
-            employeeId: employee.id,
-            position: employee.position,
+            employeeId: employee!.id,
+            position: employee!.position,
             clockInTime: newSession.clockInTime
           },
           portalAccess: true
@@ -32124,17 +32126,17 @@ The image must be print-ready and commercially polished. Do not include any spel
               businessId,
               businessName: business?.name,
               clockInTime: newSession.clockInTime,
-              position: employee.position,
+              position: employee!.position,
             }
           }
         });
         // Notify the business owner so the Time Record Corrections list refreshes in near real time
         if (business?.ownerId) {
-          broadcastToUser(business.ownerId, {
+          broadcastToUser(business!.ownerId!, {
             type: 'teams:clock-update',
             data: {
               businessId,
-              employeeId: employee.id,
+              employeeId: employee!.id,
               userId,
               action: 'CLOCK_IN',
               sessionId: newSession.id,
@@ -32144,7 +32146,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error: any) {
       logRouteError('Error processing clock scan', error, req);
-      res.status(500).json({ error: 'Failed to process clock scan' });
+      return res.status(500).json({ error: 'Failed to process clock scan' });
     }
   });
 
@@ -32152,19 +32154,19 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/business/staff/clock-sessions/:sessionId/force-clock-out', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const sessionId = parseInt(req.params.sessionId);
+      const sessionId = parseInt(req.params.sessionId as string);
       if (isNaN(sessionId)) return res.status(400).json({ error: 'Invalid session ID' });
 
       const session = await storage.getClockSession(sessionId);
       if (!session) return res.status(404).json({ error: 'Session not found' });
 
-      const business = await storage.getBusiness(session.businessId);
+      const business = await storage.getBusiness(session!.businessId);
       if (!business) return res.status(404).json({ error: 'Business not found' });
 
       // Verify caller is owner or manager of this business
       let hasAccess = business.ownerId === userId;
       if (!hasAccess) {
-        const emp = await storage.getBusinessEmployeeByUserId(session.businessId, userId);
+        const emp = await storage.getBusinessEmployeeByUserId(session!.businessId, userId);
         if (emp && ['MANAGER', 'OWNER'].includes(emp.posRole || '')) {
           hasAccess = true;
         }
@@ -32179,15 +32181,15 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const endedSession = await storage.endClockSession(session.id);
       await storage.createEmployeeTimeRecord({
-        employeeId: session.employeeId,
-        businessId: session.businessId,
-        userId: session.userId,
+        employeeId: session!.employeeId,
+        businessId: session!.businessId,
+        userId: session!.userId,
         recordType: 'CLOCK_OUT',
         timestamp: new Date(),
         notes: 'Force clock out by manager'
       });
 
-      res.json({
+      return res.json({
         action: 'FORCE_CLOCK_OUT',
         message: 'Employee has been clocked out successfully',
         session: {
@@ -32196,17 +32198,17 @@ The image must be print-ready and commercially polished. Do not include any spel
           clockInTime: endedSession.clockInTime,
           clockOutTime: endedSession.clockOutTime
         },
-        employeeId: session.employeeId,
+        employeeId: session!.employeeId,
         forcedBy: userId
       });
-      broadcastToUser(session.userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
-      if (business.ownerId) {
-        broadcastToUser(business.ownerId, {
+      broadcastToUser(session!.userId, { type: 'teams:clock-update', data: { clockedIn: false, session: null } });
+      if (business?.ownerId) {
+        broadcastToUser(business!.ownerId!, {
           type: 'teams:clock-update',
           data: {
-            businessId: session.businessId,
-            employeeId: session.employeeId,
-            userId: session.userId,
+            businessId: session!.businessId,
+            employeeId: session!.employeeId,
+            userId: session!.userId,
             action: 'FORCE_CLOCK_OUT',
             sessionId: endedSession.id,
           },
@@ -32214,7 +32216,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error: any) {
       logRouteError('Error force clocking out', error, req);
-      res.status(500).json({ error: 'Failed to force clock out employee' });
+      return res.status(500).json({ error: 'Failed to force clock out employee' });
     }
   });
 
@@ -32247,8 +32249,8 @@ The image must be print-ready and commercially polished. Do not include any spel
 
         // Create time record for break end
         await storage.createEmployeeTimeRecord({
-          employeeId: session.employeeId,
-          businessId: session.businessId,
+          employeeId: session!.employeeId,
+          businessId: session!.businessId,
           userId: userId,
           recordType: 'BREAK_END' as any,
           timestamp: now,
@@ -32264,8 +32266,8 @@ The image must be print-ready and commercially polished. Do not include any spel
 
         // Create time record for break start
         await storage.createEmployeeTimeRecord({
-          employeeId: session.employeeId,
-          businessId: session.businessId,
+          employeeId: session!.employeeId,
+          businessId: session!.businessId,
           userId: userId,
           recordType: 'BREAK_START' as any,
           timestamp: now,
@@ -32273,7 +32275,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({
+      return res.json({
         action,
         message: action === 'BREAK_START' ? 'Break started' : 'Break ended',
         session: {
@@ -32285,7 +32287,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error toggling break', error, req);
-      res.status(500).json({ error: 'Failed to toggle break status' });
+      return res.status(500).json({ error: 'Failed to toggle break status' });
     }
   });
 
@@ -32299,20 +32301,20 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Portal access requires active clock-in session' });
       }
 
-      const business = await storage.getBusiness(session.businessId);
-      const employee = await storage.getBusinessEmployee(session.employeeId);
+      const business = await storage.getBusiness(session!.businessId);
+      const employee = await storage.getBusinessEmployee(session!.employeeId);
       
       if (!business) {
         return res.status(404).json({ error: 'Business not found' });
       }
 
       // Get portal capabilities based on business type
-      res.json({
+      return res.json({
         session: {
           id: session.id,
-          userId: session.userId,
+          userId: session!.userId,
           clockInTime: session.clockInTime,
-          businessId: session.businessId,
+          businessId: session!.businessId,
           isOnBreak: session.isOnBreak || false,
           breakStartTime: session.breakStartTime,
           totalBreakMinutes: session.totalBreakMinutes || 0
@@ -32338,7 +32340,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching portal data', error, req);
-      res.status(500).json({ error: 'Failed to fetch portal data' });
+      return res.status(500).json({ error: 'Failed to fetch portal data' });
     }
   });
 
@@ -32352,11 +32354,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Orders access requires active clock-in session' });
       }
 
-      const orders = await storage.getOrdersByBusinessId(session.businessId);
-      res.json(orders);
+      const orders = await storage.getOrdersByBusinessId(session!.businessId);
+      return res.json(orders);
     } catch (error: any) {
       logRouteError('Error fetching team orders', error, req);
-      res.status(500).json({ error: 'Failed to fetch orders' });
+      return res.status(500).json({ error: 'Failed to fetch orders' });
     }
   });
 
@@ -32370,7 +32372,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Deliveries access requires active clock-in session' });
       }
 
-      const deliveries = await storage.getDeliveryOrdersByBusiness(session.businessId);
+      const deliveries = await storage.getDeliveryOrdersByBusiness(session!.businessId);
       
       // Enrich with order and customer details
       const enrichedDeliveries = await Promise.all(deliveries.map(async (delivery) => {
@@ -32400,10 +32402,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedDeliveries);
+      return res.json(enrichedDeliveries);
     } catch (error: any) {
       logRouteError('Error fetching team deliveries', error, req);
-      res.status(500).json({ error: 'Failed to fetch deliveries' });
+      return res.status(500).json({ error: 'Failed to fetch deliveries' });
     }
   });
 
@@ -32417,11 +32419,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Inventory access requires active clock-in session' });
       }
 
-      const inventory = await storage.getInventoryItems(session.businessId);
-      res.json(inventory);
+      const inventory = await storage.getInventoryItems(session!.businessId);
+      return res.json(inventory);
     } catch (error: any) {
       logRouteError('Error fetching team inventory', error, req);
-      res.status(500).json({ error: 'Failed to fetch inventory' });
+      return res.status(500).json({ error: 'Failed to fetch inventory' });
     }
   });
 
@@ -32435,12 +32437,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Team access requires active clock-in session' });
       }
 
-      const employees = await storage.getBusinessEmployees(session.businessId);
+      const employees = await storage.getBusinessEmployees(session!.businessId);
       
       // Enrich with user details and check who's clocked in
       const members = await Promise.all(employees.map(async (emp) => {
         const user = await storage.getUser(emp.userId);
-        const activeSession = await storage.getActiveClockSessionForBusiness(emp.userId, session.businessId);
+        const activeSession = await storage.getActiveClockSessionForBusiness(emp.userId, session!.businessId);
         
         return {
           id: emp.id,
@@ -32453,10 +32455,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(members);
+      return res.json(members);
     } catch (error: any) {
       logRouteError('Error fetching team members', error, req);
-      res.status(500).json({ error: 'Failed to fetch team members' });
+      return res.status(500).json({ error: 'Failed to fetch team members' });
     }
   });
 
@@ -32464,7 +32466,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post('/api/teams/orders/:orderId/message', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { content, messageType } = req.body;
       
@@ -32475,7 +32477,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Verify the order belongs to this business
       const order = await storage.getOrder(orderId);
-      if (!order || order.businessId !== session.businessId) {
+      if (!order || order.businessId !== session!.businessId) {
         return res.status(404).json({ error: 'Order not found' });
       }
 
@@ -32491,7 +32493,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Send push notification to customer about the order message
       if (order.userId) {
-        const business = await storage.getBusiness(session.businessId);
+        const business = await storage.getBusiness(session!.businessId);
         const businessName = business?.name || 'Business';
         sendNotificationToUser(
           order.userId,
@@ -32501,10 +32503,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         ).catch(err => logger.error('Failed to send order message push notification:', err));
       }
 
-      res.json({ success: true, message });
+      return res.json({ success: true, message });
     } catch (error: any) {
       logRouteError('Error sending order message', error, req);
-      res.status(500).json({ error: 'Failed to send message' });
+      return res.status(500).json({ error: 'Failed to send message' });
     }
   });
 
@@ -32512,7 +32514,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/teams/orders/:orderId/status', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { status } = req.body;
       
@@ -32523,7 +32525,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Verify the order belongs to this business
       const order = await storage.getOrder(orderId);
-      if (!order || order.businessId !== session.businessId) {
+      if (!order || order.businessId !== session!.businessId) {
         return res.status(404).json({ error: 'Order not found' });
       }
 
@@ -32609,16 +32611,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Notify all clocked-in employees at this business about the order update
       try {
-        const bizSessions = await storage.getClockSessionsByBusiness(session.businessId, true);
+        const bizSessions = await storage.getClockSessionsByBusiness(session!.businessId, true);
         for (const bs of bizSessions) {
-          broadcastToUser(bs.userId, { type: 'teams:order-update', data: { orderId, status, businessId: session.businessId } });
+          broadcastToUser(bs.userId, { type: 'teams:order-update', data: { orderId, status, businessId: session!.businessId } });
         }
       } catch { /* non-critical */ }
 
-      res.json({ success: true, order: updatedOrder });
+      return res.json({ success: true, order: updatedOrder });
     } catch (error: any) {
       logRouteError('Error updating order status', error, req);
-      res.status(500).json({ error: 'Failed to update order status' });
+      return res.status(500).json({ error: 'Failed to update order status' });
     }
   });
 
@@ -32626,7 +32628,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/teams/orders/:orderId/messages', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       
       const session = await storage.getActiveClockSession(userId);
@@ -32636,15 +32638,15 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Verify the order belongs to this business
       const order = await storage.getOrder(orderId);
-      if (!order || order.businessId !== session.businessId) {
+      if (!order || order.businessId !== session!.businessId) {
         return res.status(404).json({ error: 'Order not found' });
       }
 
       const messages = await storage.getMessagesByOrder(orderId);
-      res.json(messages);
+      return res.json(messages);
     } catch (error: any) {
       logRouteError('Error fetching order messages', error, req);
-      res.status(500).json({ error: 'Failed to fetch messages' });
+      return res.status(500).json({ error: 'Failed to fetch messages' });
     }
   });
 
@@ -32653,10 +32655,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const sessions = await db.select().from(employeeClockSessions).where(eq(employeeClockSessions.userId, userId));
-      res.json(sessions || []);
+      return res.json(sessions || []);
     } catch (error: any) {
       logRouteError('Error fetching clock sessions', error, req);
-      res.status(500).json({ error: 'Failed to fetch clock sessions' });
+      return res.status(500).json({ error: 'Failed to fetch clock sessions' });
     }
   });
 
@@ -32665,10 +32667,10 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const userId = req.user!.id;
       const schedules = await db.select().from(employeeSchedules).where(eq(employeeSchedules.employeeId, userId));
-      res.json(schedules || []);
+      return res.json(schedules || []);
     } catch (error: any) {
       logRouteError('Error fetching schedule', error, req);
-      res.status(500).json({ error: 'Failed to fetch schedule' });
+      return res.status(500).json({ error: 'Failed to fetch schedule' });
     }
   });
 
@@ -32749,11 +32751,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       let customerRating = 0;
       if (employeeRecords.length > 0) {
         const primaryBusinessId = employeeRecords[0].businessId;
-        const avgRating = await storage.getAverageRating(primaryBusinessId);
+        const avgRating = await (storage as any).getAverageRating(primaryBusinessId);
         customerRating = typeof avgRating === 'number' ? Math.round(avgRating * 10) / 10 : 0;
       }
 
-      res.json({
+      return res.json({
         ordersProcessed,
         avgOrderTime: avgOrderCompletionMinutes,
         customerRating,
@@ -32765,7 +32767,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching performance', error, req);
-      res.status(500).json({ error: 'Failed to fetch performance data' });
+      return res.status(500).json({ error: 'Failed to fetch performance data' });
     }
   });
 
@@ -32788,10 +32790,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error: any) {
       logRouteError('Error fetching clock sessions', error, req);
-      res.status(500).json({ error: 'Failed to fetch clock sessions' });
+      return res.status(500).json({ error: 'Failed to fetch clock sessions' });
     }
   });
 
@@ -32811,17 +32813,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Business owner access required' });
       }
 
-      const sessionId = parseInt(req.params.id);
+      const sessionId = parseInt(req.params.id as string);
       if (isNaN(sessionId)) return res.status(400).json({ error: 'Invalid session ID' });
 
       const session = await storage.getClockSession(sessionId);
-      if (!session || session.businessId !== business.id) {
+      if (!session || session!.businessId !== business.id) {
         return res.status(404).json({ error: 'Clock session not found' });
       }
 
       const validationResult = adjustSessionSchema.safeParse(req.body);
       if (!validationResult.success) {
-        return res.status(400).json({ error: 'Invalid data', details: validationResult.error.errors });
+        return res.status(400).json({ error: 'Invalid data', details: validationResult.error.issues });
       }
 
       const { clockInTime, clockOutTime, notes } = validationResult.data;
@@ -32835,7 +32837,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (clockOutTime !== undefined) {
         if (clockOutTime === null) {
-          const existingActive = await storage.getActiveClockSessionForBusiness(session.userId, session.businessId);
+          const existingActive = await storage.getActiveClockSessionForBusiness(session!.userId, session!.businessId);
           if (existingActive && existingActive.id !== sessionId) {
             return res.status(400).json({ error: 'Employee already has an active clock session. Cannot reopen this session.' });
           }
@@ -32866,10 +32868,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       updates.notes = session.notes ? `${session.notes}\n${auditNote}` : auditNote;
 
       const updated = await storage.updateClockSession(sessionId, updates);
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error adjusting clock session', error, req);
-      res.status(500).json({ error: 'Failed to adjust clock session' });
+      return res.status(500).json({ error: 'Failed to adjust clock session' });
     }
   });
 
@@ -32954,8 +32956,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
-        const paidUsedHours = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
-        const unpaidUsedHours = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const paidUsedHours = approvedRequests.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
+        const unpaidUsedHours = approvedRequests.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
         return {
           employeeId: emp.id,
           businessId: emp.businessId,
@@ -32974,10 +32976,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           paidRemainingHours: allowanceHours !== null ? Math.max(0, allowanceHours - paidUsedHours) : null,
         };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error: any) {
       logRouteError('Error fetching employments', error, req);
-      res.status(500).json({ error: 'Failed to fetch employments' });
+      return res.status(500).json({ error: 'Failed to fetch employments' });
     }
   });
 
@@ -33013,8 +33015,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!employeeId) {
         const session = await storage.getActiveClockSession(userId);
         if (session) {
-          employeeId = session.employeeId;
-          businessId = session.businessId;
+          employeeId = session!.employeeId;
+          businessId = session!.businessId;
         }
       }
 
@@ -33080,17 +33082,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.warn('Failed to send time-off notification:', notifyErr);
       }
 
-      res.json(request);
+      return res.json(request);
     } catch (error: any) {
       logRouteError('Error creating time-off request', error, req);
-      res.status(500).json({ error: 'Failed to create time-off request' });
+      return res.status(500).json({ error: 'Failed to create time-off request' });
     }
   });
 
   app.patch('/api/teams/time-off/:id/cancel', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const requestId = parseInt(req.params.id);
+      const requestId = parseInt(req.params.id as string);
       if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
 
       const existing = await storage.getTimeOffRequest(requestId);
@@ -33109,10 +33111,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'CANCELLED',
       });
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error: any) {
       logRouteError('Error cancelling time-off request', error, req);
-      res.status(500).json({ error: 'Failed to cancel time-off request' });
+      return res.status(500).json({ error: 'Failed to cancel time-off request' });
     }
   });
 
@@ -33124,7 +33126,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (employments.length === 0) {
         const session = await storage.getActiveClockSession(userId);
         if (session) {
-          const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
+          const requests = await storage.getTimeOffRequestsByEmployee(session!.employeeId);
           return res.json({ requests });
         }
         return res.json({ requests: [] });
@@ -33135,10 +33137,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return bTime - aTime;
       });
-      res.json({ requests: flattened });
+      return res.json({ requests: flattened });
     } catch (error: any) {
       logRouteError('Error fetching time-off requests', error, req);
-      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+      return res.status(500).json({ error: 'Failed to fetch time-off requests' });
     }
   });
 
@@ -33146,7 +33148,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.patch('/api/teams/time-off/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const requestId = parseInt(req.params.id);
+      const requestId = parseInt(req.params.id as string);
       if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
 
       const existing = await storage.getTimeOffRequest(requestId);
@@ -33225,10 +33227,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create time-off notification', { error: String(notifError) });
       }
 
-      res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
+      return res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
     } catch (error: any) {
       logRouteError('Error updating time-off request', error, req);
-      res.status(500).json({ error: 'Failed to update time-off request' });
+      return res.status(500).json({ error: 'Failed to update time-off request' });
     }
   });
 
@@ -33242,7 +33244,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (employments.length === 0) {
         const session = await storage.getActiveClockSession(userId);
         if (session) {
-          const requests = await storage.getTimeOffRequestsByEmployee(session.employeeId);
+          const requests = await storage.getTimeOffRequestsByEmployee(session!.employeeId);
           return res.json(requests);
         }
         return res.json([]);
@@ -33266,8 +33268,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
-        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
-        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
+        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
         return {
           employeeId: emp.id,
           annualLeaveAllowance: allowance,
@@ -33284,10 +33286,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({ requests: flattened, balances });
+      return res.json({ requests: flattened, balances });
     } catch (error: any) {
       logRouteError('Error fetching time-off requests', error, req);
-      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+      return res.status(500).json({ error: 'Failed to fetch time-off requests' });
     }
   });
 
@@ -33320,8 +33322,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         const allowanceHours = emp.annualLeaveAllowanceHours ?? null;
         const paidUsed = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
         const unpaidUsed = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveDaysInYear(r.startDate, r.endDate, yearStart), 0);
-        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
-        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules), 0);
+        const paidUsedHours = approved.filter(r => (r.leaveType || 'PAID') === 'PAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
+        const unpaidUsedHours = approved.filter(r => r.leaveType === 'UNPAID').reduce((sum, r) => sum + countLeaveHoursInYear(r.startDate, r.endDate, yearStart, schedules as any), 0);
         const user = await storage.getUser(emp.userId);
         return {
           employeeId: emp.id,
@@ -33341,17 +33343,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({ requests: enriched, employeeSummaries });
+      return res.json({ requests: enriched, employeeSummaries });
     } catch (error: any) {
       logRouteError('Error fetching staff time-off requests', error, req);
-      res.status(500).json({ error: 'Failed to fetch time-off requests' });
+      return res.status(500).json({ error: 'Failed to fetch time-off requests' });
     }
   });
 
   app.patch('/api/business/staff/time-off/:id', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const requestId = parseInt(req.params.id);
+      const requestId = parseInt(req.params.id as string);
       if (isNaN(requestId)) return res.status(400).json({ error: 'Invalid request ID' });
 
       const business = await storage.getBusinessByOwner(userId);
@@ -33431,10 +33433,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         logger.error('Failed to create time-off notification', { error: String(notifError) });
       }
 
-      res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
+      return res.json({ ...updated, scheduleConflicts, concurrentTimeOffWarning });
     } catch (error: any) {
       logRouteError('Error updating time-off request', error, req);
-      res.status(500).json({ error: 'Failed to update time-off request' });
+      return res.status(500).json({ error: 'Failed to update time-off request' });
     }
   });
 
@@ -33442,7 +33444,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get('/api/business/:businessId/team-chat-messages', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       const userId = req.user!.id;
       const userRole = (req.user as any).role;
@@ -33455,16 +33457,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const messages = await storage.getTeamChatMessages(businessId);
-      res.json(messages);
+      return res.json(messages);
     } catch (error: any) {
       logRouteError('Error fetching team chat messages', error, req);
-      res.status(500).json({ error: 'Failed to fetch team chat messages' });
+      return res.status(500).json({ error: 'Failed to fetch team chat messages' });
     }
   });
 
   app.post('/api/business/:businessId/team-chat-messages', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       const userId = req.user!.id;
       const userRole = (req.user as any).role;
@@ -33488,10 +33490,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         senderName,
         content,
       });
-      res.status(201).json(created);
+      return res.status(201).json(created);
     } catch (error: any) {
       logRouteError('Error creating team chat message', error, req);
-      res.status(500).json({ error: 'Failed to send message' });
+      return res.status(500).json({ error: 'Failed to send message' });
     }
   });
 
@@ -33606,7 +33608,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({
+      return res.json({
         startDate: startDate as string,
         endDate: endDate as string,
         regularHoursPerWeek,
@@ -33622,7 +33624,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error generating payroll summary', error, req);
-      res.status(500).json({ error: 'Failed to generate payroll summary' });
+      return res.status(500).json({ error: 'Failed to generate payroll summary' });
     }
   });
 
@@ -33630,7 +33632,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/business/:businessId/payroll-summary', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid businessId' });
 
       // Verify the requesting user has access to this business
@@ -33743,7 +33745,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return { ...p, employeeName: user?.fullName || user?.username || 'Unknown' };
       }));
 
-      res.json({
+      return res.json({
         businessId,
         startDate: startDate as string,
         endDate: endDate as string,
@@ -33760,7 +33762,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error generating payroll summary by businessId', error, req);
-      res.status(500).json({ error: 'Failed to generate payroll summary' });
+      return res.status(500).json({ error: 'Failed to generate payroll summary' });
     }
   });
 
@@ -33774,11 +33776,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: 'Team chat requires active clock-in session' });
       }
 
-      const messages = await storage.getTeamChatMessages(session.businessId, 100);
-      res.json(messages.reverse());
+      const messages = await storage.getTeamChatMessages(session!.businessId, 100);
+      return res.json(messages.reverse());
     } catch (error: any) {
       logRouteError('Error fetching team chat', error, req);
-      res.status(500).json({ error: 'Failed to fetch team chat messages' });
+      return res.status(500).json({ error: 'Failed to fetch team chat messages' });
     }
   });
 
@@ -33799,25 +33801,25 @@ The image must be print-ready and commercially polished. Do not include any spel
       const senderName = user?.fullName || user?.username || 'Unknown';
 
       const message = await storage.createTeamChatMessage({
-        businessId: session.businessId,
+        businessId: session!.businessId,
         senderUserId: userId,
         senderName,
         content: content.trim(),
       });
 
-      res.json(message);
+      return res.json(message);
 
       // Broadcast to all clocked-in teammates so they receive the message in real-time
-      const bizSessions = await storage.getClockSessionsByBusiness(session.businessId, true);
+      const bizSessions = await storage.getClockSessionsByBusiness(session!.businessId, true);
       for (const bs of bizSessions) {
         broadcastToUser(bs.userId, {
           type: 'teams:chat-new',
-          data: { businessId: session.businessId, message: { ...message, senderName } },
+          data: { businessId: session!.businessId, message: { ...message, senderName } },
         });
       }
     } catch (error: any) {
       logRouteError('Error sending team chat message', error, req);
-      res.status(500).json({ error: 'Failed to send message' });
+      return res.status(500).json({ error: 'Failed to send message' });
     }
   });
 
@@ -33845,10 +33847,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const current = (business as any).clockQrOffset || 0;
       await storage.updateBusiness(business.id, { clockQrOffset: current + 1 } as any);
-      res.json({ success: true, message: 'QR codes regenerated' });
+      return res.json({ success: true, message: 'QR codes regenerated' });
     } catch (error: any) {
       logRouteError('Error regenerating clock QR', error, req);
-      res.status(500).json({ error: 'Failed to regenerate QR codes' });
+      return res.status(500).json({ error: 'Failed to regenerate QR codes' });
     }
   });
 
@@ -33871,7 +33873,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
       const daysUntilRotation = 25 - (dayOfYear % 25);
 
-      res.json({
+      return res.json({
         clockIn: {
           token: clockInToken,
           qrType: 'CLOCK_IN'
@@ -33887,7 +33889,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching clock QR', error, req);
-      res.status(500).json({ error: 'Failed to fetch clock QR' });
+      return res.status(500).json({ error: 'Failed to fetch clock QR' });
     }
   });
 
@@ -33904,8 +33906,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Enrich with employee details
       const enrichedSessions = await Promise.all(sessions.map(async (session) => {
-        const employee = await storage.getBusinessEmployee(session.employeeId);
-        const user = await storage.getUser(session.userId);
+        const employee = await storage.getBusinessEmployee(session!.employeeId);
+        const user = await storage.getUser(session!.userId);
         
         return {
           ...session,
@@ -33914,10 +33916,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedSessions);
+      return res.json(enrichedSessions);
     } catch (error: any) {
       logRouteError('Error fetching clock sessions', error, req);
-      res.status(500).json({ error: 'Failed to fetch clock sessions' });
+      return res.status(500).json({ error: 'Failed to fetch clock sessions' });
     }
   });
 
@@ -33959,7 +33961,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Validate request body
       const parseResult = createQrPaymentSchema.safeParse(req.body);
       if (!parseResult.success) {
-        return res.status(400).json({ error: parseResult.error.errors[0].message });
+        return res.status(400).json({ error: parseResult.error.issues[0].message });
       }
       const { amount, tipAmount, orderId, metadata } = parseResult.data;
 
@@ -33985,10 +33987,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         metadata: metadata || null
       });
 
-      res.status(201).json(intent);
+      return res.status(201).json(intent);
     } catch (error: any) {
       logRouteError('Error creating QR payment intent', error, req);
-      res.status(500).json({ error: 'Failed to create QR payment intent' });
+      return res.status(500).json({ error: 'Failed to create QR payment intent' });
     }
   });
 
@@ -34026,7 +34028,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get business info
       const business = await storage.getBusiness(intent.businessId);
 
-      res.json({
+      return res.json({
         id: updated.id,
         amount: updated.amount,
         tipAmount: updated.tipAmount,
@@ -34039,14 +34041,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error scanning QR payment', error, req);
-      res.status(500).json({ error: 'Failed to scan QR payment' });
+      return res.status(500).json({ error: 'Failed to scan QR payment' });
     }
   });
 
   // Get QR payment intent by code (public - for preview only, no session)
   app.get('/api/qr-payments/code/:qrCode', async (req, res) => {
     try {
-      const { qrCode } = req.params;
+      const { qrCode } = req.params as Record<string, string>;
       const intent = await storage.getQrPaymentIntentByCode(qrCode);
 
       if (!intent) {
@@ -34068,7 +34070,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get business info - return minimal info for preview
       const business = await storage.getBusiness(intent.businessId);
 
-      res.json({
+      return res.json({
         id: intent.id,
         amount: intent.amount,
         total: intent.total,
@@ -34079,7 +34081,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching QR payment', error, req);
-      res.status(500).json({ error: 'Failed to fetch QR payment' });
+      return res.status(500).json({ error: 'Failed to fetch QR payment' });
     }
   });
 
@@ -34089,7 +34091,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Validate with Zod schema
       const parseResult = payQrPaymentSchema.safeParse(req.body);
       if (!parseResult.success) {
-        return res.status(400).json({ error: parseResult.error.errors[0].message });
+        return res.status(400).json({ error: parseResult.error.issues[0].message });
       }
       const { qrCode, sessionToken, paymentMethod } = parseResult.data;
 
@@ -34142,7 +34144,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
           // Mark payment as PAID (wallet already debited atomically)
           const completed = await storage.completeQrPayment(intent.id, req.user!.id, paymentMethod, txId);
-          res.json(completed);
+          return res.json(completed);
         } catch (recordError: any) {
           // Wallet was debited but transaction/payment record failed
           // Log for reconciliation - the atomic debit already happened
@@ -34159,18 +34161,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Card payment - mark as completed with external transaction
         const cardTxId = `QRP-CARD-${intent.id}-${Date.now()}`;
         const completed = await storage.completeQrPayment(intent.id, req.user!.id, paymentMethod, cardTxId);
-        res.json(completed);
+        return res.json(completed);
       }
     } catch (error: any) {
       logRouteError('Error completing QR payment', error, req);
-      res.status(500).json({ error: 'Failed to complete QR payment' });
+      return res.status(500).json({ error: 'Failed to complete QR payment' });
     }
   });
 
   // Cancel QR payment intent
   app.post('/api/qr-payments/:id/cancel', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
       const intent = await storage.getQrPaymentIntent(id);
 
@@ -34189,10 +34191,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const cancelled = await storage.cancelQrPaymentIntent(id);
-      res.json(cancelled);
+      return res.json(cancelled);
     } catch (error: any) {
       logRouteError('Error cancelling QR payment', error, req);
-      res.status(500).json({ error: 'Failed to cancel QR payment' });
+      return res.status(500).json({ error: 'Failed to cancel QR payment' });
     }
   });
 
@@ -34207,10 +34209,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       const limit = parseInt(req.query.limit as string) || 50;
       const intents = await storage.getQrPaymentIntentsByBusiness(business.id, limit);
 
-      res.json(intents);
+      return res.json(intents);
     } catch (error: any) {
       logRouteError('Error fetching business QR payments', error, req);
-      res.status(500).json({ error: 'Failed to fetch QR payments' });
+      return res.status(500).json({ error: 'Failed to fetch QR payments' });
     }
   });
 
@@ -34233,7 +34235,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Consumer not found' });
       }
 
-      res.json({
+      return res.json({
         id: user.id,
         displayName: user.displayName || user.fullName || user.username,
         profilePicture: user.profilePicture,
@@ -34241,7 +34243,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error looking up consumer', error, req);
-      res.status(500).json({ error: 'Failed to lookup consumer' });
+      return res.status(500).json({ error: 'Failed to lookup consumer' });
     }
   });
 
@@ -34251,7 +34253,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Validate with Zod schema
       const parseResult = chargeWalletSchema.safeParse(req.body);
       if (!parseResult.success) {
-        return res.status(400).json({ error: parseResult.error.errors[0].message });
+        return res.status(400).json({ error: parseResult.error.issues[0].message });
       }
       const { consumerId, amount, description } = parseResult.data;
 
@@ -34285,7 +34287,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         transactionId: txId
       });
 
-      res.json({
+      return res.json({
         success: true,
         transactionId: transaction.transactionId,
         amount: chargeAmount,
@@ -34293,7 +34295,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error charging wallet', error, req);
-      res.status(500).json({ error: 'Failed to charge wallet' });
+      return res.status(500).json({ error: 'Failed to charge wallet' });
     }
   });
 
@@ -34325,7 +34327,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const parseResult = createPoolSchema.safeParse(req.body);
       if (!parseResult.success) {
-        return res.status(400).json({ error: parseResult.error.errors[0].message });
+        return res.status(400).json({ error: parseResult.error.issues[0].message });
       }
       const { businessId, tableNumber, name, expiresAt } = parseResult.data;
 
@@ -34348,14 +34350,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get business info for response
       const business = await storage.getBusiness(businessId);
 
-      res.status(201).json({
+      return res.status(201).json({
         ...pool,
         businessName: business?.name,
         businessLogo: business?.logoUrl
       });
     } catch (error: any) {
       logRouteError('Error creating payment pool', error, req);
-      res.status(500).json({ error: 'Failed to create payment pool' });
+      return res.status(500).json({ error: 'Failed to create payment pool' });
     }
   });
 
@@ -34377,10 +34379,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedPools);
+      return res.json(enrichedPools);
     } catch (error: any) {
       logRouteError('Error fetching active pools', error, req);
-      res.status(500).json({ error: 'Failed to fetch active pools' });
+      return res.status(500).json({ error: 'Failed to fetch active pools' });
     }
   });
 
@@ -34399,17 +34401,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedPools);
+      return res.json(enrichedPools);
     } catch (error: any) {
       logRouteError('Error fetching pool history', error, req);
-      res.status(500).json({ error: 'Failed to fetch pool history' });
+      return res.status(500).json({ error: 'Failed to fetch pool history' });
     }
   });
 
   // Get a specific payment pool — AFTER static routes to avoid shadowing
   app.get('/api/pools/:id', authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) {
         return res.status(400).json({ error: 'Invalid pool ID' });
       }
@@ -34429,7 +34431,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const poolOrders = await storage.getPoolOrders(id);
 
-      res.json({
+      return res.json({
         ...pool,
         businessName: business?.name,
         businessLogo: business?.logoUrl,
@@ -34437,14 +34439,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error fetching payment pool', error, req);
-      res.status(500).json({ error: 'Failed to fetch payment pool' });
+      return res.status(500).json({ error: 'Failed to fetch payment pool' });
     }
   });
 
   // Add an order to a pool
   app.post('/api/pools/:id/orders', authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       const { orderId } = req.body;
 
       if (isNaN(poolId) || !orderId) {
@@ -34469,20 +34471,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       const updatedPool = await storage.getPaymentPool(poolId);
       const poolOrders = await storage.getPoolOrders(poolId);
 
-      res.json({
+      return res.json({
         ...updatedPool,
         orders: poolOrders
       });
     } catch (error: any) {
       logRouteError('Error adding order to pool', error, req);
-      res.status(500).json({ error: 'Failed to add order to pool' });
+      return res.status(500).json({ error: 'Failed to add order to pool' });
     }
   });
 
   // Close a pool (ready for payment)
   app.post('/api/pools/:id/close', authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) {
         return res.status(400).json({ error: 'Invalid pool ID' });
       }
@@ -34519,27 +34521,27 @@ The image must be print-ready and commercially polished. Do not include any spel
       const closedPool = await storage.closePaymentPool(poolId);
       const poolOrders = await storage.getPoolOrders(poolId);
 
-      res.json({
+      return res.json({
         ...closedPool,
         orders: poolOrders
       });
     } catch (error: any) {
       logRouteError('Error closing payment pool', error, req);
-      res.status(500).json({ error: 'Failed to close payment pool' });
+      return res.status(500).json({ error: 'Failed to close payment pool' });
     }
   });
 
   // Pay a pool (complete payment)
   app.post('/api/pools/:id/pay', authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) {
         return res.status(400).json({ error: 'Invalid pool ID' });
       }
 
       const parseResult = payPoolSchema.safeParse(req.body);
       if (!parseResult.success) {
-        return res.status(400).json({ error: parseResult.error.errors[0].message });
+        return res.status(400).json({ error: parseResult.error.issues[0].message });
       }
       const { paymentMethod } = parseResult.data;
 
@@ -34626,21 +34628,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({
+      return res.json({
         ...paidPool,
         grandTotal,
         orders: poolOrders
       });
     } catch (error: any) {
       logRouteError('Error paying pool', error, req);
-      res.status(500).json({ error: 'Failed to pay pool' });
+      return res.status(500).json({ error: 'Failed to pay pool' });
     }
   });
 
   // Cancel a pool
   app.post('/api/pools/:id/cancel', authMiddleware, async (req, res) => {
     try {
-      const poolId = parseInt(req.params.id);
+      const poolId = parseInt(req.params.id as string);
       if (isNaN(poolId)) {
         return res.status(400).json({ error: 'Invalid pool ID' });
       }
@@ -34664,10 +34666,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const cancelledPool = await storage.cancelPaymentPool(poolId);
-      res.json(cancelledPool);
+      return res.json(cancelledPool);
     } catch (error: any) {
       logRouteError('Error cancelling pool', error, req);
-      res.status(500).json({ error: 'Failed to cancel pool' });
+      return res.status(500).json({ error: 'Failed to cancel pool' });
     }
   });
 
@@ -34706,10 +34708,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           })
       );
       
-      res.json(activeTabs);
+      return res.json(activeTabs);
     } catch (error: any) {
       logRouteError('Error fetching user open tabs', error, req);
-      res.status(500).json({ error: 'Failed to fetch open tabs' });
+      return res.status(500).json({ error: 'Failed to fetch open tabs' });
     }
   });
 
@@ -34746,7 +34748,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Get business name for response
       const business = await storage.getBusiness(newPool.businessId);
       
-      res.status(201).json({
+      return res.status(201).json({
         id: newPool.id,
         businessId: newPool.businessId,
         businessName: business?.name || businessName,
@@ -34757,14 +34759,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error: any) {
       logRouteError('Error creating open tab', error, req);
-      res.status(500).json({ error: 'Failed to create open tab' });
+      return res.status(500).json({ error: 'Failed to create open tab' });
     }
   });
 
   // Close an open tab
   app.post('/api/user/open-tabs/:id/close', authMiddleware, async (req, res) => {
     try {
-      const tabId = parseInt(req.params.id);
+      const tabId = parseInt(req.params.id as string);
       if (isNaN(tabId)) {
         return res.status(400).json({ error: 'Invalid tab ID' });
       }
@@ -34779,10 +34781,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const closedPool = await storage.closePaymentPool(tabId);
-      res.json({ success: true, pool: closedPool });
+      return res.json({ success: true, pool: closedPool });
     } catch (error: any) {
       logRouteError('Error closing open tab', error, req);
-      res.status(500).json({ error: 'Failed to close tab' });
+      return res.status(500).json({ error: 'Failed to close tab' });
     }
   });
 
@@ -34809,10 +34811,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json(enrichedPools);
+      return res.json(enrichedPools);
     } catch (error: any) {
       logRouteError('Error fetching business pools', error, req);
-      res.status(500).json({ error: 'Failed to fetch business pools' });
+      return res.status(500).json({ error: 'Failed to fetch business pools' });
     }
   });
 
@@ -34825,23 +34827,23 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId ? parseInt(businessId as string) : undefined,
         category as string | undefined
       );
-      res.json(filtered);
+      return res.json(filtered);
     } catch (error) {
       logRouteError('Error fetching rental listings', error, req);
-      res.status(500).json({ error: "Failed to fetch rental listings" });
+      return res.status(500).json({ error: "Failed to fetch rental listings" });
     }
   });
 
   app.get("/api/rental-listings/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
       const listing = await storage.getRentalListing(id);
       if (!listing) return res.status(404).json({ error: "Rental listing not found" });
-      res.json(listing);
+      return res.json(listing);
     } catch (error) {
       logRouteError('Error fetching rental listing', error, req);
-      res.status(500).json({ error: "Failed to fetch rental listing" });
+      return res.status(500).json({ error: "Failed to fetch rental listing" });
     }
   });
 
@@ -34914,36 +34916,36 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json({ success: true, message: "Rental access unlocked! You can now create unlimited rental listings." });
+      return res.json({ success: true, message: "Rental access unlocked! You can now create unlimited rental listings." });
     } catch (error: any) {
       logRouteError('Error purchasing rental access', error, req);
-      res.status(500).json({ error: error.message || "Failed to purchase rental access" });
+      return res.status(500).json({ error: error.message || "Failed to purchase rental access" });
     }
   });
 
   app.get("/api/rental-access/status/:businessId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
       if (!business) return res.status(404).json({ error: "Business not found" });
 
       const pricing = await getAdPricing();
-      res.json({ 
+      return res.json({ 
         rentalAccessPaid: !!(business as any).rentalAccessPaid,
         fee: pricing.rentalAccess
       });
     } catch (error) {
       logRouteError('Error checking rental access', error, req);
-      res.status(500).json({ error: "Failed to check rental access status" });
+      return res.status(500).json({ error: "Failed to check rental access status" });
     }
   });
 
   app.post("/api/rental-listings", authMiddleware, async (req, res) => {
     try {
       const parsed = insertRentalListingSchema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.errors });
+      if (!parsed.success) return res.status(400).json({ error: "Invalid data", details: parsed.error.issues });
       
       // Verify ownership
       const userBusiness = await storage.getBusinessByOwner(req.user!.id);
@@ -34956,16 +34958,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Business type and rental access checks relaxed for beta
 
       const listing = await storage.createRentalListing(parsed.data);
-      res.status(201).json(listing);
+      return res.status(201).json(listing);
     } catch (error) {
       logRouteError('Error creating rental listing', error, req);
-      res.status(500).json({ error: "Failed to create rental listing" });
+      return res.status(500).json({ error: "Failed to create rental listing" });
     }
   });
 
   app.patch("/api/rental-listings/:id", authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
       
       const existing = await storage.getRentalListing(id);
@@ -34998,16 +35000,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       const listing = await storage.updateRentalListing(id, rentalUpdateData);
-      res.json(listing);
+      return res.json(listing);
     } catch (error) {
       logRouteError('Error updating rental listing', error, req);
-      res.status(500).json({ error: "Failed to update rental listing" });
+      return res.status(500).json({ error: "Failed to update rental listing" });
     }
   });
 
   app.delete("/api/rental-listings/:id", authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid rental listing ID" });
       
       const existing = await storage.getRentalListing(id);
@@ -35028,7 +35030,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const photos = existing.photos || [];
       await storage.deleteRentalListing(id);
-      res.json({ success: true });
+      return res.json({ success: true });
       // Clean up associated photos from cloud storage (best-effort, after response)
       for (const photoUrl of photos) {
         deleteFirebaseStorageFile(photoUrl).catch(() => {});
@@ -35036,23 +35038,23 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
     } catch (error) {
       logRouteError('Error deleting rental listing', error, req);
-      res.status(500).json({ error: "Failed to delete rental listing" });
+      return res.status(500).json({ error: "Failed to delete rental listing" });
     }
   });
 
   // Public endpoint: returns booked date ranges for a specific rental listing (no auth required)
   app.get("/api/rental-listings/:id/booked-dates", async (req, res) => {
     try {
-      const listingId = parseInt(req.params.id);
+      const listingId = parseInt(req.params.id as string);
       if (isNaN(listingId)) return res.status(400).json({ error: "Invalid listing ID" });
       const bookings = await storage.getRentalBookingsByListing(listingId);
       const dates = bookings
         .filter(b => !(["CANCELLED", "REJECTED"] as string[]).includes(b.status as string))
         .map(b => ({ startDate: b.startDate, endDate: b.endDate }));
-      res.json(dates);
+      return res.json(dates);
     } catch (error) {
       logRouteError("Error fetching booked dates for rental listing", error, req);
-      res.status(500).json({ error: "Failed to fetch booked dates" });
+      return res.status(500).json({ error: "Failed to fetch booked dates" });
     }
   });
 
@@ -35066,10 +35068,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         const listing = await storage.getRentalListing(b.rentalListingId);
         return { ...b, listing };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching my rental bookings', error, req);
-      res.status(500).json({ error: "Failed to fetch rental bookings" });
+      return res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
 
@@ -35098,10 +35100,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         userId ? parseInt(userId as string) : undefined,
         status as string | undefined
       );
-      res.json(allBookings);
+      return res.json(allBookings);
     } catch (error) {
       logRouteError('Error fetching rental bookings', error, req);
-      res.status(500).json({ error: "Failed to fetch rental bookings" });
+      return res.status(500).json({ error: "Failed to fetch rental bookings" });
     }
   });
 
@@ -35167,10 +35169,10 @@ The image must be print-ready and commercially polished. Do not include any spel
             userId: bookingData.customerUserId,
             type: 'DEBIT',
             amount: depositAmt.toFixed(2),
-            description: `Rental deposit hold - ${listing.title || 'Rental item'} (Booking #${booking.id})`,
+            description: `Rental deposit hold - ${listing.name || 'Rental item'} (Booking #${booking.id})`,
             status: 'COMPLETED',
             referenceId: `rental_deposit_hold_${booking.id}`
-          });
+          } as any);
         }
 
         await tx.update(rentalListings).set({
@@ -35180,10 +35182,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return booking;
       });
 
-      res.status(201).json(result);
+      return res.status(201).json(result);
     } catch (error) {
       logRouteError('Error creating rental booking', error, req);
-      res.status(500).json({ error: "Failed to create rental booking" });
+      return res.status(500).json({ error: "Failed to create rental booking" });
     }
   });
 
@@ -35206,7 +35208,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(404).json({ error: `Rental listing ${listingId} not found` });
         }
         if (!listing.isAvailable || !listing.availableQuantity || listing.availableQuantity < requestedCount) {
-          return res.status(400).json({ error: `${listing.title || 'Rental item'} does not have enough stock (need ${requestedCount}, have ${listing.availableQuantity || 0})` });
+          return res.status(400).json({ error: `${listing.name || 'Rental item'} does not have enough stock (need ${requestedCount}, have ${listing.availableQuantity || 0})` });
         }
         listingCache.set(listingId, listing);
       }
@@ -35297,10 +35299,10 @@ The image must be print-ready and commercially polished. Do not include any spel
               userId: validatedCustomerUserId,
               type: 'DEBIT',
               amount: depositAmt.toFixed(2),
-              description: `Rental deposit hold - ${listing.title || 'Rental item'} (Booking #${booking.id})`,
+              description: `Rental deposit hold - ${listing.name || 'Rental item'} (Booking #${booking.id})`,
               status: 'COMPLETED',
               referenceId: `rental_deposit_hold_${booking.id}`
-            });
+            } as any);
           }
 
           listingDecrements.set(listing.id, (listingDecrements.get(listing.id) || 0) + 1);
@@ -35317,16 +35319,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         return bookings;
       });
 
-      res.status(201).json(results);
+      return res.status(201).json(results);
     } catch (error) {
       logRouteError('Error creating batch rental bookings', error, req);
-      res.status(500).json({ error: "Failed to create rental bookings" });
+      return res.status(500).json({ error: "Failed to create rental bookings" });
     }
   });
 
   app.patch("/api/rental-bookings/:id", authMiddleware, async (req, res) => {
     try {
-      const bookingId = parseInt(req.params.id);
+      const bookingId = parseInt(req.params.id as string);
       if (isNaN(bookingId)) return res.status(400).json({ message: "Invalid ID" });
       const existingBooking = await storage.getRentalBooking(bookingId);
       
@@ -35358,16 +35360,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
       
-      res.json(booking);
+      return res.json(booking);
     } catch (error) {
       logRouteError('Error updating rental booking', error, req);
-      res.status(500).json({ error: "Failed to update rental booking" });
+      return res.status(500).json({ error: "Failed to update rental booking" });
     }
   });
 
   app.post("/api/rental-bookings/:id/return", authMiddleware, async (req, res) => {
     try {
-      const bookingId = parseInt(req.params.id);
+      const bookingId = parseInt(req.params.id as string);
       if (isNaN(bookingId)) return res.status(400).json({ error: "Invalid booking ID" });
 
       const booking = await storage.getRentalBooking(bookingId);
@@ -35486,10 +35488,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return updated;
       });
 
-      res.json(updatedBooking);
+      return res.json(updatedBooking);
     } catch (error) {
       logRouteError('Error processing rental return', error, req);
-      res.status(500).json({ error: "Failed to process rental return" });
+      return res.status(500).json({ error: "Failed to process rental return" });
     }
   });
 
@@ -35538,16 +35540,16 @@ The image must be print-ready and commercially polished. Do not include any spel
           };
         });
 
-      res.json(overdueBookings);
+      return res.json(overdueBookings);
     } catch (error) {
       logRouteError('Error fetching overdue rentals', error, req);
-      res.status(500).json({ error: "Failed to fetch overdue rentals" });
+      return res.status(500).json({ error: "Failed to fetch overdue rentals" });
     }
   });
 
   app.post("/api/rental-bookings/:id/late-fee", authMiddleware, async (req, res) => {
     try {
-      const bookingId = parseInt(req.params.id);
+      const bookingId = parseInt(req.params.id as string);
       if (isNaN(bookingId)) return res.status(400).json({ error: "Invalid booking ID" });
 
       const booking = await storage.getRentalBooking(bookingId);
@@ -35638,10 +35640,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return updated;
       });
 
-      res.json(updatedBooking);
+      return res.json(updatedBooking);
     } catch (error) {
       logRouteError('Error charging late fee', error, req);
-      res.status(500).json({ error: "Failed to charge late fee" });
+      return res.status(500).json({ error: "Failed to charge late fee" });
     }
   });
 
@@ -35700,10 +35702,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="inBonaire-Pricing-Costs.csv"');
-      res.send(csv);
+      return res.send(csv);
     } catch (error) {
       logRouteError('Error exporting pricing', error, req);
-      res.status(500).json({ error: 'Failed to export pricing' });
+      return res.status(500).json({ error: 'Failed to export pricing' });
     }
   });
 
@@ -35711,13 +35713,13 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.get("/api/loyalty/program/:businessId", async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
       const program = await storage.getLoyaltyProgram(businessId);
-      res.json(program || null);
+      return res.json(program || null);
     } catch (error) {
       logRouteError('Error fetching loyalty program', error, req);
-      res.status(500).json({ error: "Failed to fetch loyalty program" });
+      return res.status(500).json({ error: "Failed to fetch loyalty program" });
     }
   });
 
@@ -35749,16 +35751,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         }).catch(() => {});
       }
 
-      res.json(program);
+      return res.json(program);
     } catch (error) {
       logRouteError('Error saving loyalty program', error, req);
-      res.status(500).json({ error: "Failed to save loyalty program" });
+      return res.status(500).json({ error: "Failed to save loyalty program" });
     }
   });
 
   app.get("/api/loyalty/dashboard/:businessId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
 
       const business = await storage.getBusiness(businessId);
@@ -35768,16 +35770,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const dashboard = await storage.getLoyaltyDashboard(businessId);
-      res.json(dashboard);
+      return res.json(dashboard);
     } catch (error) {
       logRouteError('Error fetching loyalty dashboard', error, req);
-      res.status(500).json({ error: "Failed to fetch loyalty dashboard" });
+      return res.status(500).json({ error: "Failed to fetch loyalty dashboard" });
     }
   });
 
   app.get("/api/loyalty/customer/:businessId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
 
       const loyalty = await storage.getCustomerLoyalty(req.user!.id, businessId);
@@ -35785,14 +35787,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       const rewards = await storage.getRewardRedemptionsByUser(req.user!.id, businessId);
       const pendingRewards = rewards.filter(r => r.status === 'PENDING');
 
-      res.json({
+      return res.json({
         loyalty: loyalty || null,
         program: program || null,
         pendingRewards,
       });
     } catch (error) {
       logRouteError('Error fetching customer loyalty', error, req);
-      res.status(500).json({ error: "Failed to fetch customer loyalty" });
+      return res.status(500).json({ error: "Failed to fetch customer loyalty" });
     }
   });
 
@@ -35812,10 +35814,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
         }
       }
-      res.json(result);
+      return res.json(result);
     } catch (error) {
       logRouteError('Error fetching user loyalty programs', error, req);
-      res.status(500).json({ error: "Failed to fetch loyalty programs" });
+      return res.status(500).json({ error: "Failed to fetch loyalty programs" });
     }
   });
 
@@ -35863,10 +35865,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'PENDING',
       });
 
-      res.json(redemption);
+      return res.json(redemption);
     } catch (error) {
       logRouteError('Error redeeming reward', error, req);
-      res.status(500).json({ error: "Failed to redeem reward" });
+      return res.status(500).json({ error: "Failed to redeem reward" });
     }
   });
 
@@ -35885,24 +35887,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(eq(rewardRedemptions.id, redemptionId))
         .returning();
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error applying reward', error, req);
-      res.status(500).json({ error: "Failed to apply reward" });
+      return res.status(500).json({ error: "Failed to apply reward" });
     }
   });
 
   app.get("/api/loyalty/pending-rewards/:businessId", authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: "Invalid business ID" });
 
       const rewards = await storage.getRewardRedemptionsByUser(req.user!.id, businessId);
       const pendingRewards = rewards.filter(r => r.status === 'PENDING');
-      res.json(pendingRewards);
+      return res.json(pendingRewards);
     } catch (error) {
       logRouteError('Error fetching pending rewards', error, req);
-      res.status(500).json({ error: "Failed to fetch pending rewards" });
+      return res.status(500).json({ error: "Failed to fetch pending rewards" });
     }
   });
 
@@ -35922,10 +35924,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .where(eq(rewardRedemptions.id, redemptionId))
         .returning();
 
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error cancelling redemption', error, req);
-      res.status(500).json({ error: "Failed to cancel redemption" });
+      return res.status(500).json({ error: "Failed to cancel redemption" });
     }
   });
 
@@ -35937,9 +35939,9 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, 'inbonaire_platform_video'));
       const videoUrl = rows.length > 0 ? rows[0].value : null;
-      res.json({ videoUrl });
+      return res.json({ videoUrl });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to fetch video' });
+      return res.status(500).json({ message: 'Failed to fetch video' });
     }
   });
 
@@ -35960,9 +35962,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else {
         await db.insert(platformConfig).values({ key: 'inbonaire_platform_video', value: videoUrl });
       }
-      res.json({ success: true, videoUrl });
+      return res.json({ success: true, videoUrl });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to update video' });
+      return res.status(500).json({ message: 'Failed to update video' });
     }
   });
 
@@ -35977,9 +35979,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       const media: Array<{ url: string; type: 'photo' | 'video' }> = Array.isArray(raw)
         ? raw.map((item: any) => typeof item === 'string' ? { url: item, type: 'photo' as const } : item)
         : [];
-      res.json({ media, photos: media.filter(m => m.type === 'photo').map(m => m.url) });
+      return res.json({ media, photos: media.filter(m => m.type === 'photo').map(m => m.url) });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to fetch gallery' });
+      return res.status(500).json({ message: 'Failed to fetch gallery' });
     }
   });
 
@@ -36017,9 +36019,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else {
         await db.insert(platformConfig).values({ key: 'inbonaire_gallery', value: JSON.stringify(media) });
       }
-      res.json({ success: true, media });
+      return res.json({ success: true, media });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to add media' });
+      return res.status(500).json({ message: 'Failed to add media' });
     }
   });
 
@@ -36045,16 +36047,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       media = media.filter((m) => m.url !== url);
       await db.update(platformConfig).set({ value: JSON.stringify(media), updatedAt: new Date() }).where(eq(platformConfig.key, 'inbonaire_gallery'));
-      res.json({ success: true, media });
+      return res.json({ success: true, media });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to remove media' });
+      return res.status(500).json({ message: 'Failed to remove media' });
     }
   });
 
   // ==================== DRIVER ROUTES ====================
 
   // GET /api/driver/orders — assigned delivery orders for the logged-in driver
-  app.get('/api/driver/orders', async (req, res): Promise<void> => {
+  app.get('/api/driver/orders', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (req.user!.role !== 'DRIVER') { res.status(403).json({ message: 'Driver access only' }); return; }
     try {
@@ -36068,24 +36070,24 @@ The image must be print-ready and commercially polished. Do not include any spel
         const customerName = customer?.fullName || customer?.username || null;
         return { ...d, order, businessName: business?.name, customerName };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching driver orders', error, req);
-      res.status(500).json({ message: 'Failed to fetch driver orders' });
+      return res.status(500).json({ message: 'Failed to fetch driver orders' });
     }
   });
 
   // PATCH /api/driver/orders/:orderId/status — advance delivery status
-  app.patch('/api/driver/orders/:orderId/status', async (req, res): Promise<void> => {
+  app.patch('/api/driver/orders/:orderId/status', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (req.user!.role !== 'DRIVER') { res.status(403).json({ message: 'Driver access only' }); return; }
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { status } = req.body;
       const [delivery] = await db.select().from(orderDeliveries)
         .where(eq(orderDeliveries.orderId, orderId)).limit(1);
       if (!delivery || delivery.driverUserId !== req.user!.id) {
-        res.status(403).json({ message: 'Not authorized to update this delivery' }); return;
+        return res.status(403).json({ message: 'Not authorized to update this delivery' }); return;
       }
       // Enforce strict forward-only status transitions
       const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -36099,7 +36101,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const currentStatus = delivery.deliveryStatus ?? 'ASSIGNED';
       const allowedNext = VALID_TRANSITIONS[currentStatus] ?? [];
       if (!allowedNext.includes(String(status))) {
-        res.status(400).json({
+        return res.status(400).json({
           message: `Invalid status transition: ${currentStatus} → ${status}. Allowed: ${allowedNext.join(', ') || 'none'}`,
         }); return;
       }
@@ -36109,22 +36111,22 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else if (status === 'IN_TRANSIT' || status === 'PICKED_UP') {
         await storage.updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
       }
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating driver delivery status', error, req);
-      res.status(500).json({ message: 'Failed to update delivery status' });
+      return res.status(500).json({ message: 'Failed to update delivery status' });
     }
   });
 
   // POST /api/orders/:orderId/assign-driver — assign a driver to a delivery order
-  app.post('/api/orders/:orderId/assign-driver', async (req, res): Promise<void> => {
+  app.post('/api/orders/:orderId/assign-driver', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     const role = req.user!.role ?? '';
     if (!['ADMIN', 'SUPERADMIN', 'BUSINESS', 'MANAGER'].includes(role)) {
-      res.status(403).json({ message: 'Business or admin access required' }); return;
+      return res.status(403).json({ message: 'Business or admin access required' }); return;
     }
     try {
-      const orderId = parseInt(req.params.orderId);
+      const orderId = parseInt(req.params.orderId as string);
       const { driverUserId } = req.body;
       if (!driverUserId) { res.status(400).json({ message: 'driverUserId is required' }); return; }
       const order = await storage.getOrder(orderId);
@@ -36133,21 +36135,21 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (['BUSINESS', 'MANAGER'].includes(role)) {
         const userBusiness = await storage.getBusinessByOwner(req.user!.id);
         if (!userBusiness || userBusiness.id !== order.businessId) {
-          res.status(403).json({ message: 'You do not own this order\'s business' }); return;
+          return res.status(403).json({ message: 'You do not own this order\'s business' }); return;
         }
       }
       const driverUser = await storage.getUser(Number(driverUserId));
       if (!driverUser || driverUser.role !== 'DRIVER') {
-        res.status(400).json({ message: 'User is not a registered driver' }); return;
+        return res.status(400).json({ message: 'User is not a registered driver' }); return;
       }
       // Enforce that driver is active and roster-compatible with the order's business
       const [driverRecord] = await db.select().from(drivers)
         .where(eq(drivers.userId, driverUser.id)).limit(1);
       if (!driverRecord || !driverRecord.isActive) {
-        res.status(400).json({ message: 'Driver is not active in the driver roster' }); return;
+        return res.status(400).json({ message: 'Driver is not active in the driver roster' }); return;
       }
       if (driverRecord.assignedBusinessId !== null && driverRecord.assignedBusinessId !== order.businessId) {
-        res.status(403).json({ message: 'Driver is not assigned to this business' }); return;
+        return res.status(403).json({ message: 'Driver is not assigned to this business' }); return;
       }
       let delivery = await storage.getOrderDelivery(orderId);
       if (!delivery) {
@@ -36174,18 +36176,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         '/driver',
         '/images/icon-192x192.svg'
       );
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error assigning driver to order', error, req);
-      res.status(500).json({ message: 'Failed to assign driver' });
+      return res.status(500).json({ message: 'Failed to assign driver' });
     }
   });
 
   // GET /api/admin/drivers — list all drivers
-  app.get('/api/admin/drivers', async (req, res): Promise<void> => {
+  app.get('/api/admin/drivers', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
-      res.status(403).json({ message: 'Admin access required' }); return;
+      return res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const allDrivers = await db.select().from(drivers);
@@ -36207,18 +36209,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           activeDeliveryCount: activeCount,
         };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching admin drivers', error, req);
-      res.status(500).json({ message: 'Failed to fetch drivers' });
+      return res.status(500).json({ message: 'Failed to fetch drivers' });
     }
   });
 
   // POST /api/admin/drivers — register a driver (by email or userId)
-  app.post('/api/admin/drivers', async (req, res): Promise<void> => {
+  app.post('/api/admin/drivers', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
-      res.status(403).json({ message: 'Admin access required' }); return;
+      return res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const { userId, email, assignedBusinessId, notes } = req.body;
@@ -36244,7 +36246,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const [existingDriver] = await db.select().from(drivers)
         .where(eq(drivers.userId, targetUser.id)).limit(1);
       if (existingDriver) {
-        res.status(409).json({ message: 'User is already a registered driver' }); return;
+        return res.status(409).json({ message: 'User is already a registered driver' }); return;
       }
       await storage.updateUser(targetUser.id, { role: 'DRIVER' });
       const [newDriver] = await db.insert(drivers).values({
@@ -36263,21 +36265,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         icon: 'truck',
         isRead: false,
       });
-      res.status(201).json(newDriver);
+      return res.status(201).json(newDriver);
     } catch (error) {
       logRouteError('Error creating driver', error, req);
-      res.status(500).json({ message: 'Failed to create driver' });
+      return res.status(500).json({ message: 'Failed to create driver' });
     }
   });
 
   // PATCH /api/admin/drivers/:userId — activate or deactivate a driver
-  app.patch('/api/admin/drivers/:userId', async (req, res): Promise<void> => {
+  app.patch('/api/admin/drivers/:userId', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
-      res.status(403).json({ message: 'Admin access required' }); return;
+      return res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
-      const targetUserId = parseInt(req.params.userId);
+      const targetUserId = parseInt(req.params.userId as string);
       const { isActive, assignedBusinessId, notes } = req.body;
       const [existingDriver] = await db.select().from(drivers)
         .where(eq(drivers.userId, targetUserId)).limit(1);
@@ -36298,18 +36300,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else if (isActive === true) {
         await storage.updateUser(targetUserId, { role: 'DRIVER' });
       }
-      res.json(updated);
+      return res.json(updated);
     } catch (error) {
       logRouteError('Error updating driver', error, req);
-      res.status(500).json({ message: 'Failed to update driver' });
+      return res.status(500).json({ message: 'Failed to update driver' });
     }
   });
 
   // GET /api/admin/active-deliveries — live board of all active deliveries across all businesses
-  app.get('/api/admin/active-deliveries', async (req, res): Promise<void> => {
+  app.get('/api/admin/active-deliveries', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
-      res.status(403).json({ message: 'Admin access required' }); return;
+      return res.status(403).json({ message: 'Admin access required' }); return;
     }
     try {
       const activeDeliveries = await db.select().from(orderDeliveries)
@@ -36331,23 +36333,23 @@ The image must be print-ready and commercially polished. Do not include any spel
           elapsedMs: d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : null,
         };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching admin active deliveries', error, req);
-      res.status(500).json({ message: 'Failed to fetch active deliveries' });
+      return res.status(500).json({ message: 'Failed to fetch active deliveries' });
     }
   });
 
   // GET /api/business/:businessId/drivers — list drivers available to a business (owner or admin only)
-  app.get('/api/business/:businessId/drivers', async (req, res): Promise<void> => {
+  app.get('/api/business/:businessId/drivers', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       // Restrict to admin roles or the business owner
       if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
         const userBusiness = await storage.getBusinessByOwner(req.user!.id);
         if (!userBusiness || userBusiness.id !== businessId) {
-          res.status(403).json({ message: 'Not authorized to view drivers for this business' }); return;
+          return res.status(403).json({ message: 'Not authorized to view drivers for this business' }); return;
         }
       }
       const allDrivers = await db.select().from(drivers)
@@ -36364,10 +36366,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           phoneNumber: user?.phoneNumber,
         };
       }));
-      res.json(enriched);
+      return res.json(enriched);
     } catch (error) {
       logRouteError('Error fetching business drivers', error, req);
-      res.status(500).json({ message: 'Failed to fetch drivers' });
+      return res.status(500).json({ message: 'Failed to fetch drivers' });
     }
   });
 
@@ -36412,22 +36414,22 @@ The image must be print-ready and commercially polished. Do not include any spel
         });
       }
 
-      res.json({ success: true });
+      return res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ message: 'Failed to submit feedback' });
+      return res.status(500).json({ message: 'Failed to submit feedback' });
     }
   });
 
   // POST /api/admin/cleanup-mock — remove mock/test data from production DB
   // (superadmin-only; requires explicit confirmation key)
-  app.post('/api/admin/cleanup-mock', async (req, res): Promise<void> => {
+  app.post('/api/admin/cleanup-mock', async (req, res) => {
     if (!req.isAuthenticated()) { res.status(401).json({ message: 'Unauthorized' }); return; }
     if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role ?? '')) {
-      res.status(403).json({ message: 'Admin access required' }); return;
+      return res.status(403).json({ message: 'Admin access required' }); return;
     }
     const { confirmKey } = req.body;
     if (confirmKey !== 'cleanup-2026-mock-data') {
-      res.status(400).json({ message: 'Invalid confirmation key' }); return;
+      return res.status(400).json({ message: 'Invalid confirmation key' }); return;
     }
     try {
       const deleted = {
@@ -36488,13 +36490,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         await db.delete(knowledgeBaseArticles).where(inArray(knowledgeBaseArticles.authorId, testUserIds));
         await db.delete(walletTransactions).where(inArray(walletTransactions.userId, testUserIds));
         await db.delete(friendships).where(
-          or(inArray(friendships.userId, testUserIds), inArray(friendships.friendId, testUserIds))
+          or(inArray(friendships.requesterId, testUserIds), inArray(friendships.addresseeId, testUserIds))
         );
         const userRes = await db.delete(users).where(inArray(users.id, testUserIds)).returning();
         deleted.testUsers = userRes.length;
       }
 
-      res.json({
+      return res.json({
         success: true,
         message: 'Mock data cleanup complete',
         deleted,
@@ -36507,7 +36509,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
     } catch (error) {
       logRouteError('Error cleaning mock data', error, req);
-      res.status(500).json({ message: 'Failed to clean mock data' });
+      return res.status(500).json({ message: 'Failed to clean mock data' });
     }
   });
 
@@ -36518,7 +36520,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Set per-business platform fee rate override (SUPERADMIN only)
   app.patch('/api/admin/businesses/:id/platform-fee-rate', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
       const { platformFeeRate } = req.body;
       if (platformFeeRate === null || platformFeeRate === undefined) {
@@ -36533,14 +36535,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.json({ success: true, platformFeeRate: rate });
     } catch (error) {
       logRouteError('Error setting business platform fee rate', error, req);
-      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update fee rate' });
+      return res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update fee rate' });
     }
   });
 
   // Calculate and create a payout period for a business (SUPERADMIN only)
   app.post('/api/admin/businesses/:id/payouts/calculate', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
       const { periodStart, periodEnd } = req.body;
       if (!periodStart || !periodEnd) {
@@ -36595,17 +36597,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         status: 'PENDING',
       });
 
-      res.json({ success: true, payout });
+      return res.json({ success: true, payout });
     } catch (error) {
       logRouteError('Error calculating payout', error, req);
-      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to calculate payout' });
+      return res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to calculate payout' });
     }
   });
 
   // List payouts for a business (SUPERADMIN only)
   app.get('/api/admin/businesses/:id/payouts', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const businessId = parseInt(req.params.id);
+      const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
       const payoutList = await storage.getPayouts(businessId);
       const [biz] = await db.select({
@@ -36614,17 +36616,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         email: businesses.email,
         platformFeeRate: (businesses as any).platformFeeRate,
       }).from(businesses).where(eq(businesses.id, businessId));
-      res.json({ payouts: payoutList, business: biz || null });
+      return res.json({ payouts: payoutList, business: biz || null });
     } catch (error) {
       logRouteError('Error listing payouts', error, req);
-      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to list payouts' });
+      return res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to list payouts' });
     }
   });
 
   // Mark a payout as paid and send settlement email (SUPERADMIN only)
   app.patch('/api/admin/payouts/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const payoutId = parseInt(req.params.id);
+      const payoutId = parseInt(req.params.id as string);
       if (isNaN(payoutId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid payout ID' });
       const existing = await storage.getPayout(payoutId);
       if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Payout not found' });
@@ -36661,17 +36663,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      res.json({ success: true, payout: updated });
+      return res.json({ success: true, payout: updated });
     } catch (error) {
       logRouteError('Error updating payout', error, req);
-      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update payout' });
+      return res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update payout' });
     }
   });
 
   // Merchant view: list payouts for own business
   app.get('/api/business/payouts/:businessId', authMiddleware, async (req, res) => {
     try {
-      const businessId = parseInt(req.params.businessId);
+      const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
 
       const isAdmin = req.user && ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any).role);
@@ -36693,10 +36695,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         .filter(p => p.status === 'PENDING')
         .reduce((s, p) => s + parseFloat(String(p.netAmount || 0)), 0);
 
-      res.json({ payouts: payoutList, pendingBalance: pendingBalance.toFixed(2), business: biz || null });
+      return res.json({ payouts: payoutList, pendingBalance: pendingBalance.toFixed(2), business: biz || null });
     } catch (error) {
       logRouteError('Error fetching merchant payouts', error, req);
-      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to fetch payouts' });
+      return res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to fetch payouts' });
     }
   });
 
@@ -36753,10 +36755,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         };
       }));
 
-      res.json({ logs: enriched, total: enriched.length, limit: limitVal, offset: offsetVal });
+      return res.json({ logs: enriched, total: enriched.length, limit: limitVal, offset: offsetVal });
     } catch (error) {
       logRouteError('Error fetching business edit audit logs', error, req);
-      res.status(500).json({ error: 'Failed to fetch audit logs' });
+      return res.status(500).json({ error: 'Failed to fetch audit logs' });
     }
   });
 

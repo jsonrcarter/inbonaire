@@ -1305,7 +1305,7 @@ export class MemStorage {
   constructor() {
     // Use PostgreSQL for persistent session storage
     this.sessionStore = new PostgresSessionStore({
-      pool,
+      pool: pool as any,
       createTableIfMissing: true
     });
 
@@ -5442,7 +5442,7 @@ export class MemStorage {
   }
 
   async getDisputeReport(startDate: Date, endDate: Date): Promise<any> {
-    const allPayments = Array.from(this.payments.values()).filter(p => {
+    const allPayments: any[] = Array.from((this.payments as any).values()).filter((p: any) => {
       const created = new Date(p.createdAt);
       return created >= startDate && created <= endDate;
     });
@@ -6312,7 +6312,7 @@ export class DatabaseStorage {
 
   constructor() {
     this.sessionStore = new PostgresSessionStore({
-      pool,
+      pool: pool as any,
       createTableIfMissing: true
     });
   }
@@ -8311,7 +8311,7 @@ export class DatabaseStorage {
         .set({ coverPhotoUrl: newPhoto.storageKey })
         .where(and(eq(eventAlbums.id, photo.albumId), isNull(eventAlbums.coverPhotoUrl)));
     } catch (err) {
-      logger.warn({ err, albumId: photo.albumId }, '[vibes] Failed to seed album cover on photo upload');
+      logger.warn('[vibes] Failed to seed album cover on photo upload', { err, albumId: photo.albumId });
     }
 
     return newPhoto;
@@ -8385,7 +8385,7 @@ export class DatabaseStorage {
         .set({ coverPhotoUrl: topPhoto ? topPhoto.storageKey : null })
         .where(eq(eventAlbums.id, albumId));
     } catch (err) {
-      logger.warn({ err, albumId }, `[vibes] Failed to sync album cover after ${context}`);
+      logger.warn(`[vibes] Failed to sync album cover after ${context}`, { err, albumId });
     }
   }
 
@@ -9931,7 +9931,7 @@ export class DatabaseStorage {
     shareWishlist: boolean | null;
     shareChallenges: boolean | null;
     shareConfirmedEvents: boolean | null;
-    role: string;
+    role: string | null;
   } | undefined> {
     const [user] = await db.select({
       id: users.id,
@@ -10499,7 +10499,6 @@ export class DatabaseStorage {
     await db.update(businesses).set({
       verificationStatus: 'VERIFIED',
       verifiedAt: new Date(),
-      onboardingStep: 0,
     }).where(eq(businesses.id, businessId));
   }
 

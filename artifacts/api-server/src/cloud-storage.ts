@@ -121,7 +121,7 @@ async function signObjectURL(bucketName: string, objectName: string, method: 'GE
   if (!response.ok) {
     throw new Error(`Failed to sign object URL, errorcode: ${response.status}`);
   }
-  const { signed_url: signedURL } = await response.json();
+  const { signed_url: signedURL } = await response.json() as any;
   return signedURL;
 }
 
@@ -132,7 +132,7 @@ async function uploadViaSidecar(bucketName: string, objectName: string, buffer: 
   const resp = await fetch(signedUrl, {
     method: 'PUT',
     headers,
-    body: new Uint8Array(buffer) as BodyInit,
+    body: new Uint8Array(buffer) as any,
   });
   if (!resp.ok) {
     throw new Error(`Sidecar PUT upload failed with status ${resp.status}`);
