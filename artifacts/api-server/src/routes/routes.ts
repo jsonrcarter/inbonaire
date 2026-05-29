@@ -3247,6 +3247,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         budgetEligible: z.boolean().optional().nullable(),
         prepStation: z.string().optional().nullable(),
         prepTimeMinutes: z.number().int().min(0).optional().nullable(),
+        taxCategory: z.enum(['TAXABLE', 'EXEMPT']).optional().default('TAXABLE'),
       });
 
       const parseResult = menuItemBodySchema.safeParse(req.body);
@@ -3301,6 +3302,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         budgetEligible: rawData.budgetEligible,
         prepStation: rawData.prepStation,
         prepTimeMinutes: rawData.prepTimeMinutes,
+        taxCategory: rawData.taxCategory ?? 'TAXABLE',
         categoryId,
         businessId: businessAccount.businessId
       };
