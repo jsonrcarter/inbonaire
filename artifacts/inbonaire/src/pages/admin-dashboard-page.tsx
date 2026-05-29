@@ -1168,6 +1168,9 @@ function BusinessManagementTab() {
   const [editBusiness, setEditBusiness] = useState<AdminBusiness | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", type: "" });
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [rejectTargetId, setRejectTargetId] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   const { data: businesses = [], isLoading, refetch } = useQuery<AdminBusiness[]>({
     queryKey: ['/api/admin/businesses'],
@@ -1203,11 +1206,14 @@ function BusinessManagementTab() {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: async (businessId: number) => {
-      return await apiRequest('POST', `/api/admin/businesses/${businessId}/reject`);
+    mutationFn: async ({ businessId, reason }: { businessId: number; reason: string }) => {
+      return await apiRequest('POST', `/api/admin/businesses/${businessId}/reject`, { reason: reason.trim() || undefined });
     },
     onSuccess: () => {
       toast({ title: t('admin.businessRejected', 'Business rejected') });
+      setRejectDialogOpen(false);
+      setRejectTargetId(null);
+      setRejectReason("");
       refetch();
     },
     onError: () => {
@@ -1372,7 +1378,11 @@ function BusinessManagementTab() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => rejectMutation.mutate(business.id)}
+                                onClick={() => {
+                                  setRejectTargetId(business.id);
+                                  setRejectReason("");
+                                  setRejectDialogOpen(true);
+                                }}
                                 disabled={rejectMutation.isPending}
                                 className="text-red-600"
                               >
@@ -1465,6 +1475,41 @@ function BusinessManagementTab() {
               >
                 {editBusinessMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {t('admin.saveChanges', 'Save Changes')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={rejectDialogOpen} onOpenChange={(open) => { setRejectDialogOpen(open); if (!open) setRejectReason(""); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('admin.rejectBusiness', 'Reject Business')}</DialogTitle>
+              <DialogDescription>
+                {t('admin.rejectBusinessDesc', 'Optionally provide a reason for rejection. This will be included in the notification sent to the business owner.')}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>{t('admin.rejectionReason', 'Reason (optional)')}</Label>
+                <Textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder={t('admin.rejectionReasonPlaceholder', 'E.g., Incomplete information, does not meet requirements...')}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setRejectDialogOpen(false); setRejectReason(""); }}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => rejectTargetId !== null && rejectMutation.mutate({ businessId: rejectTargetId, reason: rejectReason })}
+                disabled={rejectMutation.isPending}
+              >
+                {rejectMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {t('admin.confirmReject', 'Reject Business')}
               </Button>
             </DialogFooter>
           </DialogContent>

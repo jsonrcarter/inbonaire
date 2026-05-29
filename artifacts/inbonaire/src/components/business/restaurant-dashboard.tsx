@@ -132,7 +132,8 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   }, [initialTab]);
   const { toast } = useToast();
   const { t } = useLanguage();
-  const { logoutMutation } = useAuth();
+  const { logoutMutation, user: currentUser } = useAuth();
+  const isAdminViewing = ['ADMIN', 'SUPERADMIN'].includes(currentUser?.role || '');
   const [, navigate] = useLocation();
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
@@ -786,13 +787,28 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           <DialogHeader>
             <DialogTitle>Reset Business PIN</DialogTitle>
             <DialogDescription>
-              {resetPinStep === 'request' 
-                ? "We'll send a verification code to your email to reset your business PIN."
-                : "Enter the verification code sent to your email and your new 4-digit PIN."}
+              {isAdminViewing
+                ? "You are viewing this business as an admin."
+                : resetPinStep === 'request'
+                  ? "We'll send a verification code to your email to reset your business PIN."
+                  : "Enter the verification code sent to your email and your new 4-digit PIN."}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
-            {resetPinStep === 'verify' && (
+            {isAdminViewing ? (
+              <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 text-sm text-amber-800 dark:text-amber-300 space-y-2">
+                <p className="font-medium">Admin notice: email verification required</p>
+                <p>
+                  PIN reset requires a verification code sent to the <strong>business owner's email</strong>.
+                  As an admin you cannot intercept that email from here.
+                </p>
+                <p>
+                  To reset a business PIN directly, go to the{" "}
+                  <strong>Admin Dashboard → Users</strong>, open the business owner's account, and use
+                  the <em>Reset Business PIN</em> action there instead.
+                </p>
+              </div>
+            ) : resetPinStep === 'verify' && (
               <>
                 <div className="space-y-2">
                   <Label>Verification Code</Label>
@@ -825,7 +841,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             >
               Cancel
             </Button>
-            {resetPinStep === 'request' ? (
+            {!isAdminViewing && (resetPinStep === 'request' ? (
               <Button onClick={handleRequestResetPin}>
                 Send Verification Code
               </Button>
@@ -833,7 +849,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Button onClick={handleResetPin} disabled={isResetingPin || !verificationCode || newPin.length !== 4}>
                 {isResetingPin ? "Resetting..." : "Reset PIN"}
               </Button>
-            )}
+            ))}
           </DialogFooter>
         </DialogContent>
       </Dialog>
