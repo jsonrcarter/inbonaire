@@ -12215,6 +12215,67 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  // Send a reminder notification for an upcoming booking (consumer-triggered, within 24h)
+  app.post("/api/bookings/:id/reminder", authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid booking ID" });
+
+      const booking = await storage.getBooking(id);
+      if (!booking) return res.status(404).json({ message: "Booking not found" });
+      if (booking.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+
+      const startTime = booking.startTime || (booking as any).date;
+      if (!startTime) return res.status(400).json({ message: "Booking has no scheduled time" });
+
+      const startMs = new Date(startTime).getTime();
+      const now = Date.now();
+      const in24h = now + 24 * 60 * 60 * 1000;
+      if (startMs < now || startMs > in24h) {
+        return res.status(400).json({ message: "Booking is not within the 24-hour reminder window" });
+      }
+
+      const user = await storage.getUser(req.user!.id);
+      const userName = user?.fullName || user?.username || 'A customer';
+      const formattedTime = new Date(startTime).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+
+      if (booking.businessId) {
+        const bizRows = await db
+          .select({ ownerId: businesses.ownerId, name: businesses.name })
+          .from(businesses)
+          .where(eq(businesses.id, booking.businessId))
+          .limit(1);
+        if (bizRows[0]) {
+          broadcastToUser(bizRows[0].ownerId, {
+            type: 'BOOKING_REMINDER',
+            data: { bookingId: id, userId: req.user!.id, userName, startTime, businessName: bizRows[0].name },
+          });
+          sendNotificationToUser(
+            bizRows[0].ownerId,
+            `Upcoming booking: ${userName}`,
+            `${userName} has a booking at ${formattedTime}`,
+            `/my-business/bookings`
+          ).catch(() => {});
+        }
+      }
+
+      // Also remind the user themselves
+      sendNotificationToUser(
+        req.user!.id,
+        'Booking reminder',
+        `Your booking is coming up at ${formattedTime}`,
+        `/bookings`
+      ).catch(() => {});
+
+      res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error sending booking reminder', error, req);
+      res.status(500).json({ message: "Failed to send booking reminder" });
+    }
+  });
+
   // Delete a booking (admin only)
   app.delete("/api/bookings/:id", async (req, res) => {
     if (!req.isAuthenticated() || req.user!.role !== 'SUPERADMIN') {
@@ -24861,6 +24922,45 @@ The image must be print-ready and commercially polished. Do not include any spel
           syncManager.addClient(clientId, ws, appType, authenticatedUserId, bId);
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'sync_registered', data: { clientId, appType } }));
+          }
+        }
+
+        // Relay typing indicators to the recipient
+        if (data.type === 'TYPING_START' || data.type === 'TYPING_STOP') {
+          const recipientId = data.data?.recipientId;
+          const senderId = data.data?.senderId ?? authenticatedUserId;
+          if (typeof recipientId === 'number') {
+            broadcastToUser(recipientId, {
+              type: data.type,
+              data: {
+                senderId,
+                senderName: data.data?.senderName ?? 'Someone',
+              },
+            });
+          }
+        }
+
+        // Pool item removal window expired — notify the business owner
+        if (data.type === 'POOL_ITEM_REMOVAL_EXPIRED') {
+          const businessId: number | undefined = data.businessId;
+          if (typeof businessId === 'number') {
+            try {
+              const bizRows = await db
+                .select({ ownerId: businesses.ownerId })
+                .from(businesses)
+                .where(eq(businesses.id, businessId))
+                .limit(1);
+              if (bizRows[0]) {
+                broadcastToUser(bizRows[0].ownerId, {
+                  type: 'POOL_ITEM_REMOVAL_EXPIRED',
+                  poolId: data.poolId,
+                  businessId,
+                  data: data.data,
+                });
+              }
+            } catch (e) {
+              logger.warn('Failed to relay pool expiry notification:', e);
+            }
           }
         }
 

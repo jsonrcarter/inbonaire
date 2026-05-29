@@ -878,6 +878,7 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
               const isMe = msg.sender === 'me';
               const isEmoji = msg.messageType === 'TEXT' && msg.text.length <= 8 && /^\p{Emoji_Presentation}(\u200d\p{Emoji_Presentation})*$/u.test(msg.text);
               const isVoice = msg.messageType === 'VOICE' && msg.fileUrl;
+              const isImage = msg.messageType === 'IMAGE' && msg.fileUrl;
 
               return (
                 <div
@@ -901,6 +902,20 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
                         failed={msg.failed}
                         notDelivered={msg.notDelivered}
                       />
+                    ) : isImage ? (
+                      <div className={cn(
+                        "overflow-hidden rounded-2xl shadow-sm",
+                        isMe ? "rounded-br-sm" : "rounded-bl-sm",
+                        (msg.failed || msg.notDelivered) && "opacity-70"
+                      )}>
+                        <img
+                          src={msg.fileUrl!}
+                          alt="Image message"
+                          className="max-w-[240px] max-h-[320px] object-cover cursor-pointer"
+                          onClick={() => window.open(msg.fileUrl!, '_blank')}
+                          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      </div>
                     ) : (
                       <div
                         className={cn(
