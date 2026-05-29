@@ -749,7 +749,7 @@ export default function EventsPage() {
   const [showEditTicketTiers, setShowEditTicketTiers] = useState(false);
   const [editTicketTiers, setEditTicketTiers] = useState<Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }>>([]);
 
-  const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'], staleTime: 30_000, refetchOnMount: true });
+  const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'], staleTime: 30_000, refetchOnMount: 'always' });
   const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
   const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
   const { data: happyHourListings = [], isLoading: loadingHappyHour, isError: happyHourError, refetch: refetchHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });

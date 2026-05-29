@@ -24880,13 +24880,6 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
 
-        if (data.type === 'register_sync') {
-          syncManager.addClient(clientId, ws, data.clientType || 'customer', data.userId, data.businessId);
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'sync_registered', clientId }));
-          }
-        }
-
         if (data.type === 'ORDER_STATUS_UPDATE') {
           // Broadcast to all connected clients
           wss.clients.forEach(client => {

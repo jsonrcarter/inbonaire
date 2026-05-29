@@ -580,6 +580,9 @@ export default function BusinessDashboardPage() {
     urlBusinessIdParam ? Number(urlBusinessIdParam) : null
   );
   const [adminSearchQuery, setAdminSearchQuery] = React.useState('');
+  const [coordBannerDismissed, setCoordBannerDismissed] = React.useState(() => {
+    try { return localStorage.getItem('coord-banner-dismissed') === String(business?.id); } catch { return false; }
+  });
 
   const { data: adminSearchResults = [] } = useQuery<any[]>({
     queryKey: ['/api/businesses/admin-search', adminSearchQuery],
@@ -1134,7 +1137,7 @@ export default function BusinessDashboardPage() {
         </div>
       )}
 
-      {business && (!business?.latitude || !business?.longitude) && (
+      {business && (!business?.latitude || !business?.longitude) && !coordBannerDismissed && (
         <div className="bg-orange-50 dark:bg-orange-950/40 border-b border-orange-200 dark:border-orange-800">
           <div className="container mx-auto px-4 py-2 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm text-orange-800 dark:text-orange-300">
@@ -1149,6 +1152,16 @@ export default function BusinessDashboardPage() {
                 </button>
               </span>
             </div>
+            <button
+              onClick={() => {
+                try { localStorage.setItem('coord-banner-dismissed', String(business.id)); } catch {}
+                setCoordBannerDismissed(true);
+              }}
+              className="text-orange-500 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-200 shrink-0 text-lg leading-none"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
           </div>
         </div>
       )}
