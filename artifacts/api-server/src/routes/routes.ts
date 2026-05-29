@@ -4658,6 +4658,8 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         hasStaffAssignment: z.boolean().optional(),
         keyFeatures: z.array(z.string()).optional(),
         categoryValue: z.string().optional(),
+        onboardingStep: z.number().int().min(-1).max(5).optional(),
+        isActive: z.boolean().optional(),
       }).strict();
 
       const parsed = businessPatchSchema.safeParse(req.body);

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, jsonb, decimal, uniqueIndex, index, varchar, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, smallint, boolean, timestamp, pgEnum, json, jsonb, decimal, uniqueIndex, index, varchar, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -328,6 +328,9 @@ export const businesses = pgTable("businesses", {
 
   // Per-business platform fee override (null = use global default)
   platformFeeRate: decimal("platform_fee_rate", { precision: 5, scale: 4 }),
+
+  // Onboarding wizard progress (0=fresh/not started, 1-4=in progress, 5=completed)
+  onboardingStep: smallint("onboarding_step").default(0),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({

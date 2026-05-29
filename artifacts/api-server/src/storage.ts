@@ -10498,7 +10498,8 @@ export class DatabaseStorage {
   async approveBusiness(businessId: number): Promise<void> {
     await db.update(businesses).set({
       verificationStatus: 'VERIFIED',
-      verifiedAt: new Date()
+      verifiedAt: new Date(),
+      onboardingStep: 0,
     }).where(eq(businesses.id, businessId));
   }
 

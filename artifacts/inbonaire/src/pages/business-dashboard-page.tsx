@@ -68,7 +68,10 @@ import {
   ChevronDown,
   Truck,
   HelpCircle,
-  ArrowRight
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  Rocket,
 } from "lucide-react";
 import { getPlatformFeePercent } from "@shared/pricing";
 import { Badge } from "@/components/ui/badge";
@@ -103,6 +106,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { OnboardingWizard } from "@/components/business/onboarding-wizard";
 
 interface BusinessCreditInfo {
   balance: string;
@@ -850,6 +854,8 @@ export default function BusinessDashboardPage() {
   const business = ownBusiness ?? (isAdminViewMode ? (adminBusinessData as typeof ownBusiness) : undefined);
   const urlTab = useUrlTab();
   const [activeTab, setActiveTab] = React.useState("overview");
+  const [wizardOpen, setWizardOpen] = React.useState(false);
+  const [localOnboardingStep, setLocalOnboardingStep] = React.useState<number>(0);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { data: businessOrders = [] } = useQuery<any[]>({
@@ -942,6 +948,16 @@ export default function BusinessDashboardPage() {
       }
     }
   }, [business]);
+
+  // Sync onboarding step from server and auto-open wizard for fresh approvals
+  React.useEffect(() => {
+    if (!business || isAdminViewMode) return;
+    const step = (business as any).onboardingStep ?? 0;
+    setLocalOnboardingStep(step);
+    if (step === 0) {
+      setWizardOpen(true);
+    }
+  }, [business?.id, isAdminViewMode]);
 
   const handleSaveChefProfile = async () => {
     if (!business?.id) return;
@@ -1490,6 +1506,23 @@ export default function BusinessDashboardPage() {
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
                 <SectionErrorBoundary sectionName="Dashboard Overview">
+
+                {/* Onboarding resume banner — visible when wizard was dismissed but not completed */}
+                {!isAdminViewMode && localOnboardingStep > 0 && localOnboardingStep < 5 && (
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <Rocket className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm">Complete your setup ({localOnboardingStep - 1} of 5 steps done)</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Finish setting up your business to go live and start taking orders.</p>
+                    </div>
+                    <Button size="sm" className="shrink-0 gap-1.5" onClick={() => setWizardOpen(true)}>
+                      Continue <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+
                 {/* Stats Cards Row */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                   <Card>
@@ -1895,6 +1928,21 @@ export default function BusinessDashboardPage() {
             </div>
           </Tabs>
         </div>
+      )}
+
+      {/* Onboarding wizard — shown for newly approved businesses */}
+      {business && !isAdminViewMode && (
+        <OnboardingWizard
+          business={{ ...business, onboardingStep: localOnboardingStep }}
+          isOpen={wizardOpen}
+          onClose={() => setWizardOpen(false)}
+          onComplete={() => {
+            setWizardOpen(false);
+            setLocalOnboardingStep(5);
+            queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+          }}
+          onStepSaved={(step) => setLocalOnboardingStep(step)}
+        />
       )}
     </div>
   );
