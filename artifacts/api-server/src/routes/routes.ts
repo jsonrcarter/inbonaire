@@ -541,22 +541,20 @@ async function recordStockChange(
 async function restoreMenuStockForOrder(tx: any, order: any): Promise<void> {
   const items: any[] = Array.isArray(order.items) ? order.items : [];
   for (const item of items) {
-    if (!item.id) continue;
-    try {
-      const [menuRow] = await tx
-        .select({ availableQuantity: menuItems.availableQuantity })
-        .from(menuItems)
-        .where(eq(menuItems.id, item.id));
-      if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
-        const qty = item.quantity || 1;
-        const restored = (menuRow.availableQuantity || 0) + qty;
-        await tx
-          .update(menuItems)
-          .set({ availableQuantity: restored, inStock: restored > 0 })
-          .where(eq(menuItems.id, item.id));
-      }
-    } catch (menuErr) {
-      logger.warn(`Failed to restore menu stock for item ${item.id} on cancellation:`, menuErr);
+    // Orders persist menu item ID under different keys depending on creation path
+    const menuItemId: number | undefined = item.id ?? item.itemId ?? item.menuItemId;
+    if (!menuItemId) continue;
+    const [menuRow] = await tx
+      .select({ availableQuantity: menuItems.availableQuantity })
+      .from(menuItems)
+      .where(eq(menuItems.id, menuItemId));
+    if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
+      const qty = item.quantity || 1;
+      const restored = (menuRow.availableQuantity || 0) + qty;
+      await tx
+        .update(menuItems)
+        .set({ availableQuantity: restored, inStock: restored > 0 })
+        .where(eq(menuItems.id, menuItemId));
     }
   }
 }
@@ -593,18 +591,19 @@ async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: num
       }
     }
     // menu_items.availableQuantity
-    if (item.id) {
+    const menuItemId: number | undefined = item.id ?? item.itemId ?? item.menuItemId;
+    if (menuItemId) {
       const [menuRow] = await tx
         .select({ availableQuantity: menuItems.availableQuantity, businessId: menuItems.businessId })
         .from(menuItems)
-        .where(eq(menuItems.id, item.id));
+        .where(eq(menuItems.id, menuItemId));
       if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
         const qty = item.quantity || 1;
         const restored = (menuRow.availableQuantity || 0) + qty;
         await tx
           .update(menuItems)
           .set({ availableQuantity: restored, inStock: restored > 0 })
-          .where(eq(menuItems.id, item.id));
+          .where(eq(menuItems.id, menuItemId));
       }
     }
   }
