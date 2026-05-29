@@ -4,7 +4,7 @@ import helmet from "helmet";
 import fileUpload from "express-fileupload";
 import { sanitizeMiddleware } from "./sanitize";
 import { logger } from "./logger";
-import { authLimiter, apiLimiter, paymentLimiter } from "./rate-limit";
+import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from "./rate-limit";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { record, getVitalsSummary, getRecentErrors } from "./lib/performance-store";
 import { authMiddleware, rbacMiddleware } from "./rbac";
@@ -37,22 +37,36 @@ app.use(
 
 app.use(cors({ origin: true, credentials: true }));
 
-app.use("/api/login", authLimiter);
-app.use("/api/register", authLimiter);
-app.use("/api/forgot-password", authLimiter);
-app.use("/api/reset-password", authLimiter);
-app.use("/api/auth/social-verify", authLimiter);
-app.use("/api/business-auth/verify", authLimiter);
-app.use("/api/wallet/top-up", paymentLimiter);
-app.use("/api/wallet/withdraw", paymentLimiter);
-app.use("/api/wallet/transfer", paymentLimiter);
-app.use("/api/wallet/charge", paymentLimiter);
-app.use("/api/wallet/auto-topup", paymentLimiter);
-app.use("/api/payments", paymentLimiter);
-app.post("/api/orders", paymentLimiter);
-app.post("/api/orders/:id/request-refund", paymentLimiter);
-app.post("/api/orders/:orderId/payment-intent", paymentLimiter);
-app.post("/api/orders/:orderId/confirm-payment", paymentLimiter);
+// ── Auth endpoints (low ceiling: 10 req / 15 min per IP) ──────────────────────
+app.use("/api/login",                 authLimiter);
+app.use("/api/register",              authLimiter);
+app.use("/api/forgot-password",       authLimiter);
+app.use("/api/reset-password",        authLimiter);
+app.use("/api/auth/social-verify",    authLimiter);
+app.use("/api/business-auth/verify",  authLimiter);
+app.use("/api/verify-email/resend",   authLimiter); // OTP resend
+app.use("/api/users/me/accept-terms", authLimiter); // prevents terms-spam
+
+// ── Payment & webhook endpoints (tight: 20 req / min per IP) ──────────────────
+app.use("/api/wallet/top-up",         paymentLimiter);
+app.use("/api/wallet/withdraw",       paymentLimiter);
+app.use("/api/wallet/transfer",       paymentLimiter);
+app.use("/api/wallet/charge",         paymentLimiter);
+app.use("/api/wallet/auto-topup",     paymentLimiter);
+app.use("/api/payments",              paymentLimiter);
+app.use("/api/webhooks",              paymentLimiter); // Sentoo + CXPay webhooks
+app.post("/api/orders",                              paymentLimiter);
+app.post("/api/orders/:id/request-refund",           paymentLimiter);
+app.post("/api/orders/:orderId/payment-intent",      paymentLimiter);
+app.post("/api/orders/:orderId/confirm-payment",     paymentLimiter);
+app.post("/api/orders/:orderId/confirm-bank-payment",paymentLimiter);
+app.post("/api/qr-payments/pay",                     paymentLimiter);
+
+// ── File & image upload endpoints (20 req / min, keyed by user ID when authed) ─
+app.use("/api/upload", uploadLimiter);
+app.use("/api/objects", uploadLimiter);
+
+// ── General API (200 req / min per IP, skips health + firestore) ───────────────
 app.use("/api", apiLimiter);
 
 app.use(

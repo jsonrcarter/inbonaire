@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
 
 let _viewMode: 'admin' | 'consumer' = 'admin';
 
@@ -26,10 +27,42 @@ function handlePasswordChangeRequired(status: number, body: string) {
   }
 }
 
+/**
+ * Parse a 429 response, show a user-friendly toast, and throw a structured error.
+ * No-ops if status is not 429.
+ */
+function handleRateLimit(status: number, body: string, retryAfterHeader: string | null): void {
+  if (status !== 429) return;
+
+  let retryAfter = parseInt(retryAfterHeader ?? '60', 10);
+  let message = 'Too many requests. Please try again later.';
+
+  try {
+    const parsed = JSON.parse(body);
+    if (typeof parsed?.retryAfter === 'number') retryAfter = parsed.retryAfter;
+    if (typeof parsed?.message === 'string' && parsed.message) message = parsed.message;
+  } catch {
+    // body wasn't JSON — use defaults above
+  }
+
+  const userMessage = retryAfter > 0 && retryAfter < 3600
+    ? `${message} (retry in ${retryAfter}s)`
+    : message;
+
+  toast({
+    title: 'Too many requests',
+    description: userMessage,
+    variant: 'destructive',
+  });
+
+  throw new Error(userMessage);
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     handlePasswordChangeRequired(res.status, text);
+    handleRateLimit(res.status, text, res.headers.get('Retry-After'));
     throw new Error(`${res.status}: ${text}`);
   }
 }
@@ -41,7 +74,7 @@ export async function apiRequest(
 ): Promise<Response> {
   const options: RequestInit = {
     method,
-    credentials: 'include', // Always include cookies for session management
+    credentials: 'include',
     headers: {
       "Content-Type": "application/json",
       'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -57,6 +90,7 @@ export async function apiRequest(
 
   if (!response.ok) {
     const errorText = await response.text();
+    handleRateLimit(response.status, errorText, response.headers.get('Retry-After'));
     throw new Error(errorText || `HTTP error! status: ${response.status}`);
   }
 
@@ -89,6 +123,7 @@ export const getQueryFn: <T>(options: {
     if (!response.ok) {
       const body = await response.text();
       handlePasswordChangeRequired(response.status, body);
+      handleRateLimit(response.status, body, response.headers.get('Retry-After'));
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 
