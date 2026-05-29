@@ -132,8 +132,9 @@ interface SystemHealth {
   };
   services?: {
     objectStorage: 'ok' | 'error' | 'unconfigured';
-    mail: 'ok' | 'unconfigured';
+    mail: 'ok' | 'error' | 'unconfigured';
     firestore: 'ok' | 'error' | 'unconfigured';
+    push: 'ok' | 'error' | 'unconfigured';
   };
 }
 

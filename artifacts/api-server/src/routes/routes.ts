@@ -4915,7 +4915,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (!flag) return res.status(404).json({ message: "Flag not found" });
       if (action === 'remove') {
         // Delete the photo itself (it exists in eventPhotos/vibes table)
-        await db.delete(eventPhotos).where(eq(eventPhotos.id, flag.photoId)).catch(() => {});
+        await db.delete(eventPhotos).where(eq(eventPhotos.id, flag.photoId));
       }
       await db.update(photoFlags)
         .set({ status: action === 'remove' ? 'actioned' : 'dismissed' })
@@ -25953,7 +25953,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         const allBusinesses = await storage.getBusinesses();
         const effectiveType = segment || businessType;
         if (effectiveType && typeof effectiveType === 'string' && effectiveType !== 'all') {
-          targetBusinesses = allBusinesses.filter((b: any) => b.businessType === effectiveType);
+          // Normalize to uppercase for DB comparison (UI may send lowercase slugs)
+          const typeUpper = effectiveType.toUpperCase();
+          targetBusinesses = allBusinesses.filter((b: any) =>
+            b.businessType && b.businessType.toUpperCase() === typeUpper
+          );
         } else {
           targetBusinesses = allBusinesses;
         }
@@ -26054,7 +26058,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post('/api/admin/subscriptions/break', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const { businessId, businessType, allBusinesses: targetAll, breakType, durationDays, message } = req.body;
+      const { businessId, businessType, allBusinesses: targetAll, breakType, durationDays, message, gracePeriodDays } = req.body;
 
       if (!breakType || !durationDays) {
         return res.status(400).json({ error: 'breakType and durationDays are required' });
@@ -26064,6 +26068,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(duration) || duration < 1 || duration > 365) {
         return res.status(400).json({ error: 'durationDays must be between 1 and 365' });
       }
+
+      const graceDays = gracePeriodDays ? Math.max(0, Math.min(30, parseInt(gracePeriodDays))) : 0;
 
       let targetBusinesses: any[] = [];
       const allBiz = await storage.getBusinesses();
@@ -26083,7 +26089,9 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const results = { successful: 0, failed: 0 };
       const now = new Date();
-      const breakEndDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000);
+      // Grace period: break starts after graceDays; break ends graceDays + duration after now
+      const breakStartDate = graceDays > 0 ? new Date(now.getTime() + graceDays * 24 * 60 * 60 * 1000) : now;
+      const breakEndDate = new Date(breakStartDate.getTime() + duration * 24 * 60 * 60 * 1000);
 
       for (const biz of targetBusinesses) {
         try {
@@ -26107,14 +26115,14 @@ The image must be print-ready and commercially polished. Do not include any spel
             await storage.createMessage({
               senderId: req.user!.id,
               recipientId: owner.id,
-              content: `🎉 Subscription Break: You've received a ${breakLabel} (${duration} days)! ${message || 'Thank you for being part of inBonaire!'}`,
+              content: `🎉 Subscription Break: You've received a ${breakLabel} (${duration} days${graceDays > 0 ? `, starting in ${graceDays} day${graceDays !== 1 ? 's' : ''}` : ''})! ${message || 'Thank you for being part of inBonaire!'}`,
               messageType: 'TEXT',
               isRead: false
             });
             await storage.createUserNotification({
               userId: owner.id,
               title: `Subscription Break: ${breakLabel}`,
-              message: `You've received a ${breakLabel} for ${duration} days! ${message || ''}`,
+              message: `You've received a ${breakLabel} for ${duration} days${graceDays > 0 ? ` (starts in ${graceDays} day${graceDays !== 1 ? 's' : ''})` : ''}! ${message || ''}`,
               type: 'PROMOTION',
               isRead: false
             } as any);
@@ -29089,12 +29097,25 @@ The image must be print-ready and commercially polished. Do not include any spel
         firestoreStatus = 'error';
       }
 
+      // Push notifications (Web Push VAPID) check
+      let pushStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
+      try {
+        const vapidPublic = process.env.VAPID_PUBLIC_KEY;
+        const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
+        if (vapidPublic && vapidPrivate) {
+          pushStatus = 'ok';
+        }
+      } catch {
+        pushStatus = 'error';
+      }
+
       res.json({
         ...health,
         services: {
           objectStorage: objectStorageStatus,
           mail: mailStatus,
           firestore: firestoreStatus,
+          push: pushStatus,
         },
       });
     } catch (error: any) {
