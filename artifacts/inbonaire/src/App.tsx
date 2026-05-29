@@ -152,6 +152,7 @@ const TermsPage = lazy(() => import('@/pages/terms-page'));
 const PrivacyPage = lazy(() => import('@/pages/privacy-page'));
 const CookiesPage = lazy(() => import('@/pages/cookies-page'));
 const ForcedPasswordChangePage = lazy(() => import('@/pages/forced-password-change-page'));
+const CompleteProfilePage = lazy(() => import('@/pages/complete-profile-page'));
 
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
@@ -357,6 +358,7 @@ export default function App() {
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />
                               <Route path="/change-password" component={ForcedPasswordChangePage} />
+                              <Route path="/complete-profile" component={CompleteProfilePage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
                               <Route path="/user/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />

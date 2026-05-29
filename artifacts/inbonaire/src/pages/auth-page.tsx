@@ -80,6 +80,7 @@ export default function AuthPage() {
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [selectedAccountType, setSelectedAccountType] = useState<'user' | 'business'>('user');
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [socialLoginError, setSocialLoginError] = useState<boolean>(false);
   const [pendingBusinessEmail, setPendingBusinessEmail] = useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
@@ -142,19 +143,23 @@ export default function AuthPage() {
 
   const onLoginSubmit = (values: LoginValues) => {
     setUnverifiedEmail(null);
+    setSocialLoginError(false);
     setVerificationResent(false);
     loginMutation.mutate(values, {
       onError: (error: Error) => {
-        if (!error.message.includes('EMAIL_NOT_VERIFIED')) return;
-        // The server returns {code,email,...} in the 403 body.
-        // apiRequest throws new Error(responseText), so error.message is JSON.
-        // Extract the canonical email so resend always targets the right address,
-        // even when the user typed a username instead of an email.
+        // Parse structured error body — apiRequest throws with raw response text as message
+        let parsed: any = {};
+        try { parsed = JSON.parse(error.message); } catch { /* leave empty */ }
+
+        if (parsed?.code === 'SOCIAL_ACCOUNT_NO_PASSWORD' || error.message.includes('SOCIAL_ACCOUNT_NO_PASSWORD')) {
+          setSocialLoginError(true);
+          return;
+        }
+
+        if (!parsed?.code && !error.message.includes('EMAIL_NOT_VERIFIED')) return;
+        // Extract the canonical email for the resend banner
         let canonicalEmail = values.username;
-        try {
-          const parsed = JSON.parse(error.message);
-          if (parsed?.email) canonicalEmail = parsed.email;
-        } catch { /* leave fallback value */ }
+        if (parsed?.email) canonicalEmail = parsed.email;
         setUnverifiedEmail(canonicalEmail);
       },
     });
@@ -250,8 +255,15 @@ export default function AuthPage() {
       }
 
       const userData = await response.json();
-      // Response shape is { user: { role, ... } } — fall back to flat shape for resilience
+      // Response shape is { user: { role, ... }, profileComplete }
       const userRole: string | undefined = userData?.user?.role ?? userData?.role;
+      const profileComplete: boolean = userData?.profileComplete !== false;
+
+      // First-time Google users need to finish their profile before entering the app
+      if (!profileComplete) {
+        window.location.href = '/complete-profile';
+        return;
+      }
 
       toast({
         title: t('toasts.loginSuccessful'),
@@ -432,6 +444,21 @@ export default function AuthPage() {
                 </Button>
               </form>
             </Form>
+
+            {/* Social account — password login not available */}
+            {socialLoginError && (
+              <div className="mt-3 rounded-md border border-blue-300 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-700 p-3 text-sm">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                  <div className="flex-1">
+                    <p className="font-medium text-blue-800 dark:text-blue-300">You signed up with Google</p>
+                    <p className="text-blue-700 dark:text-blue-400 mt-0.5">
+                      This account doesn't have a password. Use <strong>Continue with Google</strong> below to sign in.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Email verification required banner */}
             {unverifiedEmail && (

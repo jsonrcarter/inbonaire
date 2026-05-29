@@ -65,6 +65,7 @@ export const users = pgTable("users", {
   termsAcceptedAt: timestamp("terms_accepted_at"),
   privacyAcceptedAt: timestamp("privacy_accepted_at"),
   termsVersionAccepted: text("terms_version_accepted"),
+  profileComplete: boolean("profile_complete").default(true),
   // Support agent availability
   agentStatus: text("agent_status").default('online'), // 'online' | 'away' | 'busy'
   // Support notification preferences (JSONB stored as JSON)

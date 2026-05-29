@@ -138,8 +138,11 @@ export function setupAuth(app: Express) {
         }
 
         if (!user.password) {
-          logger.warn('Login failed: account has no password (social-only account?)', { userId: user.id, username: user.username });
-          return done(null, false, { message: 'Invalid credentials' });
+          // Distinguish Google-only accounts from other no-password states so the
+          // frontend can show an actionable message instead of a generic error.
+          const code = (user.authProvider === 'GOOGLE') ? 'SOCIAL_ACCOUNT_NO_PASSWORD' : 'NO_PASSWORD_SET';
+          logger.warn('Login failed: account has no password', { userId: user.id, username: user.username, authProvider: user.authProvider });
+          return done(null, false, { message: 'Invalid credentials', code } as any);
         }
 
         const passwordMatch = await comparePasswords(password, user.password);
@@ -403,10 +406,17 @@ export function setupAuth(app: Express) {
           event: 'LOGIN_FAILED',
           usernameAttempted: req.body.username,
           reason: info?.message || 'Authentication failed',
+          code: (info as any)?.code,
           ip: req.ip,
           userAgent: req.get('user-agent') || undefined,
         });
-        return res.status(401).send(info?.message || "Authentication failed");
+        // Propagate error code so the frontend can show actionable guidance
+        // (e.g. "Use Continue with Google" for social-only accounts).
+        const code = (info as any)?.code;
+        return res.status(401).json({
+          message: info?.message || "Authentication failed",
+          ...(code && { code }),
+        });
       }
 
       // Block login for accounts that haven't verified their email.
@@ -501,7 +511,7 @@ export function setupAuth(app: Express) {
 
       res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
-      logRouteError('Error in forced password change', error, req);
+      logger.error('Error in forced password change', { error: String(error), userId: req.user?.id });
       res.status(500).json({ message: "Error changing password" });
     }
   });
@@ -652,6 +662,62 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // POST /api/auth/complete-profile — finalise a new Google user's profile
+  // Called once after the first-time Google sign-in when profileComplete is false.
+  app.post("/api/auth/complete-profile", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Not authenticated" });
+
+    try {
+      const { displayName, accountId, tosAccepted } = req.body;
+      const userId = req.user!.id;
+
+      if (!tosAccepted) {
+        return res.status(400).json({ message: "You must accept the Terms of Service to continue." });
+      }
+      if (!accountId || !/^\d{1,6}$/.test(String(accountId))) {
+        return res.status(400).json({ message: "Account ID must be 1–6 digits." });
+      }
+
+      // Reserved-range enforcement (mirrors registration route)
+      const isSuperadmin = (req.user as any)?.role === 'SUPERADMIN';
+      const numericId = parseInt(String(accountId), 10);
+      const isReserved = !isSuperadmin && (
+        (numericId >= -2 && numericId <= 101) || numericId === 666 || numericId === 777 || numericId === 1134
+      );
+      if (isReserved) {
+        return res.status(400).json({ message: "This account ID is reserved and can only be assigned by a platform admin." });
+      }
+
+      // Uniqueness check
+      const existing = await storage.getUserByAccountId(String(accountId));
+      if (existing && existing.id !== userId) {
+        return res.status(409).json({ message: "That account ID is already taken. Please choose another." });
+      }
+
+      const updatedUser = await storage.updateUser(userId, {
+        displayName: displayName || req.user!.fullName || req.user!.username,
+        accountId: String(accountId),
+        profileComplete: true,
+        termsAcceptedAt: new Date(),
+        privacyAcceptedAt: new Date(),
+      } as any);
+
+      logSecurityEvent('profile.completed', {
+        event: 'PROFILE_COMPLETED',
+        userId,
+        accountId,
+        ip: req.ip,
+        userAgent: req.get('user-agent') || undefined,
+      });
+
+      const { password: _pw, authProviderId: _apid, ...safeUser } = updatedUser as any;
+      return res.json({ user: safeUser });
+    } catch (error) {
+      logger.error("complete-profile error", { error: String(error) });
+      return res.status(500).json({ message: "Failed to complete profile setup." });
+    }
+  });
+
   // Consumer social login verification (Google only)
   app.post("/api/auth/social-verify", async (req, res) => {
     try {
@@ -675,15 +741,18 @@ export function setupAuth(app: Express) {
 
       // Find or create user
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
+      let isNewUser = false;
 
       if (!user) {
         // Also check by email for existing users
         const existingUser = await storage.getUserByEmail(decodedToken.email || '');
 
         if (existingUser) {
-          // Block social login for existing business accounts
-          if (existingUser.role === 'BUSINESS') {
-            return res.status(403).json({ message: "Business accounts must be logged in to manually. Please use your email and password." });
+          // Block Google login for privileged roles — social login is for consumers only
+          const BLOCKED_ROLES = new Set(['BUSINESS', 'SUPPORT', 'ADMIN', 'SUPERADMIN', 'MANAGER', 'DRIVER']);
+          if (BLOCKED_ROLES.has(existingUser.role as string)) {
+            logger.warn('Google login blocked for privileged role', { userId: existingUser.id, role: existingUser.role });
+            return res.status(403).json({ message: "This account type cannot use Google sign-in. Please use your email and password." });
           }
 
           // check if the existing user has authProvider === 'local'
@@ -700,7 +769,9 @@ export function setupAuth(app: Express) {
             emailVerified: true
           });
         } else {
-          // Social login always creates CUSTOMER accounts only
+          // Brand-new Google user — mark profileComplete: false so frontend
+          // shows the "Finish Your Profile" screen to collect accountId + ToS acceptance.
+          isNewUser = true;
           user = await storage.createUser({
             email: decodedToken.email || `noreply+${decodedToken.uid}@inbonaire.local`,
             username: decodedToken.name?.replace(/\s+/g, '').toLowerCase() || `user-${decodedToken.uid}`,
@@ -710,14 +781,24 @@ export function setupAuth(app: Express) {
             authProviderId: decodedToken.uid,
             role: 'CUSTOMER',
             emailVerified: true,
-            password: await hashPassword(Math.random().toString(36))
-          });
+            profileComplete: false,
+            password: await hashPassword(randomBytes(24).toString('hex')),
+          } as any);
 
           logger.info(`New CUSTOMER user created via GOOGLE: ${user.id} (${user.email})`);
         }
-      } else if (!user.emailVerified) {
-        // Returning social login user whose emailVerified flag was never set — backfill it now
-        user = await storage.updateUser(user.id, { emailVerified: true });
+      } else {
+        // Returning Google user — block privileged roles
+        const BLOCKED_ROLES = new Set(['BUSINESS', 'SUPPORT', 'ADMIN', 'SUPERADMIN', 'MANAGER', 'DRIVER']);
+        if (BLOCKED_ROLES.has(user.role as string)) {
+          logger.warn('Google login blocked for privileged role (returning user)', { userId: user.id, role: user.role });
+          return res.status(403).json({ message: "This account type cannot use Google sign-in. Please use your email and password." });
+        }
+
+        if (!user.emailVerified) {
+          // Returning social login user whose emailVerified flag was never set — backfill it now
+          user = await storage.updateUser(user.id, { emailVerified: true });
+        }
       }
 
       // Social-login users do not use passwords — clear any leftover admin reset flag
@@ -732,7 +813,9 @@ export function setupAuth(app: Express) {
           return res.status(500).json({ message: "Session creation failed" });
         }
 
-        // Return user without sensitive data
+        // Include profileComplete so the frontend knows whether to show the
+        // "Finish Your Profile" onboarding screen.
+        const profileComplete = (user as any).profileComplete !== false;
         res.json({ 
           user: {
             id: user.id,
@@ -740,8 +823,11 @@ export function setupAuth(app: Express) {
             fullName: user.fullName,
             username: user.username,
             role: user.role,
-            profilePicture: user.profilePicture
-          }
+            profilePicture: user.profilePicture,
+            profileComplete,
+          },
+          profileComplete,
+          isNewUser,
         });
       });
     } catch (error) {
