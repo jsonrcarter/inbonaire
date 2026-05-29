@@ -153,7 +153,8 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     heldAmount: number;
   }>({
     queryKey: ['/api/wallet/balance'],
-    staleTime: 10000
+    staleTime: 5000,
+    refetchOnWindowFocus: true,
   });
 
   // Wallet transaction pagination state
@@ -214,36 +215,26 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     pending: walletBalanceData?.heldAmount ?? 0,
   };
 
-  // Polling for bank top-up confirmation
+  // Bank top-up: after redirect back, invalidate queries on window focus
+  // so the balance refreshes automatically when the user returns to the tab.
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isWaitingForBank) {
-      interval = setInterval(async () => {
-        try {
-          const res = await fetch('/api/wallet/balance', { credentials: 'include' });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.availableBalance > walletBalance.available) {
-              queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
-              setIsWaitingForBank(false);
-              setShowTopUpDialog(false);
-              toast({
-                title: "Top-up Confirmed",
-                description: "Your bank transfer has been processed successfully.",
-              });
-            }
-          }
-        } catch (error) {
-          console.error("Polling error:", error);
-        }
-        setBankPollSeconds(prev => prev + 5);
-      }, 5000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
+    if (!isWaitingForBank) return;
+    const handleFocus = () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
+      setIsWaitingForBank(false);
+      setBankPollSeconds(0);
     };
-  }, [isWaitingForBank, walletBalance.available]);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') handleFocus();
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isWaitingForBank]);
 
   // Mutation for wallet top-up by card
   const cardTopUpMutation = useMutation({

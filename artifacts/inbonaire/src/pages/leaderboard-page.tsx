@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   Trophy,
   Medal,
@@ -77,8 +78,16 @@ export default function LeaderboardPage() {
     },
   });
 
-  const { data: leaderboardData, isLoading } = useQuery<LeaderboardEntry[]>({
-    queryKey: ["/api/leaderboard", timeframe],
+  const [lbOffset, setLbOffset] = useState(0);
+  const [lbEntries, setLbEntries] = useState<LeaderboardEntry[]>([]);
+
+  const { data: leaderboardPage, isLoading } = useQuery<{ entries: LeaderboardEntry[]; total: number; hasMore: boolean }>({
+    queryKey: ["/api/leaderboard", timeframe, lbOffset],
+    queryFn: async () => {
+      const res = await fetch(`/api/leaderboard?timeframe=${timeframe}&limit=${PAGE_SIZE}&offset=${lbOffset}`);
+      if (!res.ok) throw new Error('Failed to fetch leaderboard');
+      return res.json();
+    },
     enabled: selectedChallengeId === "overall",
   });
 
@@ -98,18 +107,41 @@ export default function LeaderboardPage() {
   const isOverall = selectedChallengeId === "overall";
   const loading = isOverall ? isLoading : challengeLbLoading;
 
+  // Accumulate paginated overall leaderboard results
+  useEffect(() => {
+    if (!leaderboardPage) return;
+    if (lbOffset === 0) {
+      setLbEntries(leaderboardPage.entries);
+    } else {
+      setLbEntries(prev => {
+        const ids = new Set(prev.map(e => e.id));
+        return [...prev, ...leaderboardPage.entries.filter(e => !ids.has(e.id))];
+      });
+    }
+  }, [leaderboardPage, lbOffset]);
+
+  // Reset when timeframe or challenge changes
+  useEffect(() => {
+    setLbOffset(0);
+    setLbEntries([]);
+  }, [timeframe, selectedChallengeId]);
+
+  const overallFiltered = lbEntries.filter(entry =>
+    entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (entry.fullName || '').toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const filteredLeaderboard = isOverall
-    ? leaderboardData?.filter(entry =>
-        entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (entry.fullName || '').toLowerCase().includes(searchQuery.toLowerCase())
-      )
+    ? overallFiltered
     : challengeLeaderboard?.filter(entry =>
         entry.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (entry.fullName || '').toLowerCase().includes(searchQuery.toLowerCase())
       );
 
-  const paginatedLeaderboard = filteredLeaderboard?.slice(0, visibleCount);
-  const hasMore = (filteredLeaderboard?.length ?? 0) > visibleCount;
+  const paginatedLeaderboard = isOverall ? filteredLeaderboard : filteredLeaderboard?.slice(0, visibleCount);
+  const hasMore = isOverall
+    ? (leaderboardPage?.hasMore ?? false)
+    : (filteredLeaderboard?.length ?? 0) > visibleCount;
 
   const getRankIcon = (rank: number) => {
     switch (rank) {
@@ -160,7 +192,7 @@ export default function LeaderboardPage() {
         </div>
 
         {isOverall && (
-          <Tabs value={timeframe} onValueChange={(val) => { setTimeframe(val); setVisibleCount(PAGE_SIZE); }}>
+          <Tabs value={timeframe} onValueChange={(val) => { setTimeframe(val); setVisibleCount(PAGE_SIZE); setLbOffset(0); setLbEntries([]); }}>
             <TabsList className="grid w-full grid-cols-3 bg-muted">
               <TabsTrigger value="weekly" className="data-[state=active]:bg-background">{t('leaderboard.weekly')}</TabsTrigger>
               <TabsTrigger value="monthly" className="data-[state=active]:bg-background">{t('leaderboard.monthly')}</TabsTrigger>
@@ -297,7 +329,7 @@ export default function LeaderboardPage() {
               <div className="flex justify-center pt-4">
                 <Button
                   variant="outline"
-                  onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+                  onClick={() => isOverall ? setLbOffset(prev => prev + PAGE_SIZE) : setVisibleCount(prev => prev + PAGE_SIZE)}
                 >
                   <Loader2 className="h-4 w-4 mr-2 animate-none" />
                   {t('leaderboard.loadMore')}

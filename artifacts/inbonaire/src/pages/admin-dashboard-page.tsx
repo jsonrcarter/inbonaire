@@ -129,12 +129,17 @@ interface SystemHealth {
     connected: boolean;
     latency: number;
   };
+  services?: {
+    objectStorage: 'ok' | 'error' | 'unconfigured';
+    mail: 'ok' | 'unconfigured';
+    firestore: 'ok' | 'error' | 'unconfigured';
+  };
 }
 
 interface SystemMetrics {
-  activeUsers: number;
+  activeUsers: number | null;
   requestsPerMinute: number;
-  averageResponseTime: number;
+  averageResponseTime: number | null;
   errorRate: number;
   recentErrors: { timestamp: string; message: string }[];
 }
@@ -982,6 +987,59 @@ function UserManagementTab() {
   );
 }
 
+function BusinessDetailsSection({ userId }: { userId: number }) {
+  const { data: businesses = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/businesses', 'byUser', userId],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/admin/businesses?userId=${userId}`);
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json?.businesses ?? []);
+    },
+    staleTime: 30000,
+  });
+
+  if (isLoading) {
+    return (
+      <div>
+        <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Business Details</h4>
+        <Skeleton className="h-20 w-full" />
+      </div>
+    );
+  }
+
+  if (!businesses.length) {
+    return (
+      <div>
+        <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Business Details</h4>
+        <p className="text-sm text-muted-foreground italic">No business record found for this user.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Business Details</h4>
+      <div className="space-y-3">
+        {businesses.map((biz: any) => (
+          <div key={biz.id} className="p-3 border rounded-lg space-y-1 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{biz.name}</span>
+              <Badge variant="outline">{biz.businessType || biz.type}</Badge>
+            </div>
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>Status: {biz.subscriptionStatus || 'N/A'}</span>
+              <span className={biz.isApproved ? 'text-green-600' : 'text-amber-600'}>
+                {biz.isApproved ? 'Approved' : 'Pending approval'}
+              </span>
+            </div>
+            {biz.address && <p className="text-muted-foreground truncate">{biz.address}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function UserDetailsDialog({ open, onOpenChange, user }: { open: boolean, onOpenChange: (open: boolean) => void, user: AdminUser | null }) {
   const { t } = useLanguage();
   
@@ -1084,11 +1142,7 @@ function UserDetailsDialog({ open, onOpenChange, user }: { open: boolean, onOpen
               </div>
 
               {user?.role === 'BUSINESS' && (
-                <div>
-                  <h4 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Business Details</h4>
-                  {/* Business specific summary could go here if available */}
-                  <p className="text-sm text-muted-foreground italic">Business profile details are managed in the Businesses tab.</p>
-                </div>
+                <BusinessDetailsSection userId={user.id} />
               )}
             </div>
           </ScrollArea>
@@ -1995,6 +2049,44 @@ function SystemMonitoringTab() {
         </Card>
       </div>
 
+      {/* External service health pills */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium">External Services</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {healthLoading ? (
+            <div className="flex gap-3"><Skeleton className="h-6 w-28" /><Skeleton className="h-6 w-28" /><Skeleton className="h-6 w-28" /></div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: 'objectStorage', label: 'Object Storage' },
+                  { key: 'mail', label: 'Mail (Gmail)' },
+                  { key: 'firestore', label: 'Firestore' },
+                ] as const
+              ).map(({ key, label }) => {
+                const status = health?.services?.[key] ?? 'unconfigured';
+                const color =
+                  status === 'ok' ? 'bg-green-100 text-green-800 border-green-200' :
+                  status === 'error' ? 'bg-red-100 text-red-800 border-red-200' :
+                  'bg-gray-100 text-gray-500 border-gray-200';
+                const dot =
+                  status === 'ok' ? 'bg-green-500' :
+                  status === 'error' ? 'bg-red-500' :
+                  'bg-gray-400';
+                return (
+                  <span key={key} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${color}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                    {label}: {status}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {user?.role === 'SUPERADMIN' && (
         <Card>
@@ -2043,7 +2135,11 @@ function SystemMonitoringTab() {
                     <Users className="h-5 w-5 text-primary" />
                     <span>{t('admin.activeUsers', 'Active Users')}</span>
                   </div>
-                  <span className="text-xl font-bold">{metrics?.activeUsers || 0}</span>
+                  <span className="text-xl font-bold">
+                    {metrics?.activeUsers !== null && metrics?.activeUsers !== undefined
+                      ? metrics.activeUsers
+                      : <span className="text-muted-foreground text-base">— warming up</span>}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
@@ -2057,7 +2153,11 @@ function SystemMonitoringTab() {
                     <Clock className="h-5 w-5 text-primary" />
                     <span>{t('admin.avgResponseTime', 'Avg Response Time')}</span>
                   </div>
-                  <span className="text-xl font-bold">{metrics?.averageResponseTime || 0}ms</span>
+                  <span className="text-xl font-bold">
+                    {metrics?.averageResponseTime !== null && metrics?.averageResponseTime !== undefined
+                      ? `${metrics.averageResponseTime}ms`
+                      : '—'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-3">
@@ -2127,12 +2227,15 @@ function DisputeResolutionTab() {
     select: (data: any) => Array.isArray(data) ? data : (data?.disputes ?? [])
   });
 
-  const { data: adminUsersData } = useQuery<{ users: AdminUser[] } | AdminUser[]>({
-    queryKey: ['/api/admin/users'],
+  const { data: staffData } = useQuery<{ users: AdminUser[] } | AdminUser[]>({
+    queryKey: ['/api/admin/users', 'staff'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/admin/users?roles=ADMIN,SUPERADMIN,SUPPORT');
+      return res.json();
+    },
     staleTime: 60000,
   });
-  const allAdminUsers: AdminUser[] = Array.isArray(adminUsersData) ? adminUsersData : (adminUsersData?.users || []);
-  const staffUsers = allAdminUsers.filter(u => ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(u.role));
+  const staffUsers: AdminUser[] = Array.isArray(staffData) ? staffData : (staffData?.users || []);
   const filteredStaff = staffUsers.filter(u =>
     assigneeSearch === '' ||
     u.username.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
@@ -5650,6 +5753,9 @@ function SuperadminProfileTab() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [bannerImage, setBannerImage] = React.useState<string>(user?.bannerImage || "");
+  const [displayName, setDisplayName] = React.useState<string>((user as any)?.displayName || "");
+  const [contactEmail, setContactEmail] = React.useState<string>((user as any)?.contactEmail || user?.email || "");
+  const [bio, setBio] = React.useState<string>((user as any)?.bio || "");
   const [isUploading, setIsUploading] = React.useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -5660,6 +5766,7 @@ function SuperadminProfileTab() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({ title: "Profile updated successfully" });
     },
     onError: () => {
@@ -5706,12 +5813,55 @@ function SuperadminProfileTab() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-2">
-            <Label>Profile Information</Label>
-            <div className="space-y-2 text-sm">
-              <div><span className="font-medium">Username:</span> {user?.username}</div>
-              <div><span className="font-medium">Email:</span> {user?.email}</div>
-              <div><span className="font-medium">Role:</span> {user?.role}</div>
+            <Label>Account</Label>
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <div><span className="font-medium text-foreground">Username:</span> {user?.username}</div>
+              <div><span className="font-medium text-foreground">Login Email:</span> {user?.email}</div>
+              <div><span className="font-medium text-foreground">Role:</span> {user?.role}</div>
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="displayName">Display Name</Label>
+              <Input
+                id="displayName"
+                value={displayName}
+                onChange={e => setDisplayName(e.target.value)}
+                placeholder="Public name shown on your profile"
+                maxLength={80}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="contactEmail">Contact Email</Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                value={contactEmail}
+                onChange={e => setContactEmail(e.target.value)}
+                placeholder="Publicly visible contact address"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bio">Platform Owner Bio</Label>
+              <Textarea
+                id="bio"
+                value={bio}
+                onChange={e => setBio(e.target.value)}
+                placeholder="Short bio shown on the admin profile page"
+                rows={3}
+                maxLength={500}
+              />
+            </div>
+            <Button
+              type="button"
+              onClick={() => updateProfileMutation.mutate({ displayName, contactEmail, bio })}
+              disabled={updateProfileMutation.isPending}
+              className="gap-2"
+            >
+              {updateProfileMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save Profile Info
+            </Button>
           </div>
 
           <div className="space-y-4">

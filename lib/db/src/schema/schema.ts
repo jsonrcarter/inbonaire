@@ -35,6 +35,7 @@ export const users = pgTable("users", {
   dateOfBirth: date("date_of_birth"), // User date of birth
   // Profile display settings
   displayName: text("display_name"), // Public name shown to other users
+  contactEmail: text("contact_email"), // Separate contact email (shown on profile, different from login email)
   bio: text("bio"), // Max 200 characters
   bannerImage: text("banner_image"), // Header banner photo URL
   profileVisibility: profileVisibilityEnum("profile_visibility").default('PUBLIC'),

@@ -89,6 +89,11 @@ export function AdminAdsManagement() {
 
   const rentalBusinesses = businesses.filter((b: any) => b.businessType === 'RENTAL' || b.business_type === 'RENTAL');
 
+  const { data: pricingConfig } = useQuery<{
+    specialOfferDaily: string; specialOfferFlat30: string;
+    promotionalBanner30: string; tourListing: string; rentalAccess: string;
+  }>({ queryKey: ['/api/admin/pricing-config'] });
+
   const sendCreditsMutation = useMutation({
     mutationFn: (data: any) => apiRequest('POST', '/api/admin/credits/send', data),
     onSuccess: () => {
@@ -179,19 +184,19 @@ export function AdminAdsManagement() {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
             <div>
               <p className="text-muted-foreground">Special Offers</p>
-              <p className="font-semibold">$3.50/day or $75/30d</p>
+              <p className="font-semibold">${pricingConfig?.specialOfferDaily ?? '3.50'}/day or ${pricingConfig?.specialOfferFlat30 ?? '75'}/30d</p>
             </div>
             <div>
               <p className="text-muted-foreground">Promo Banners</p>
-              <p className="font-semibold">$80 / 30 days</p>
+              <p className="font-semibold">${pricingConfig?.promotionalBanner30 ?? '80'} / 30 days</p>
             </div>
             <div>
               <p className="text-muted-foreground">Tour Listings</p>
-              <p className="font-semibold">$80 one-time</p>
+              <p className="font-semibold">${pricingConfig?.tourListing ?? '80'} one-time</p>
             </div>
             <div>
               <p className="text-muted-foreground">Rental Access</p>
-              <p className="font-semibold">$80 one-time</p>
+              <p className="font-semibold">${pricingConfig?.rentalAccess ?? '80'} one-time</p>
             </div>
             <div>
               <p className="text-muted-foreground">Challenges</p>

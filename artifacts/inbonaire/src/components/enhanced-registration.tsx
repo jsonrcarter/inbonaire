@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
@@ -446,14 +447,18 @@ export default function EnhancedRegistration({
     try {
       const result = await registerMutation.mutateAsync(registrationData);
       localStorage.removeItem('registrationFormData');
+      // Auto-login: result now contains the user object. requiresVerification
+      // just means the email banner should be shown — the session is active.
+      onClose();
       if ('requiresVerification' in result && result.requiresVerification) {
+        // Show the in-app unverified email banner via auth context refresh
+        queryClient.invalidateQueries({ queryKey: ['/api/user'] });
         if (onVerificationRequired) {
           onVerificationRequired(result.email);
-        } else {
-          onClose();
         }
-      } else {
-        onClose();
+      } else if ('id' in result) {
+        // Fully verified (e.g. social login or test env)
+        queryClient.invalidateQueries({ queryKey: ['/api/user'] });
         if (accountType === 'business') {
           setLocation('/business-dashboard');
         }
@@ -618,10 +623,28 @@ export default function EnhancedRegistration({
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          let id = generateRandomAccountId();
-                          field.onChange(id);
-                          checkAccountIdAvailability(id);
+                        onClick={async () => {
+                          setAccountIdAvailable(null);
+                          let found = false;
+                          for (let attempt = 0; attempt < 20; attempt++) {
+                            const id = generateRandomAccountId();
+                            try {
+                              const res = await fetch(`/api/check-id-availability?id=${encodeURIComponent(id)}`);
+                              const data = await res.json();
+                              if (data.available && !data.reserved) {
+                                field.onChange(id);
+                                setAccountIdAvailable(true);
+                                found = true;
+                                break;
+                              }
+                            } catch {
+                              // network error — stop and let user retry
+                              break;
+                            }
+                          }
+                          if (!found) {
+                            setAccountIdAvailable(null);
+                          }
                         }}
                       >
                         <Sparkles className="h-3 w-3 mr-1" />

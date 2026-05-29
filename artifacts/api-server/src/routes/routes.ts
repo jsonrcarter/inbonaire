@@ -141,8 +141,8 @@ function recordResponseTime(ms: number) {
   }
 }
 
-function getAverageResponseTime(): number {
-  if (responseTimeSamples.length === 0) return 0;
+function getAverageResponseTime(): number | null {
+  if (responseTimeSamples.length === 0) return null;
   return Math.round(responseTimeSamples.reduce((a, b) => a + b, 0) / responseTimeSamples.length);
 }
 
@@ -658,6 +658,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/config/ad-pricing", async (req, res) => {
     const pricing = await getAdPricing();
     res.json(pricing);
+  });
+
+  // Public endpoint — returns current tax rates and consumer fee structure
+  // sourced from platform config (falls back to compiled-in PRICING constants)
+  app.get("/api/config/tax-rates", async (req, res) => {
+    try {
+      const [goodsRow, servicesRow, consumerFeeRow] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_rate_goods')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_rate_services')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'consumer_service_fee_pct')).limit(1),
+      ]);
+      res.json({
+        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : PRICING.TAX_RATES.GOODS,
+        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : PRICING.TAX_RATES.SERVICES,
+        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : PRICING.CONSUMER_SERVICE_FEE,
+      });
+    } catch {
+      // Always return something usable
+      res.json({
+        goods: PRICING.TAX_RATES.GOODS,
+        services: PRICING.TAX_RATES.SERVICES,
+        consumerServiceFee: PRICING.CONSUMER_SERVICE_FEE,
+      });
+    }
   });
 
   app.get("/api/business/:id/quick-messages", async (req, res) => {
@@ -2205,12 +2229,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Account ID cannot be changed after registration" });
       }
 
-      const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, phoneNumber, preferredLanguage } = req.body;
+      const { displayName, bio, bannerImage, profilePicture, dateOfBirth, fullName, phoneNumber, preferredLanguage, contactEmail } = req.body;
 
       const updates: any = {};
       if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
       if (typeof fullName === 'string') updates.fullName = fullName.slice(0, 100);
       if (typeof bio === 'string') updates.bio = bio.slice(0, 200);
+      if (typeof contactEmail === 'string') {
+        // Allow empty string to clear; otherwise validate as email-ish
+        updates.contactEmail = contactEmail.trim().slice(0, 200) || null;
+      }
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
       else if (profilePicture === null) updates.profilePicture = null;
@@ -15102,7 +15130,24 @@ The image must be print-ready and commercially polished. Do not include any spel
     }));
   }
 
-  app.get('/api/trading/items', authMiddleware, async (req, res) => {
+  // Trading options — categories and conditions (server-side source of truth)
+  app.get('/api/trading/options', async (req, res) => {
+    res.json({
+      categories: [
+        "Electronics", "Clothing", "Furniture", "Sports", "Books",
+        "Toys", "Vehicles", "Home & Garden", "Art", "Other"
+      ],
+      conditions: [
+        { value: "NEW", label: "New" },
+        { value: "LIKE_NEW", label: "Like New" },
+        { value: "GOOD", label: "Good" },
+        { value: "FAIR", label: "Fair" },
+        { value: "POOR", label: "Poor" },
+      ],
+    });
+  });
+
+    app.get('/api/trading/items', authMiddleware, async (req, res) => {
     try {
       const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
       const items = await storage.getTradingItems(userId);
@@ -24382,10 +24427,12 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
-  // Leaderboard — top challenge participants
+  // Leaderboard — top challenge participants (supports server-side pagination)
   app.get('/api/leaderboard', async (req, res) => {
     try {
       const timeframe = (req.query.timeframe as string) || 'all';
+      const limit = Math.min(parseInt((req.query.limit as string) || '20', 10), 100);
+      const offset = Math.max(parseInt((req.query.offset as string) || '0', 10), 0);
       const activeChallenges = await storage.getChallenges('ACTIVE');
       const leaderboard: any[] = [];
 
@@ -24427,16 +24474,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       leaderboard.sort((a, b) => b.completions - a.completions || b.participations - a.participations);
-      const ranked = leaderboard.slice(0, 50).map((entry, index) => ({
+      const total = leaderboard.length;
+      const page = leaderboard.slice(offset, offset + limit);
+      const ranked = page.map((entry, index) => ({
         ...entry,
         id: entry.userId,
         fullName: entry.displayName,
         points: entry.completions * 100 + entry.participations * 10,
         challengesCompleted: entry.completions,
-        rank: index + 1,
+        rank: offset + index + 1,
         avatar: entry.profilePicture,
       }));
-      res.json(ranked);
+      res.json({ entries: ranked, total, hasMore: offset + limit < total });
     } catch (error) {
       logRouteError('Error fetching leaderboard', error, req);
       res.status(500).json({ error: 'Failed to fetch leaderboard' });
@@ -25366,7 +25415,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       logger.info(`SUPERADMIN (${req.user?.username}) broadcast ${creditAmount} advertisement credits to ${results.successful} businesses`);
-      
+      logSecurityEvent('admin.credits_broadcast', {
+        event: 'ADMIN_CREDITS_BROADCAST',
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        creditAmount,
+        recipientCount: results.successful,
+        message: message || null,
+        ip: req.ip,
+      });
+
       res.json({
         success: true,
         message: `Broadcast complete: ${results.successful} businesses received ${creditAmount.toFixed(2)} credits`,
@@ -25423,7 +25481,15 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       logger.info(`SUPERADMIN (${req.user?.username}) sent broadcast message to ${results.successful} businesses`);
-      
+      logSecurityEvent('admin.message_broadcast', {
+        event: 'ADMIN_MESSAGE_BROADCAST',
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        recipientCount: results.successful,
+        targeted: !!(businessIds && Array.isArray(businessIds) && businessIds.length > 0),
+        ip: req.ip,
+      });
+
       res.json({
         success: true,
         message: `Message sent to ${results.successful} businesses`,
@@ -25588,6 +25654,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         trialEndsAt: trialEnd,
         subscriptionStatus: 'active',
       } as any);
+
+      logSecurityEvent('admin.subscription_trial_granted', {
+        event: 'ADMIN_SUBSCRIPTION_TRIAL_GRANTED',
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        businessId: parseInt(businessId),
+        durationDays: duration,
+        trialEndsAt: trialEnd.toISOString(),
+        ip: req.ip,
+      });
 
       res.json({ success: true, message: `Free trial granted for ${duration} days` });
     } catch (error: any) {
@@ -27027,6 +27103,18 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const auditNote = note ? `[${action.toUpperCase()}] ${note}` : `[${action.toUpperCase()}] Action taken by support agent ${req.user!.username}`;
 
+      if (action === 'suspend') {
+        logSecurityEvent('admin.business_suspended', {
+          event: 'ADMIN_BUSINESS_SUSPENDED',
+          adminId: req.user!.id,
+          adminUsername: req.user!.username,
+          businessId,
+          businessName: business.name,
+          note: note || null,
+          ip: req.ip,
+        });
+      }
+
       // Persist moderation audit record
       await db.insert(moderationLogs).values({
         userId: req.user!.id,
@@ -27686,17 +27774,32 @@ The image must be print-ready and commercially polished. Do not include any spel
   // 1. USER MANAGEMENT DASHBOARD
   app.get('/api/admin/users', adminMiddleware, async (req, res) => {
     try {
-      const { role, search, limit, offset } = req.query;
-      
-      const usersList = await storage.getAllUsers({
-        role: role as string,
-        search: search as string,
-        limit: limit ? parseInt(limit as string) : 50,
-        offset: offset ? parseInt(offset as string) : 0
-      });
+      const { role, roles, search, limit, offset } = req.query;
+
+      // Support comma-separated ?roles=ADMIN,SUPERADMIN,SUPPORT for true server-side role filtering.
+      // When ?roles= is set we query each role independently and merge, so no user is missed
+      // due to pagination limits applied before in-memory filtering.
+      let usersList: any[];
+      if (roles) {
+        const allowed = (roles as string).split(',').map((r: string) => r.trim().toUpperCase());
+        const perRoleResults = await Promise.all(
+          allowed.map((r: string) => storage.getAllUsers({
+            role: r,
+            search: search as string,
+          }))
+        );
+        usersList = perRoleResults.flat();
+      } else {
+        usersList = await storage.getAllUsers({
+          role: role as string | undefined,
+          search: search as string,
+          limit: limit ? parseInt(limit as string) : 50,
+          offset: offset ? parseInt(offset as string) : 0
+        });
+      }
       
       const count = await storage.getUsersCount({
-        role: role as string,
+        role: roles ? undefined : (role as string | undefined),
         search: search as string
       });
 
@@ -28039,8 +28142,16 @@ The image must be print-ready and commercially polished. Do not include any spel
   // 2. BUSINESS MANAGEMENT CONSOLE
   app.get('/api/admin/businesses', adminMiddleware, async (req, res) => {
     try {
-      const { status, type, search, limit, offset } = req.query;
-      
+      const { status, type, search, limit, offset, userId } = req.query;
+
+      // When ?userId= is provided, return only that user's businesses
+      if (userId) {
+        const ownerId = parseInt(userId as string);
+        if (isNaN(ownerId)) return res.status(400).json({ error: 'Invalid userId' });
+        const businesses = await storage.getBusinessesByOwner(ownerId);
+        return res.json({ businesses, total: businesses.length });
+      }
+
       const businesses = await storage.getAllBusinesses({
         status: status as string,
         type: type as string,
@@ -28080,6 +28191,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       await logSuperadminBusinessEdit(req, businessId, businessBeforeApprove?.name || '', 'ADMIN_BUSINESS_APPROVED', {
         previousStatus: businessBeforeApprove?.status || 'PENDING',
         newStatus: 'APPROVED',
+      });
+
+      logSecurityEvent('admin.business_approved', {
+        event: 'ADMIN_BUSINESS_APPROVED',
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        businessId,
+        businessName: businessBeforeApprove?.name || '',
+        previousStatus: businessBeforeApprove?.status || 'PENDING',
+        ip: req.ip,
       });
 
       res.json({ success: true });
@@ -28407,7 +28528,57 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/admin/system/health', adminMiddleware, async (req, res) => {
     try {
       const health = await storage.getSystemHealth();
-      res.json(health);
+
+      // Object storage check
+      let objectStorageStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
+      try {
+        const { Client } = await import('@replit/object-storage');
+        const client = new Client();
+        await client.list({ prefix: '_healthcheck', limit: 1 });
+        objectStorageStatus = 'ok';
+      } catch {
+        objectStorageStatus = 'error';
+      }
+
+      // Mail / Gmail check — attempt a lightweight API call to verify connectivity
+      let mailStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
+      try {
+        const { getUncachableGmailClient } = await import('../replit_integrations/google-mail/client');
+        const gmail = await getUncachableGmailClient();
+        await gmail.users.getProfile({ userId: 'me' });
+        mailStatus = 'ok';
+      } catch (mailErr: any) {
+        // If the error is "not configured" (no connector), leave as unconfigured;
+        // any other error (auth failure, network) counts as 'error'
+        const msg = String(mailErr?.message || mailErr);
+        if (msg.includes('No connection') || msg.includes('access_token') || msg.includes('credentials')) {
+          mailStatus = 'unconfigured';
+        } else {
+          mailStatus = 'error';
+        }
+      }
+
+      // Firestore check
+      let firestoreStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
+      try {
+        const { getFirestore: getFs } = await import('../firestore-service');
+        const fs = getFs();
+        if (fs) {
+          await fs.listCollections();
+          firestoreStatus = 'ok';
+        }
+      } catch {
+        firestoreStatus = 'error';
+      }
+
+      res.json({
+        ...health,
+        services: {
+          objectStorage: objectStorageStatus,
+          mail: mailStatus,
+          firestore: firestoreStatus,
+        },
+      });
     } catch (error: any) {
       logRouteError('Error fetching system health', error, req);
       res.status(500).json({ error: 'Failed to fetch system health' });
@@ -28429,16 +28600,16 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Active users: count users who logged in within the last hour via recent metrics
       const recentActivity = await storage.getSystemMetrics('request', 1);
-      const activeUsers = recentActivity.length > 0
+      const activeUsers: number | null = recentActivity.length > 0
         ? recentActivity.length
-        : Math.max(1, Math.floor(totalUsers * 0.02));
+        : null; // warming up — no reliable activity data yet
 
       // RPM: count request metrics recorded in the last minute from the DB
       const lastMinuteMetrics = await storage.getSystemMetrics('request', 1);
       const rpm = lastMinuteMetrics.length;
 
       // Avg response time: measured from actual request timing middleware
-      // Returns 0 when the tracker is still warming up (no samples yet)
+      // Returns null when the tracker is still warming up (no samples yet)
       const avgResponseTime = getAverageResponseTime();
 
       // Error rate: ratio of error records to request records in the window

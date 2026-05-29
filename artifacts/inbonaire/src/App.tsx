@@ -162,9 +162,9 @@ function WalletRedirect() {
   return null;
 }
 
-function BookingReminderWrapper() {
-  return null;
-}
+// TODO: BookingReminderWrapper — admin-triggered booking reminder push notifications
+// are not yet implemented. Remove this placeholder once the feature is built
+// (see /api/bookings/:id/reminder route for future implementation).
 
 function MyBusinessPageWrapper() {
   return <SectionErrorBoundary fallbackTitle="My Business error"><MyBusinessPage /></SectionErrorBoundary>;
@@ -233,7 +233,6 @@ export default function App() {
                       <SwipeNavigationProvider>
                         <SlideInNotificationProvider visibleDurationMs={2000}>
                           <WebSocketProvider>
-                          <BookingReminderWrapper />
                           <WebSocketOrderListener />
                           <FriendRequestNotificationListener />
                           <OrphanedSessionRecovery />

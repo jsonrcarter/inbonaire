@@ -54,6 +54,7 @@ export default function OrdersPage() {
   // Cancellation request state
   const [cancelRequestOrder, setCancelRequestOrder] = useState<any | null>(null);
   const [cancelRequestReason, setCancelRequestReason] = useState("");
+  const [cancellationTicket, setCancellationTicket] = useState<{ ticketNumber: string; id: number } | null>(null);
 
   // Order rating state
   const [ratingOrder, setRatingOrder] = useState<any | null>(null);
@@ -154,10 +155,10 @@ export default function OrdersPage() {
       });
       return res.json();
     },
-    onSuccess: () => {
-      toast({ title: t('orders.cancellationRequested', 'Cancellation Requested'), description: t('orders.cancellationRequestedDesc', 'Your cancellation request has been sent to support. We\'ll process it as soon as possible.') });
-      setCancelRequestOrder(null);
+    onSuccess: (data) => {
+      setCancellationTicket({ ticketNumber: data?.ticketNumber ?? '', id: data?.id ?? 0 });
       setCancelRequestReason("");
+      // Keep dialog open to show confirmation step — user closes it manually
     },
     onError: () => {
       toast({ title: t('common.error', 'Error'), description: t('orders.couldNotRequestCancellation', 'Could not send cancellation request. Please contact support.'), variant: "destructive" });
@@ -303,7 +304,8 @@ export default function OrdersPage() {
   const { data: myWaitlistEntries = [], isLoading: loadingWaitlist, isError: waitlistError, refetch: refetchWaitlist } = useQuery<any[]>({
     queryKey: ['/api/dine-in-waitlist/my'],
     enabled: !!user,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   });
 
   // Fetch open tabs from API - moved here to follow hooks rules
@@ -316,6 +318,21 @@ export default function OrdersPage() {
   const allLocalTabs = useOpenTabsStore((state) => state.tabs);
   const localOpenTabs = allLocalTabs.filter((tab) => tab.status === 'active');
   const localCloseTab = useOpenTabsStore((state) => state.closeTab);
+
+  // Step 8: Reconcile local open-tab store from API on first successful load.
+  // If the server returns zero open tabs, all local "active" tabs are stale and must be cleared.
+  useEffect(() => {
+    if (loadingTabs || tabsError) return; // wait for a clean response
+    if (localOpenTabs.length === 0) return; // nothing local to reconcile
+    const serverIds = new Set(apiOpenTabs.map((t: any) => String(t.id)));
+    localOpenTabs.forEach((tab) => {
+      if (!serverIds.has(String(tab.id))) {
+        localCloseTab(tab.id);
+      }
+    });
+  // Run once on first successful API load (loadingTabs flips false)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingTabs]);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -1283,43 +1300,78 @@ export default function OrdersPage() {
       </Dialog>
 
       {/* Cancellation Request Dialog */}
-      <Dialog open={!!cancelRequestOrder} onOpenChange={(open) => !open && setCancelRequestOrder(null)}>
+      <Dialog open={!!cancelRequestOrder} onOpenChange={(open) => { if (!open) { setCancelRequestOrder(null); setCancellationTicket(null); } }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('orders.requestCancellation', 'Request Cancellation')}</DialogTitle>
-            <DialogDescription>
-              {t('orders.cancellationRequestDesc', 'The 5-minute instant cancellation window has passed. We\'ll submit a cancellation request to our support team on your behalf.')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            {cancelRequestOrder && (
-              <div className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
-                <p className="font-medium">{t('orders.order', 'Order')} #{cancelRequestOrder.id}</p>
-                <p>{cancelRequestOrder.businessName} · {cancelRequestOrder.items?.length || 0} {t('orders.items', 'items')}</p>
+          {cancellationTicket ? (
+            /* Confirmation step — shown after ticket is created */
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-green-700">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  {t('orders.cancellationRequested', 'Cancellation Requested')}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg p-4 space-y-2">
+                  {(cancellationTicket.ticketNumber || cancellationTicket.id) && (
+                    <p className="text-sm font-semibold">
+                      {t('orders.ticketNumber', 'Ticket')}: #{cancellationTicket.ticketNumber || cancellationTicket.id}
+                    </p>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {t('orders.cancellationRequestedDesc', 'Your cancellation request has been sent to our support team.')}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {t('orders.expectResponseIn', 'Expect a response within 24 hours.')}
+                  </p>
+                </div>
               </div>
-            )}
-            <div className="space-y-2">
-              <Label>{t('orders.reasonForCancellation', 'Reason for Cancellation')} ({t('common.optional', 'optional')})</Label>
-              <Textarea
-                value={cancelRequestReason}
-                onChange={(e) => setCancelRequestReason(e.target.value)}
-                placeholder={t('orders.cancellationReasonPlaceholder', 'E.g., ordered by mistake, changed my mind...')}
-                rows={3}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelRequestOrder(null)}>
-              {t('common.close', 'Close')}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => cancelRequestOrder && requestCancellationMutation.mutate({ orderId: cancelRequestOrder.id, reason: cancelRequestReason })}
-              disabled={requestCancellationMutation.isPending}
-            >
-              {requestCancellationMutation.isPending ? t('common.sending', 'Sending...') : t('orders.sendRequest', 'Send Request')}
-            </Button>
-          </DialogFooter>
+              <DialogFooter>
+                <Button onClick={() => { setCancelRequestOrder(null); setCancellationTicket(null); }}>
+                  {t('common.close', 'Close')}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            /* Request step */
+            <>
+              <DialogHeader>
+                <DialogTitle>{t('orders.requestCancellation', 'Request Cancellation')}</DialogTitle>
+                <DialogDescription>
+                  {t('orders.cancellationRequestDesc', 'The 5-minute instant cancellation window has passed. We\'ll submit a cancellation request to our support team on your behalf.')}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                {cancelRequestOrder && (
+                  <div className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+                    <p className="font-medium">{t('orders.order', 'Order')} #{cancelRequestOrder.id}</p>
+                    <p>{cancelRequestOrder.businessName} · {cancelRequestOrder.items?.length || 0} {t('orders.items', 'items')}</p>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label>{t('orders.reasonForCancellation', 'Reason for Cancellation')} ({t('common.optional', 'optional')})</Label>
+                  <Textarea
+                    value={cancelRequestReason}
+                    onChange={(e) => setCancelRequestReason(e.target.value)}
+                    placeholder={t('orders.cancellationReasonPlaceholder', 'E.g., ordered by mistake, changed my mind...')}
+                    rows={3}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCancelRequestOrder(null)}>
+                  {t('common.close', 'Close')}
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => cancelRequestOrder && requestCancellationMutation.mutate({ orderId: cancelRequestOrder.id, reason: cancelRequestReason })}
+                  disabled={requestCancellationMutation.isPending}
+                >
+                  {requestCancellationMutation.isPending ? t('common.sending', 'Sending...') : t('orders.sendRequest', 'Send Request')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

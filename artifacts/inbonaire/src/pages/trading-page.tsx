@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import LoadingFallback from "@/components/loading-fallback";
 import { useFirestoreTradingItem } from "@/lib/firestore/hooks";
 
-const CONDITIONS = [
+const DEFAULT_CONDITIONS = [
   { value: "NEW", label: "New" },
   { value: "LIKE_NEW", label: "Like New" },
   { value: "GOOD", label: "Good" },
@@ -45,10 +45,14 @@ const CONDITIONS = [
   { value: "POOR", label: "Poor" },
 ];
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   "Electronics", "Clothing", "Furniture", "Sports", "Books",
   "Toys", "Vehicles", "Home & Garden", "Art", "Other"
 ];
+
+// Fetched from /api/trading/options — CONDITIONS and CATEGORIES are the live values
+let CONDITIONS = DEFAULT_CONDITIONS;
+let CATEGORIES = DEFAULT_CATEGORIES;
 
 const CONDITION_COLORS: Record<string, string> = {
   NEW: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
@@ -75,6 +79,7 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
 
   // Realtime view/interest counts from Firestore (falls back to DB values if unavailable)
   const realtimeCounts = useFirestoreTradingItem(item.id);
+  const isFirestoreLive = realtimeCounts !== null && realtimeCounts !== undefined;
   const displayViews = realtimeCounts?.viewCount ?? item.viewCount ?? 0;
   const displayUniqueViewers = realtimeCounts?.uniqueViewerCount ?? (item as any).uniqueViewerCount ?? 0;
   const displayInterest = realtimeCounts?.interestedParties ?? item.interestedParties ?? 0;
@@ -152,6 +157,11 @@ function TradingItemCard({ item, onClick, currentUserId }: { item: TradingItemWi
             {displayUniqueViewers > 0 && <span className="text-muted-foreground/60">({displayUniqueViewers})</span>}
           </span>
           <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{displayInterest}</span>
+          {!isFirestoreLive && (
+            <span title="Live counts unavailable — showing last known values" className="flex items-center gap-0.5 text-orange-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block" />
+            </span>
+          )}
         </div>
       </div>
     </Card>
@@ -641,11 +651,15 @@ function CreateEditListingDialog({
   onOpenChange,
   editItem,
   onSaved,
+  conditions = DEFAULT_CONDITIONS,
+  categories = DEFAULT_CATEGORIES,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editItem: TradingItem | null;
   onSaved: () => void;
+  conditions?: Array<{ value: string; label: string }>;
+  categories?: string[];
 }) {
   const { toast } = useToast();
   const [title, setTitle] = useState("");
@@ -852,7 +866,7 @@ function CreateEditListingDialog({
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map(cat => (
+                  {categories.map(cat => (
                     <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                   ))}
                 </SelectContent>
@@ -863,7 +877,7 @@ function CreateEditListingDialog({
               <Select value={condition} onValueChange={setCondition}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CONDITIONS.map(c => (
+                  {conditions.map(c => (
                     <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -1001,6 +1015,13 @@ export default function TradingPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editItem, setEditItem] = useState<TradingItem | null>(null);
+
+  const { data: tradingOptions } = useQuery<{ conditions: Array<{ value: string; label: string }>; categories: string[] }>({
+    queryKey: ['/api/trading/options'],
+    staleTime: 60 * 60 * 1000,
+  });
+  const activeConditions = tradingOptions?.conditions ?? DEFAULT_CONDITIONS;
+  const activeCategories = tradingOptions?.categories ?? DEFAULT_CATEGORIES;
 
   const { data: allItems = [], isLoading, isError, refetch } = useQuery<TradingItemWithSeller[]>({
     queryKey: ["/api/trading/items"],
@@ -1269,7 +1290,7 @@ export default function TradingPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Conditions</SelectItem>
-                  {CONDITIONS.map(c => (
+                  {activeConditions.map(c => (
                     <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -1280,7 +1301,7 @@ export default function TradingPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Categories</SelectItem>
-                  {CATEGORIES.map(cat => (
+                  {activeCategories.map(cat => (
                     <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                   ))}
                 </SelectContent>
@@ -1389,6 +1410,8 @@ export default function TradingPage() {
         onOpenChange={setCreateOpen}
         editItem={editItem}
         onSaved={() => { refetch(); refetchMine(); }}
+        conditions={activeConditions}
+        categories={activeCategories}
       />
     </div>
   );

@@ -5,6 +5,13 @@ import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms-and-conditions';
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
 
+function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE', rates?: { goods: number; services: number }): number {
+  if (rates) {
+    return businessType === 'SHOP' ? rates.goods : rates.services;
+  }
+  return businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+}
+
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -214,6 +221,12 @@ export function CheckoutWizard({
     queryKey: ['/api/addresses'],
     enabled: !!user && open
   });
+
+  const { data: taxRates } = useQuery<{ goods: number; services: number; consumerServiceFee: number }>({
+    queryKey: ['/api/config/tax-rates'],
+    staleTime: 30 * 60 * 1000,
+    enabled: open,
+  });
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
@@ -238,6 +251,38 @@ export function CheckoutWizard({
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
     { id: '1', name: "You", contribution: 0, paid: false, profilePhoto: null }
   ]);
+
+  // Live sync of pool members — poll every 4 s when a pool is active so
+  // members who join via the shared QR code appear promptly.
+  const { data: livePoolData } = useQuery<any>({
+    queryKey: ['/api/pool-shares/by-code', poolCode],
+    queryFn: async () => {
+      const res = await fetch(`/api/pool-shares/by-code/${encodeURIComponent(poolCode)}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: showPoolMode && !!poolCode,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: false,
+  });
+  useEffect(() => {
+    if (!livePoolData?.participants) return;
+    setPoolMembers(prev => {
+      const existingIds = new Set(prev.map(m => m.linkedUserId).filter(Boolean));
+      const incoming: PoolMember[] = (livePoolData.participants as any[])
+        .filter((p: any) => !existingIds.has(p.userId))
+        .map((p: any) => ({
+          id: `server-${p.userId}`,
+          name: p.displayName || `Member ${p.userId}`,
+          contribution: 0,
+          paid: false,
+          profilePhoto: p.profilePhoto || null,
+          linkedUserId: p.userId,
+        }));
+      if (!incoming.length) return prev;
+      return [...prev, ...incoming];
+    });
+  }, [livePoolData]);
   const [poolQRCode, setPoolQRCode] = useState<string>('');
   const [cardLastFour, setCardLastFour] = useState('');
   const [cardToken, setCardToken] = useState('');
@@ -429,11 +474,10 @@ export function CheckoutWizard({
     [promoCodeApplied, loyaltyReward, giftCardApplied]
   );
 
-  const taxRate = useMemo(() => {
-    if (isBusinessPOS) return 0;
-    if (capabilities.taxRateEnabled && capabilities.taxRate) return parseFloat(String(capabilities.taxRate));
-    return 0;
-  }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate]);
+  const taxRate = useMemo(() =>
+    isBusinessPOS ? 0 : getTaxRate(capabilities.businessType, taxRates),
+    [isBusinessPOS, capabilities.businessType, taxRates]
+  );
   
   const taxAmount = useMemo(() => {
     if (isBusinessPOS) return 0;
@@ -442,8 +486,12 @@ export function CheckoutWizard({
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
+    // Use platform-configured rate when available, fall back to tiered static calc.
+    if (taxRates?.consumerServiceFee !== undefined) {
+      return parseFloat((subtotal * taxRates.consumerServiceFee).toFixed(2));
+    }
     return calculateTransactionFee(subtotal);
-  }, [subtotal, isBusinessPOS]);
+  }, [subtotal, isBusinessPOS, taxRates]);
   
   const total = useMemo(() => 
     Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAmount - discountAmount),

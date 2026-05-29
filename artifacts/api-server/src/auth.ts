@@ -363,9 +363,21 @@ export function setupAuth(app: Express) {
         }
       }
 
-      // Do NOT create an authenticated session — user must verify their email before
-      // they can log in. The verification email was already sent above.
-      return res.status(201).json({ requiresVerification: true, email: user.email });
+      // Auto-login the user immediately so they land on their dashboard.
+      // The email verification banner is shown in-app when emailVerified is false.
+      await new Promise<void>((resolve, reject) => {
+        req.login(user, (err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+
+      // Strip sensitive fields before returning — mirrors the login endpoint pattern.
+      const { password: _pw, authProviderId: _apid, passwordResetRequired: _pwr, lockedUntil: _lu, failedLoginAttempts: _fla, ...safeUser } = user as any;
+      return res.status(201).json({
+        ...safeUser,
+        requiresVerification: !user.emailVerified,
+      });
     } catch (error) {
       next(error);
     }
