@@ -309,7 +309,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
 
   const subtotal = cart.reduce((sum, item) => sum + item.totalPrice, 0);
   const depositTotal = cart.reduce((sum, item) => sum + item.depositAmount, 0);
-  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const taxRateValue = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
   const tax = subtotal * taxRateValue;
   const baseTotal = subtotal - discountAmount + tax + depositTotal;
   const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;

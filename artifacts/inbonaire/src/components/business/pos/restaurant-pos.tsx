@@ -3013,6 +3013,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   subtotal: parseFloat(lastOrder.subtotal || '0') || subtotal,
                   tax: parseFloat(lastOrder.tax || '0') || tax,
                   taxRate: taxRateValue,
+                  taxLabel: business?.taxLabel || undefined,
                   total: parseFloat(lastOrder.totalAmount || '0') || total,
                   paymentMethod: lastOrder.paymentMethod || paymentMethod,
                   customerName: selectedCustomer?.fullName || undefined,

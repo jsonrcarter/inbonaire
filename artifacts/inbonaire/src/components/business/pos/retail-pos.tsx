@@ -530,6 +530,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       subtotal: lastReceiptData.subtotal,
       tax: lastReceiptData.tax,
       taxRate: lastReceiptData.taxRate,
+      taxLabel: business?.taxLabel || undefined,
       discount: lastReceiptData.discount,
       total: parseFloat(lastOrder.totalAmount) || lastReceiptData.total,
       paymentMethod: lastReceiptData.paymentMethod,
@@ -633,7 +634,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const { broadcast: broadcastCustomerDisplay, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const taxRateValue = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
   const tax = subtotal * taxRateValue;
   const baseTotal = subtotal - discountAmount + tax;
   const inPersonFeePercent = TRANSACTION_FEES.IN_PERSON.percentageFee;

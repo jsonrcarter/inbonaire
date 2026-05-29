@@ -280,6 +280,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
       subtotal: lastReceiptData.subtotal,
       tax: lastReceiptData.tax,
       taxRate: lastReceiptData.taxRate,
+      taxLabel: business?.taxLabel || undefined,
       total: parseFloat(lastOrder.totalAmount) || lastReceiptData.total,
       paymentMethod: lastReceiptData.paymentMethod,
       amountReceived: lastReceiptData.amountReceived,

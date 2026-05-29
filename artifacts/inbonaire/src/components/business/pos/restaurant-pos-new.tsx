@@ -1228,7 +1228,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const handlePaymentComplete = (paymentData: PaymentData) => {
     setLastPaymentData(paymentData);
     
-    const taxAmount = calculateSubtotal() * (business?.taxRate ? parseFloat(business.taxRate) : 0.06);
+    const taxAmount = calculateSubtotal() * ((business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0);
     const tipAmount = paymentData.tip || 0;
     const totalAmountValue = (calculateSubtotal() + taxAmount + tipAmount).toFixed(2);
 
@@ -1560,7 +1560,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     note: item.notes
                   }))}
                   subtotal={calculateSubtotal()}
-                  taxRate={business?.taxRate ? parseFloat(business.taxRate) : 0.06}
+                  taxRate={(business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0}
                   toast={toast}
                   businessId={business?.id}
                   tableInfo={selectedTable ? { tableNumber: selectedTable.tableNumber, numberOfPeople: selectedTable.capacity } : undefined}

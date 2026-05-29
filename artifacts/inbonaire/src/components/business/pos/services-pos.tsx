@@ -428,7 +428,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   };
 
   const subtotal = cart.reduce((sum, item) => sum + getItemTotal(item), 0);
-  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const taxRateValue = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
   const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
   const baseTotal = subtotal - discountAmount + tax + tipAmount;
@@ -1199,6 +1199,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                           subtotal: lastReceiptSnapshot.subtotal,
                           tax: lastReceiptSnapshot.tax,
                           taxRate: taxRateValue,
+                          taxLabel: business?.taxLabel || undefined,
                           total: lastReceiptSnapshot.total,
                           paymentMethod: lastReceiptSnapshot.paymentMethod,
                           amountReceived: lastReceiptSnapshot.amountReceived,
