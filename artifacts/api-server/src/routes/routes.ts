@@ -14321,11 +14321,14 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
-          // Fallback: if item carries its own price (retail POS via item.id path), use it
+          // Item not found as a menu item — try looking it up as a product (SHOP items use item.id path).
+          // This handles consumer checkout where cart sends `id` for both menu items and products.
           if (item.price !== undefined && item.price !== null && item.price !== '') {
+            const product = await storage.getProduct(businessId, item.id).catch(() => null);
             const amt = parseFloat(item.price) * item.quantity;
             subtotal += amt;
-            taxableSubtotal += amt; // unknown items are taxable by default
+            // Use DB taxCategory if product found; default to TAXABLE for unknown/POS items
+            if (!product || (product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
             continue;
           }
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
