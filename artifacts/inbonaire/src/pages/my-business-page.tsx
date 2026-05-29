@@ -120,15 +120,15 @@ export default function MyBusinessPage() {
   const saveTaxSettingsMutation = useMutation({
     mutationFn: async () => {
       const rateValue = taxRateEnabled && taxRateInput ? parseFloat(taxRateInput) / 100 : null;
+      const payload: Record<string, unknown> = { taxRateEnabled };
+      payload.taxRate = rateValue;
+      if (taxLabelInput.trim()) payload.taxLabel = taxLabelInput.trim();
+      else payload.taxLabel = null;
       const res = await fetch(`/api/businesses/${business!.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          taxRateEnabled,
-          taxRate: rateValue,
-          taxLabel: taxLabelInput || null,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
