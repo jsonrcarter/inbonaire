@@ -25937,31 +25937,48 @@ The image must be print-ready and commercially polished. Do not include any spel
         } else if (segment === 'consumers') {
           // consumerUsers already filtered above
         } else if (segment === 'consumers_playa') {
-          // Best-effort: users associated with businesses in Playa/Kralendijk area
-          // Use businesses that have 'playa' or 'kralendijk' in their location/address (case-insensitive)
-          const playaBusinessIds = new Set(
+          // Consumers who have placed at least one order at a Playa/Kralendijk business
+          const playaBusinessIdSet = new Set(
             allBusinesses
               .filter((b: any) => {
                 const addr = ((b.address || '') + ' ' + (b.location || '') + ' ' + (b.city || '')).toLowerCase();
                 return addr.includes('playa') || addr.includes('kralendijk');
               })
-              .map((b: any) => b.ownerId)
+              .map((b: any) => b.id)
           );
-          consumerUsers = allUsers.filter((u: any) =>
-            !ownerIds.has(u.id) && !playaBusinessIds.has(u.id)
-          );
+          // Get user IDs who ordered from those businesses
+          const playaOrderRows = await db
+            .selectDistinct({ userId: newOrders.userId })
+            .from(newOrders)
+            .where(
+              inArray(
+                newOrders.businessId,
+                playaBusinessIdSet.size > 0 ? [...playaBusinessIdSet] : [-1]
+              )
+            );
+          const playaConsumerIds = new Set(playaOrderRows.map((r: any) => r.userId));
+          consumerUsers = consumerUsers.filter((u: any) => playaConsumerIds.has(u.id));
         } else if (segment === 'consumers_rincon') {
-          const rinconBusinessIds = new Set(
+          // Consumers who have placed at least one order at a Rincon business
+          const rinconBusinessIdSet = new Set(
             allBusinesses
               .filter((b: any) => {
                 const addr = ((b.address || '') + ' ' + (b.location || '') + ' ' + (b.city || '')).toLowerCase();
                 return addr.includes('rincon');
               })
-              .map((b: any) => b.ownerId)
+              .map((b: any) => b.id)
           );
-          consumerUsers = allUsers.filter((u: any) =>
-            !ownerIds.has(u.id) && !rinconBusinessIds.has(u.id)
-          );
+          const rinconOrderRows = await db
+            .selectDistinct({ userId: newOrders.userId })
+            .from(newOrders)
+            .where(
+              inArray(
+                newOrders.businessId,
+                rinconBusinessIdSet.size > 0 ? [...rinconBusinessIdSet] : [-1]
+              )
+            );
+          const rinconConsumerIds = new Set(rinconOrderRows.map((r: any) => r.userId));
+          consumerUsers = consumerUsers.filter((u: any) => rinconConsumerIds.has(u.id));
         }
 
         const targetUsers = segment === 'all_users' ? allUsers : consumerUsers;

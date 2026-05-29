@@ -194,6 +194,39 @@ function WalletRedirect() {
   return null;
 }
 
+/**
+ * Handles deep-link QR codes: /scan?token=<raw_token>&type=<qr_type>
+ * QR codes encode a full URL so phone cameras can open them directly.
+ * When the in-app scanner opens this route it extracts the token and
+ * redirects to the correct flow without breaking existing validation.
+ */
+function QrDeepLinkHandler() {
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const type = params.get('type');
+
+    if (!token) {
+      navigate('/', { replace: true });
+      return;
+    }
+
+    // Route to the appropriate in-app destination based on qr type
+    if (type === 'EVENT_TICKET' || token.startsWith('eve_')) {
+      navigate(`/events?scan=${encodeURIComponent(token)}`, { replace: true });
+    } else if (type === 'BUSINESS_PROFILE' || token.startsWith('INBONAIRE-USER-')) {
+      navigate(`/?qr=${encodeURIComponent(token)}`, { replace: true });
+    } else {
+      // Generic: pass token to the scan validation flow via search param
+      navigate(`/?qr_token=${encodeURIComponent(token)}`, { replace: true });
+    }
+  }, [navigate]);
+
+  return null;
+}
+
 function BookingReminderWrapper() {
   const { user } = useAuth();
   const remindedRef = useRef<Set<number>>(new Set());
@@ -352,6 +385,7 @@ export default function App() {
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
+                              <Route path="/scan" component={QrDeepLinkHandler} />
                               <DriverRoute path="/driver" component={() => <SectionErrorBoundary fallbackTitle="Driver portal error"><DriverPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />

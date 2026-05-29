@@ -246,24 +246,32 @@ export function QRScanner({
       setCodeDetected(true);
       setTimeout(() => setCodeDetected(false), 300);
 
+      // Normalize: if code is a URL with a ?token= query param, extract the raw token
+      let rawCode = code.data;
+      try {
+        const parsed = new URL(code.data);
+        const urlToken = parsed.searchParams.get('token');
+        if (urlToken) rawCode = urlToken;
+      } catch {}
+
       const isKnownToken =
-        code.data.startsWith('qr_') || code.data.startsWith('eve_') ||
-        code.data.startsWith('poo_') || code.data.startsWith('cha_') ||
-        code.data.startsWith('ord_') || code.data.startsWith('pro_') ||
-        code.data.startsWith('gif_') || code.data.startsWith('del_pickup') ||
-        code.data.startsWith('del_dropoff') || code.data.startsWith('INBONAIRE-USER-') ||
-        code.data.startsWith('INBONAIRE-CLOCK_IN-') || code.data.startsWith('INBONAIRE-CLOCK_OUT-') ||
-        code.data.startsWith('inbonaire://pool/');
+        rawCode.startsWith('qr_') || rawCode.startsWith('eve_') ||
+        rawCode.startsWith('poo_') || rawCode.startsWith('cha_') ||
+        rawCode.startsWith('ord_') || rawCode.startsWith('pro_') ||
+        rawCode.startsWith('gif_') || rawCode.startsWith('del_pickup') ||
+        rawCode.startsWith('del_dropoff') || rawCode.startsWith('INBONAIRE-USER-') ||
+        rawCode.startsWith('INBONAIRE-CLOCK_IN-') || rawCode.startsWith('INBONAIRE-CLOCK_OUT-') ||
+        rawCode.startsWith('inbonaire://pool/');
 
       if (autoValidate && isKnownToken) {
         // Consumer mode: event ticket QRs → peek (no mark-as-used), then navigate
-        if (onEventTicketScanned && code.data.startsWith('eve_')) {
-          peekMutation.mutate(code.data);
+        if (onEventTicketScanned && rawCode.startsWith('eve_')) {
+          peekMutation.mutate(rawCode);
         } else {
-          validateMutation.mutate(code.data);
+          validateMutation.mutate(rawCode);
         }
       } else if (!autoValidate) {
-        onScanSuccess?.({ valid: true, rawData: code.data, referenceId: 0 });
+        onScanSuccess?.({ valid: true, rawData: rawCode, referenceId: 0 });
         setTimeout(() => setLastScannedCode(null), 1500);
       }
     }
