@@ -150,13 +150,17 @@ export default function OrdersPage() {
     mutationFn: async ({ orderId, reason }: { orderId: number; reason: string }) => {
       const res = await apiRequest('POST', '/api/support/tickets', {
         subject: `Cancellation Request — Order #${orderId}`,
-        category: 'ORDER',
+        category: 'ORDERS',
         message: reason || `I would like to cancel Order #${orderId}. Please process this cancellation as soon as possible.`,
       });
-      return res.json();
+      const ticket = await res.json();
+      return { ticket, orderId };
     },
-    onSuccess: (data) => {
-      setCancellationTicket({ ticketNumber: data?.ticketNumber ?? '', id: data?.id ?? 0 });
+    onSuccess: ({ ticket, orderId }) => {
+      setCancellationTicket({
+        ticketNumber: ticket?.ticketNumber ?? '',
+        id: ticket?.id ?? orderId,
+      });
       setCancelRequestReason("");
       // Keep dialog open to show confirmation step — user closes it manually
     },

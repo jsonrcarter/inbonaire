@@ -14753,13 +14753,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
       };
 
-      const rows: string[][] = [];
       const reportLabel = reportType === 'sales_summary' ? 'Sales Summary' : reportType === 'transaction_detail' ? 'Transaction Detail' : 'Tax Report';
-      rows.push([escCSV(`${businessName} — ${reportLabel}`)]);
-      rows.push([escCSV(`Generated: ${new Date().toLocaleDateString()}`)]);
-      rows.push([escCSV(`Period: ${fromDate.toLocaleDateString()} — ${toDate.toLocaleDateString()}`)]);
-      rows.push([]);
+      const filename = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${(from || 'all') as string}.csv`;
 
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+      const writeRow = (cells: string[]) => res.write(cells.join(',') + '\n');
+
+      writeRow([escCSV(`${businessName} — ${reportLabel}`)]);
+      writeRow([escCSV(`Generated: ${new Date().toLocaleDateString()}`)]);
+      writeRow([escCSV(`Period: ${fromDate.toLocaleDateString()} — ${toDate.toLocaleDateString()}`)]);
+      writeRow([escCSV(`Total rows: ${filteredOrders.length}`)]);
+      res.write('\n');
+
+      // Compute totals in one pass
       let grossTotal = 0, taxTotal = 0, feesTotal = 0, netTotal = 0;
       filteredOrders.forEach((o: any) => {
         const gross = parseFloat(o.subtotal || o.totalAmount || 0);
@@ -14773,19 +14781,19 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       if (reportType === 'sales_summary' || reportType === 'tax_report') {
-        rows.push([escCSV('FINANCIAL SUMMARY')]);
-        rows.push([escCSV('Metric'), escCSV('Amount (USD)')]);
-        rows.push([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
-        rows.push([escCSV('Tax (if applicable)'), escCSV(taxTotal.toFixed(2))]);
-        rows.push([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
-        rows.push([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
-        rows.push([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
-        rows.push([]);
+        writeRow([escCSV('FINANCIAL SUMMARY')]);
+        writeRow([escCSV('Metric'), escCSV('Amount (USD)')]);
+        writeRow([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
+        writeRow([escCSV('Tax (if applicable)'), escCSV(taxTotal.toFixed(2))]);
+        writeRow([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
+        writeRow([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
+        writeRow([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
+        res.write('\n');
       }
 
       if (reportType === 'transaction_detail' || reportType === 'tax_report') {
-        rows.push([escCSV('TRANSACTION DETAIL')]);
-        rows.push([
+        writeRow([escCSV('TRANSACTION DETAIL')]);
+        writeRow([
           escCSV('Date'), escCSV('Order #'), escCSV('Gross Sales'),
           escCSV('Tax Amount'), escCSV('Platform Fee'), escCSV('Net Earnings'),
           escCSV('Payment Method'), escCSV('Service Type'), escCSV('Items'), escCSV('Customer')
@@ -14806,7 +14814,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               label = custMap.get(custId)!;
             }
             const items = o.items?.map((i: any) => i.name).join('; ') || '';
-            rows.push([
+            writeRow([
               escCSV(new Date(o.createdAt).toLocaleDateString()),
               escCSV(o.orderNumber || `#${o.id}`),
               escCSV(gross.toFixed(2)), escCSV(tax.toFixed(2)),
@@ -14819,12 +14827,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
       }
 
-      const csv = rows.map(r => r.join(',')).join('\n');
-      const filename = `${reportType}-${businessName.replace(/\s+/g, '-').toLowerCase()}-${(from || 'all') as string}.csv`;
-
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.send(csv);
+      res.end();
     } catch (error: any) {
       logRouteError('Error generating business CSV export', error, req);
       res.status(500).json({ error: 'Failed to generate CSV' });
@@ -28232,6 +28235,27 @@ The image must be print-ready and commercially polished. Do not include any spel
         newStatus: 'REJECTED',
         reason: reason || 'Did not meet requirements',
       });
+
+      // Notify the business owner with the rejection reason
+      if (businessBeforeReject?.ownerId) {
+        const notificationDetail = reason
+          ? `Your business registration for "${businessBeforeReject.name}" was not approved. Reason: ${reason}`
+          : `Your business registration for "${businessBeforeReject.name}" was not approved. Please contact support for more information.`;
+        try {
+          await storage.createUserNotification({
+            userId: businessBeforeReject.ownerId,
+            senderName: 'inBonaire Admin',
+            senderPhoto: null,
+            type: 'business_rejected',
+            details: notificationDetail,
+            icon: 'x-circle',
+            deepLink: '/profile',
+            isRead: false,
+          });
+        } catch (notifyErr) {
+          logger.warn('[RejectBusiness] Failed to send rejection notification', { businessId, notifyErr });
+        }
+      }
 
       res.json({ success: true });
     } catch (error: any) {

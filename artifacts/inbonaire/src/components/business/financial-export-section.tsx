@@ -64,6 +64,8 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
   });
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().split('T')[0]);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isDownloadingCSV, setIsDownloadingCSV] = useState(false);
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data: allOrders = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/business/orders', businessId],
@@ -206,10 +208,14 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
   };
 
   const downloadCSV = async () => {
+    setIsDownloadingCSV(true);
     try {
       const url = `/api/business/export/csv/${businessId}?from=${dateFrom}&to=${dateTo}&type=${reportType}`;
       const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to generate CSV');
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(errText || `Server error ${res.status}`);
+      }
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -220,6 +226,8 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
       toast({ title: "CSV Downloaded", description: `${reportTypeLabel(reportType)} exported successfully.` });
     } catch (err: any) {
       toast({ title: "Export Failed", description: err.message || "Failed to download CSV", variant: "destructive" });
+    } finally {
+      setIsDownloadingCSV(false);
     }
   };
 
@@ -371,10 +379,14 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
   };
 
   const downloadPDF = async () => {
+    setIsDownloadingPDF(true);
     try {
       const url = `/api/business/export/pdf/${businessId}?from=${dateFrom}&to=${dateTo}&type=${reportType}`;
       const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to generate PDF');
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(errText || `Server error ${res.status}`);
+      }
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -385,6 +397,8 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
       toast({ title: "PDF Downloaded", description: `${reportTypeLabel(reportType)} exported successfully.` });
     } catch (err: any) {
       toast({ title: "Export Failed", description: err.message || "Failed to download PDF", variant: "destructive" });
+    } finally {
+      setIsDownloadingPDF(false);
     }
   };
 
@@ -508,17 +522,17 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
           <Separator />
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <Button className="gap-2" onClick={downloadCSV} disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
-              Download CSV
+            <Button className="gap-2" onClick={downloadCSV} disabled={isLoading || isDownloadingCSV}>
+              {isDownloadingCSV ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
+              {isDownloadingCSV ? "Generating…" : "Download CSV"}
             </Button>
-            <Button variant="outline" className="gap-2" onClick={downloadPDF} disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-              Download PDF
+            <Button variant="outline" className="gap-2" onClick={downloadPDF} disabled={isLoading || isDownloadingPDF}>
+              {isDownloadingPDF ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              {isDownloadingPDF ? "Generating…" : "Download PDF"}
             </Button>
             <Button variant="secondary" className="gap-2" onClick={emailReport} disabled={isLoading || isSendingEmail || !businessEmail}>
               {isSendingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-              Email Report
+              {isSendingEmail ? "Sending…" : "Email Report"}
             </Button>
           </div>
           {businessEmail && (
