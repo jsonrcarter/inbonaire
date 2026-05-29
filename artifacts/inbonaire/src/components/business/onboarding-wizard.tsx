@@ -93,7 +93,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: business?.businessType === "RETAIL" && !!business?.id && isOpen,
+    enabled: business?.businessType === "SHOP" && !!business?.id && isOpen,
     staleTime: 30_000,
   });
 
@@ -110,16 +110,16 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
 
   const listingCount =
     business?.businessType === "RESTAURANT" ? menuItems.length :
-    business?.businessType === "RETAIL" ? products.length :
+    business?.businessType === "SHOP" ? products.length :
     business?.businessType === "SERVICE" ? services.length : 0;
 
   const listingLabel =
     business?.businessType === "RESTAURANT" ? "menu item" :
-    business?.businessType === "RETAIL" ? "product" : "service";
+    business?.businessType === "SHOP" ? "product" : "service";
 
   const listingTabLabel =
     business?.businessType === "RESTAURANT" ? "Menu" :
-    business?.businessType === "RETAIL" ? "Products" : "Services";
+    business?.businessType === "SHOP" ? "Products" : "Services";
 
   // Readiness checks for launch gate (step 5)
   const readinessChecks = [
@@ -244,7 +244,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
 
   const refetchListings = () => {
     if (business?.businessType === "RESTAURANT") refetchItems();
-    else if (business?.businessType === "RETAIL") refetchProducts();
+    else if (business?.businessType === "SHOP") refetchProducts();
     else refetchServices();
   };
 
@@ -478,7 +478,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                 >
                   {business?.businessType === "RESTAURANT" ? (
                     <Utensils className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
-                  ) : business?.businessType === "RETAIL" ? (
+                  ) : business?.businessType === "SHOP" ? (
                     <Package className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
                   ) : (
                     <Briefcase className={`h-6 w-6 ${listingCount > 0 ? "text-green-600" : "text-muted-foreground"}`} />
