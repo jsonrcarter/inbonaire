@@ -324,6 +324,9 @@ export const businesses = pgTable("businesses", {
 
   // Clock-in/out QR rotation offset (incremented when owner clicks "Regenerate")
   clockQrOffset: integer("clock_qr_offset").default(0),
+
+  // Per-business platform fee override (null = use global default)
+  platformFeeRate: decimal("platform_fee_rate", { precision: 5, scale: 4 }),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
@@ -4398,3 +4401,34 @@ export const insertDriverSchema = createInsertSchema(drivers).omit({
 
 export type Driver = typeof drivers.$inferSelect;
 export type InsertDriver = z.infer<typeof insertDriverSchema>;
+
+// ==================== PAYOUTS ====================
+
+export const payoutStatusEnum = pgEnum('payout_status', ['PENDING', 'PAID', 'CANCELLED']);
+
+export const payouts = pgTable("payouts", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  grossAmount: decimal("gross_amount", { precision: 12, scale: 2 }).notNull().default('0'),
+  platformFeeAmount: decimal("platform_fee_amount", { precision: 12, scale: 2 }).notNull().default('0'),
+  platformFeeRate: decimal("platform_fee_rate", { precision: 5, scale: 4 }).notNull(),
+  netAmount: decimal("net_amount", { precision: 12, scale: 2 }).notNull().default('0'),
+  orderIds: json("order_ids").notNull().default([]),
+  orderCount: integer("order_count").notNull().default(0),
+  status: payoutStatusEnum("status").default('PENDING').notNull(),
+  paidAt: timestamp("paid_at"),
+  referenceNote: text("reference_note"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPayoutSchema = createInsertSchema(payouts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Payout = typeof payouts.$inferSelect;
+export type InsertPayout = z.infer<typeof insertPayoutSchema>;

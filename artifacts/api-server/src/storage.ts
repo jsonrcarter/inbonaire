@@ -174,6 +174,7 @@ import {
   loyaltyPrograms, LoyaltyProgram, InsertLoyaltyProgram,
   customerLoyalty, CustomerLoyalty, InsertCustomerLoyalty,
   rewardRedemptions, RewardRedemption, InsertRewardRedemption,
+  payouts, Payout, InsertPayout,
 } from "@workspace/db";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -501,6 +502,13 @@ export interface IStorage {
   getRewardRedemptionsByBusiness(businessId: number): Promise<RewardRedemption[]>;
   getRewardRedemptionsByUser(userId: number, businessId?: number): Promise<RewardRedemption[]>;
   getLoyaltyDashboard(businessId: number): Promise<{ memberCount: number; totalPointsIssued: number; totalRedemptions: number; topCustomers: any[] }>;
+
+  // Payout methods
+  getPayouts(businessId: number): Promise<Payout[]>;
+  getPayout(id: number): Promise<Payout | undefined>;
+  createPayout(data: InsertPayout): Promise<Payout>;
+  updatePayout(id: number, data: Partial<InsertPayout>): Promise<Payout>;
+  getPendingPayoutOrderIds(businessId: number): Promise<number[]>;
 
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
@@ -6290,7 +6298,7 @@ export class MemStorage {
 
 import session from "express-session";
 import { db } from "./db";
-import { eq, and, or, desc, asc, gt, lt, gte, lte, inArray, not, like, ilike, sql, count, sum, avg, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, or, desc, asc, gt, lt, gte, lte, inArray, not, ne, like, ilike, sql, count, sum, avg, isNull, isNotNull } from "drizzle-orm";
 
 export class BookingCapacityError extends Error {
   constructor(message = "That slot just filled up — please choose another time.") {
@@ -13143,6 +13151,45 @@ export class DatabaseStorage {
     await db.update(pdfMenus)
       .set({ isActive: true, updatedAt: new Date() })
       .where(eq(pdfMenus.id, id));
+  }
+
+  async getPayouts(businessId: number): Promise<Payout[]> {
+    return db.select().from(payouts)
+      .where(eq(payouts.businessId, businessId))
+      .orderBy(desc(payouts.createdAt));
+  }
+
+  async getPayout(id: number): Promise<Payout | undefined> {
+    const [row] = await db.select().from(payouts).where(eq(payouts.id, id));
+    return row || undefined;
+  }
+
+  async createPayout(data: InsertPayout): Promise<Payout> {
+    const [row] = await db.insert(payouts).values(data).returning();
+    return row;
+  }
+
+  async updatePayout(id: number, data: Partial<InsertPayout>): Promise<Payout> {
+    const [row] = await db.update(payouts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(payouts.id, id))
+      .returning();
+    if (!row) throw new Error(`Payout not found: ${id}`);
+    return row;
+  }
+
+  async getPendingPayoutOrderIds(businessId: number): Promise<number[]> {
+    const rows = await db.select({ orderIds: payouts.orderIds })
+      .from(payouts)
+      .where(and(eq(payouts.businessId, businessId), ne(payouts.status, 'CANCELLED')));
+    const ids = new Set<number>();
+    for (const row of rows) {
+      const arr = Array.isArray(row.orderIds) ? row.orderIds : [];
+      for (const id of arr) {
+        if (typeof id === 'number') ids.add(id);
+      }
+    }
+    return Array.from(ids);
   }
 
   async deletePdfMenu(id: number): Promise<void> {

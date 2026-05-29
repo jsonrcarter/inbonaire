@@ -115,12 +115,12 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, inventoryTransactions, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, inventoryTransactions, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable, payouts } from "@workspace/db";
 import { db } from "../db";
-import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
+import { eq, and, count, sum, inArray, lt, gt, gte, lte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
-import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness, sendBookingConfirmationEmail } from "../gmail";
+import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness, sendBookingConfirmationEmail, sendPayoutSettlementEmail } from "../gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "../rbac";
 import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage, isFirebaseStorageAvailable } from "../firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "../logger";
@@ -36129,6 +36129,195 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error cleaning mock data', error, req);
       res.status(500).json({ message: 'Failed to clean mock data' });
+    }
+  });
+
+  // =====================================================
+  // PAYOUT & SETTLEMENT TRACKING
+  // =====================================================
+
+  // Set per-business platform fee rate override (SUPERADMIN only)
+  app.patch('/api/admin/businesses/:id/platform-fee-rate', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
+      const { platformFeeRate } = req.body;
+      if (platformFeeRate === null || platformFeeRate === undefined) {
+        await db.update(businesses).set({ platformFeeRate: null } as any).where(eq(businesses.id, businessId));
+        return res.json({ success: true, platformFeeRate: null });
+      }
+      const rate = parseFloat(String(platformFeeRate));
+      if (isNaN(rate) || rate < 0 || rate > 1) {
+        return res.status(400).json({ error: 'INVALID_RATE', message: 'platformFeeRate must be between 0 and 1 (e.g. 0.035 = 3.5%)' });
+      }
+      await db.update(businesses).set({ platformFeeRate: rate.toFixed(4) } as any).where(eq(businesses.id, businessId));
+      return res.json({ success: true, platformFeeRate: rate });
+    } catch (error) {
+      logRouteError('Error setting business platform fee rate', error, req);
+      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update fee rate' });
+    }
+  });
+
+  // Calculate and create a payout period for a business (SUPERADMIN only)
+  app.post('/api/admin/businesses/:id/payouts/calculate', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
+      const { periodStart, periodEnd } = req.body;
+      if (!periodStart || !periodEnd) {
+        return res.status(400).json({ error: 'MISSING_PARAMS', message: 'periodStart and periodEnd are required' });
+      }
+      const start = new Date(periodStart);
+      const end = new Date(periodEnd);
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) {
+        return res.status(400).json({ error: 'INVALID_DATES', message: 'Invalid period dates' });
+      }
+
+      const [biz] = await db.select().from(businesses).where(eq(businesses.id, businessId));
+      if (!biz) return res.status(404).json({ error: 'NOT_FOUND', message: 'Business not found' });
+
+      const alreadyPaidIds = await storage.getPendingPayoutOrderIds(businessId);
+
+      const periodOrders = await db.select({
+        id: newOrders.id,
+        subtotal: newOrders.subtotal,
+      }).from(newOrders).where(
+        and(
+          eq(newOrders.businessId, businessId),
+          eq(newOrders.status, 'COMPLETED'),
+          gte(newOrders.createdAt, start),
+          lte(newOrders.createdAt, end),
+        )
+      );
+
+      const eligibleOrders = periodOrders.filter(o => !alreadyPaidIds.includes(o.id));
+      if (eligibleOrders.length === 0) {
+        return res.status(400).json({ error: 'NO_ORDERS', message: 'No eligible completed orders in this period' });
+      }
+
+      const grossAmount = eligibleOrders.reduce((s, o) => s + parseFloat(String(o.subtotal || 0)), 0);
+      const feeRate = biz.platformFeeRate != null
+        ? parseFloat(String(biz.platformFeeRate))
+        : getPlatformFeePercent(grossAmount) / 100;
+      const platformFeeAmount = grossAmount * feeRate;
+      const netAmount = grossAmount - platformFeeAmount;
+      const orderIds = eligibleOrders.map(o => o.id);
+
+      const payout = await storage.createPayout({
+        businessId,
+        periodStart: start,
+        periodEnd: end,
+        grossAmount: grossAmount.toFixed(2),
+        platformFeeAmount: platformFeeAmount.toFixed(2),
+        platformFeeRate: feeRate.toFixed(4),
+        netAmount: netAmount.toFixed(2),
+        orderIds,
+        orderCount: orderIds.length,
+        status: 'PENDING',
+      });
+
+      res.json({ success: true, payout });
+    } catch (error) {
+      logRouteError('Error calculating payout', error, req);
+      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to calculate payout' });
+    }
+  });
+
+  // List payouts for a business (SUPERADMIN only)
+  app.get('/api/admin/businesses/:id/payouts', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
+      const payoutList = await storage.getPayouts(businessId);
+      const [biz] = await db.select({
+        id: businesses.id,
+        name: businesses.name,
+        email: businesses.email,
+        platformFeeRate: (businesses as any).platformFeeRate,
+      }).from(businesses).where(eq(businesses.id, businessId));
+      res.json({ payouts: payoutList, business: biz || null });
+    } catch (error) {
+      logRouteError('Error listing payouts', error, req);
+      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to list payouts' });
+    }
+  });
+
+  // Mark a payout as paid and send settlement email (SUPERADMIN only)
+  app.patch('/api/admin/payouts/:id', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const payoutId = parseInt(req.params.id);
+      if (isNaN(payoutId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid payout ID' });
+      const existing = await storage.getPayout(payoutId);
+      if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Payout not found' });
+      const { status, referenceNote } = req.body;
+      if (!status || !['PENDING', 'PAID', 'CANCELLED'].includes(status)) {
+        return res.status(400).json({ error: 'INVALID_STATUS', message: 'status must be PENDING, PAID, or CANCELLED' });
+      }
+      const updateData: any = { status, referenceNote: referenceNote ?? existing.referenceNote };
+      if (status === 'PAID' && existing.status !== 'PAID') {
+        updateData.paidAt = new Date();
+      }
+      const updated = await storage.updatePayout(payoutId, updateData);
+
+      if (status === 'PAID' && existing.status !== 'PAID') {
+        try {
+          const [biz] = await db.select({ name: businesses.name, email: businesses.email })
+            .from(businesses).where(eq(businesses.id, existing.businessId));
+          if (biz?.email) {
+            await sendPayoutSettlementEmail(biz.email, {
+              id: updated.id,
+              periodStart: updated.periodStart,
+              periodEnd: updated.periodEnd,
+              grossAmount: updated.grossAmount,
+              platformFeeAmount: updated.platformFeeAmount,
+              platformFeeRate: updated.platformFeeRate,
+              netAmount: updated.netAmount,
+              orderCount: updated.orderCount,
+              referenceNote: updated.referenceNote,
+              paidAt: updated.paidAt,
+            }, biz.name);
+          }
+        } catch (emailErr) {
+          logger.warn('Failed to send payout settlement email', { payoutId, error: safeErrorMessage(emailErr) });
+        }
+      }
+
+      res.json({ success: true, payout: updated });
+    } catch (error) {
+      logRouteError('Error updating payout', error, req);
+      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to update payout' });
+    }
+  });
+
+  // Merchant view: list payouts for own business
+  app.get('/api/business/payouts/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
+
+      const isAdmin = req.user && ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any).role);
+      if (!isAdmin) {
+        const ownedBiz = await storage.getBusinessByOwner(req.user!.id);
+        if (!ownedBiz || ownedBiz.id !== businessId) {
+          return res.status(403).json({ error: 'FORBIDDEN', message: 'Access denied' });
+        }
+      }
+
+      const payoutList = await storage.getPayouts(businessId);
+      const [biz] = await db.select({
+        id: businesses.id,
+        name: businesses.name,
+        platformFeeRate: (businesses as any).platformFeeRate,
+      }).from(businesses).where(eq(businesses.id, businessId));
+
+      const pendingBalance = payoutList
+        .filter(p => p.status === 'PENDING')
+        .reduce((s, p) => s + parseFloat(String(p.netAmount || 0)), 0);
+
+      res.json({ payouts: payoutList, pendingBalance: pendingBalance.toFixed(2), business: biz || null });
+    } catch (error) {
+      logRouteError('Error fetching merchant payouts', error, req);
+      res.status(500).json({ error: 'SERVER_ERROR', message: 'Failed to fetch payouts' });
     }
   });
 

@@ -160,6 +160,237 @@ function PosterUsageCard() {
   );
 }
 
+function PayoutsTabContent({ businessId }: { businessId: number }) {
+  const { toast } = useToast();
+  const [expandedId, setExpandedId] = React.useState<number | null>(null);
+
+  const { data, isLoading, error } = useQuery<{
+    payouts: any[];
+    pendingBalance: string;
+    business: any;
+  }>({
+    queryKey: ['/api/business/payouts', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/payouts/${businessId}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch payouts');
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const payoutList = data?.payouts ?? [];
+  const pendingBalance = parseFloat(data?.pendingBalance ?? '0');
+
+  const statusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+      PAID: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+      CANCELLED: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+    };
+    return (
+      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${styles[status] ?? styles.PENDING}`}>
+        {status}
+      </span>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map(i => <div key={i} className="h-24 bg-muted rounded-lg animate-pulse" />)}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center text-muted-foreground">
+          <AlertTriangle className="h-10 w-10 mx-auto mb-3 opacity-40" />
+          <p className="font-medium">Unable to load payouts</p>
+          <p className="text-sm mt-1">Please try again later or contact support.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold">Payouts & Settlements</h2>
+        <p className="text-sm text-muted-foreground mt-1">Your payout history from inBonaire sales</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-900/10">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Pending Balance</p>
+                <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">${pendingBalance.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Awaiting transfer</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center">
+                <Coins className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Total Paid Out</p>
+                <p className="text-2xl font-bold">
+                  ${payoutList.filter((p: any) => p.status === 'PAID').reduce((s: number, p: any) => s + parseFloat(p.netAmount || 0), 0).toFixed(2)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">All time</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Payout Periods</p>
+                <p className="text-2xl font-bold">{payoutList.length}</p>
+                <p className="text-xs text-muted-foreground mt-1">{payoutList.filter((p: any) => p.status === 'PAID').length} paid</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                <FileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {payoutList.length === 0 ? (
+        <Card>
+          <CardContent className="p-12 text-center text-muted-foreground">
+            <Receipt className="h-16 w-16 mx-auto mb-4 opacity-20" />
+            <h3 className="text-lg font-semibold mb-2">No payouts yet</h3>
+            <p className="text-sm">Your payout history will appear here once inBonaire processes your first settlement.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Receipt className="h-4 w-4" />
+              Payout History
+            </CardTitle>
+            <CardDescription>Tap a row to see the orders included in that payout</CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {payoutList.map((payout: any) => {
+                const isExpanded = expandedId === payout.id;
+                const orderIds: number[] = Array.isArray(payout.orderIds) ? payout.orderIds : [];
+                const feePercent = (parseFloat(payout.platformFeeRate || 0) * 100).toFixed(2);
+                return (
+                  <div key={payout.id} className="hover:bg-muted/30 transition-colors">
+                    <button
+                      className="w-full text-left p-4"
+                      onClick={() => setExpandedId(isExpanded ? null : payout.id)}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium text-sm">
+                              {format(new Date(payout.periodStart), 'MMM d')} – {format(new Date(payout.periodEnd), 'MMM d, yyyy')}
+                            </span>
+                            {statusBadge(payout.status)}
+                          </div>
+                          <div className="flex items-center gap-4 mt-1.5 flex-wrap">
+                            <span className="text-xs text-muted-foreground">{payout.orderCount} orders</span>
+                            <span className="text-xs text-muted-foreground">Gross: ${parseFloat(payout.grossAmount || 0).toFixed(2)}</span>
+                            <span className="text-xs text-muted-foreground">Fee ({feePercent}%): −${parseFloat(payout.platformFeeAmount || 0).toFixed(2)}</span>
+                          </div>
+                          {payout.referenceNote && (
+                            <p className="text-xs text-muted-foreground mt-1">Ref: {payout.referenceNote}</p>
+                          )}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className={`text-lg font-bold ${payout.status === 'PAID' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                            ${parseFloat(payout.netAmount || 0).toFixed(2)}
+                          </p>
+                          {payout.paidAt && (
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Paid {format(new Date(payout.paidAt), 'MMM d, yyyy')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="px-4 pb-4 bg-muted/20 border-t">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mt-3 mb-2">
+                          Orders in this payout ({orderIds.length})
+                        </p>
+                        {orderIds.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">No order details available.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {orderIds.map((orderId: number) => (
+                              <span
+                                key={orderId}
+                                className="inline-flex items-center gap-1 px-2 py-1 bg-background border rounded text-xs font-mono cursor-pointer hover:bg-muted"
+                                onClick={() => window.open(`/orders?orderId=${orderId}`, '_blank')}
+                              >
+                                #{orderId}
+                                <ArrowRight className="h-3 w-3 opacity-50" />
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-3 pt-3 border-t grid grid-cols-3 gap-3 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Gross Sales</p>
+                            <p className="font-semibold">${parseFloat(payout.grossAmount || 0).toFixed(2)}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Platform Fee ({feePercent}%)</p>
+                            <p className="font-semibold text-red-600 dark:text-red-400">−${parseFloat(payout.platformFeeAmount || 0).toFixed(2)}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Net Payout</p>
+                            <p className="font-semibold text-green-600 dark:text-green-400">${parseFloat(payout.netAmount || 0).toFixed(2)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="border-dashed">
+        <CardContent className="p-5">
+          <div className="flex items-start gap-3">
+            <HelpCircle className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium">How payouts work</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                Payouts are calculated by inBonaire staff at the end of each settlement period. Completed orders are aggregated, the platform fee is deducted, and the net amount is transferred to your account. You'll receive an email confirmation when each payout is processed.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId: number; onNavigateTab?: (tab: string) => void }) {
   const { t } = useLanguage();
   const [, setLocation] = useLocation();
@@ -1234,6 +1465,10 @@ export default function BusinessDashboardPage() {
                       <Building2 className="h-4 w-4" />
                       <span>{t('business.dashboard.tabs.myBusiness', 'My Business')}</span>
                     </TabsTrigger>
+                    <TabsTrigger value="payouts" className="flex items-center gap-2 px-4" data-testid="tab-payouts">
+                      <Receipt className="h-4 w-4" />
+                      <span>Payouts</span>
+                    </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
                 </ScrollArea>
@@ -1638,6 +1873,13 @@ export default function BusinessDashboardPage() {
               {/* MY TEAM TAB - Staff Management for all business types */}
               <TabsContent value="staff" className="space-y-6 mt-6">
                 <EnhancedStaffManagement businessId={business?.id} />
+              </TabsContent>
+
+              {/* PAYOUTS TAB */}
+              <TabsContent value="payouts" className="space-y-6 mt-6">
+                <SectionErrorBoundary sectionName="Payouts">
+                  {business?.id ? <PayoutsTabContent businessId={business.id} /> : null}
+                </SectionErrorBoundary>
               </TabsContent>
 
             </div>

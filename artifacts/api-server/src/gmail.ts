@@ -845,3 +845,63 @@ export async function sendSubscriptionExpiryWarningEmail(
 
   return sendEmail(to, emailSubject, htmlBody);
 }
+
+export async function sendPayoutSettlementEmail(
+  to: string,
+  payout: {
+    id: number;
+    periodStart: Date | string;
+    periodEnd: Date | string;
+    grossAmount: string | number;
+    platformFeeAmount: string | number;
+    platformFeeRate: string | number;
+    netAmount: string | number;
+    orderCount: number;
+    referenceNote?: string | null;
+    paidAt?: Date | string | null;
+  },
+  businessName: string,
+): Promise<boolean> {
+  const fmt = (d: Date | string) =>
+    new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const curr = (v: string | number) => `$${parseFloat(String(v)).toFixed(2)}`;
+  const feePercent = (parseFloat(String(payout.platformFeeRate)) * 100).toFixed(2);
+  const subject = `inBonaire Payout Settled — ${businessName} (${fmt(payout.periodStart)} – ${fmt(payout.periodEnd)})`;
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: linear-gradient(135deg, #0066cc, #0ea5e9); padding: 32px 24px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 700;">Payout Settlement Confirmed</h1>
+        <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">${businessName}</p>
+      </div>
+      <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; padding: 32px 24px;">
+        <p style="color: #374151; font-size: 15px; margin-bottom: 24px;">
+          Your payout for <strong>${fmt(payout.periodStart)} – ${fmt(payout.periodEnd)}</strong> has been processed and transferred to your account.
+        </p>
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; margin-bottom: 24px;">
+          <div style="background: #f3f4f6; padding: 12px 20px; border-bottom: 1px solid #e5e7eb;">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em;">Settlement Summary</h2>
+          </div>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr><td style="padding: 14px 20px; color: #374151; font-size: 14px;">Payout Period</td><td style="padding: 14px 20px; color: #111827; font-weight: 600; text-align: right; font-size: 14px;">${fmt(payout.periodStart)} – ${fmt(payout.periodEnd)}</td></tr>
+            <tr style="background:#f9fafb;"><td style="padding: 14px 20px; color: #374151; font-size: 14px;">Orders Included</td><td style="padding: 14px 20px; color: #111827; font-weight: 600; text-align: right; font-size: 14px;">${payout.orderCount}</td></tr>
+            <tr><td style="padding: 14px 20px; color: #374151; font-size: 14px;">Gross Sales</td><td style="padding: 14px 20px; color: #111827; font-weight: 600; text-align: right; font-size: 14px;">${curr(payout.grossAmount)}</td></tr>
+            <tr style="background:#f9fafb;"><td style="padding: 14px 20px; color: #374151; font-size: 14px;">Platform Fee (${feePercent}%)</td><td style="padding: 14px 20px; color: #dc2626; font-weight: 600; text-align: right; font-size: 14px;">−${curr(payout.platformFeeAmount)}</td></tr>
+            <tr style="border-top: 2px solid #e5e7eb;"><td style="padding: 16px 20px; color: #111827; font-size: 16px; font-weight: 700;">Net Payout</td><td style="padding: 16px 20px; color: #16a34a; font-size: 20px; font-weight: 700; text-align: right;">${curr(payout.netAmount)}</td></tr>
+          </table>
+        </div>
+        ${payout.referenceNote ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px 20px;margin-bottom:24px;"><p style="margin:0;font-size:14px;color:#1d4ed8;"><strong>Transfer Reference:</strong> ${payout.referenceNote}</p></div>` : ''}
+        ${payout.paidAt ? `<p style="color:#6b7280;font-size:13px;margin-bottom:24px;">Processed on: <strong>${new Date(payout.paidAt).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })}</strong></p>` : ''}
+        <p style="color:#374151;font-size:14px;">View your full payout history in your <a href="https://inbonaire.com/my-business?tab=payouts" style="color:#0066cc;font-weight:600;">Business Dashboard → Payouts</a>.</p>
+        <div style="border-top:1px solid #e5e7eb;margin-top:32px;padding-top:16px;text-align:center;">
+          <p style="color:#9ca3af;font-size:12px;margin:0;">Questions? <a href="mailto:support@inbonaire.com" style="color:#0066cc;">support@inbonaire.com</a></p>
+          <p style="color:#9ca3af;font-size:12px;margin:4px 0 0;">&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+  return sendEmail(to, subject, htmlBody);
+}
