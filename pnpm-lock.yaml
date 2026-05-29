@@ -886,9 +886,15 @@ importers:
 
   scripts:
     dependencies:
+      firebase-admin:
+        specifier: ^13.9.0
+        version: 13.9.0
       pg:
         specifier: ^8.20.0
         version: 8.20.0
+      sharp:
+        specifier: ^0.34.5
+        version: 0.34.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

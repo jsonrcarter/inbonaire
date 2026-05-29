@@ -231,6 +231,70 @@ async function processBusinessLogos(stats: Stats) {
   }
 }
 
+async function processBusinessCovers(stats: Stats) {
+  const { rows } = await pool.query<{ id: number; image_url: string }>(
+    `SELECT id, image_url FROM businesses WHERE image_url IS NOT NULL AND image_url != '' ORDER BY id`
+  );
+  console.log(`[migrate-images] businesses (cover): ${rows.length} rows with image_url`);
+
+  for (const row of rows) {
+    if (stats.processed >= MAX) break;
+
+    try {
+      const buf = await downloadUrl(row.image_url);
+      if (!buf) { stats.failed++; continue; }
+
+      const mainPath = `business-covers/migrated/${row.id}_banner.webp`;
+      const mainBuf  = await makeWebp(buf, 1200);
+      const mainUrl  = await uploadToFirebase(mainPath, mainBuf, "image/webp");
+
+      if (!DRY_RUN) {
+        await pool.query(
+          `UPDATE businesses SET image_url = $1 WHERE id = $2`,
+          [mainUrl, row.id]
+        );
+      }
+      console.log(`  ✓ business ${row.id} (cover)`);
+      stats.processed++;
+    } catch (e) {
+      console.error(`  ✗ business ${row.id} (cover):`, e);
+      stats.failed++;
+    }
+  }
+}
+
+async function processEventImages(stats: Stats) {
+  const { rows } = await pool.query<{ id: number; image_url: string }>(
+    `SELECT id, image_url FROM events WHERE image_url IS NOT NULL AND image_url != '' ORDER BY id`
+  );
+  console.log(`[migrate-images] events: ${rows.length} rows with image_url`);
+
+  for (const row of rows) {
+    if (stats.processed >= MAX) break;
+
+    try {
+      const buf = await downloadUrl(row.image_url);
+      if (!buf) { stats.failed++; continue; }
+
+      const mainPath = `event-images/migrated/${row.id}_banner.webp`;
+      const mainBuf  = await makeWebp(buf, 1200);
+      const mainUrl  = await uploadToFirebase(mainPath, mainBuf, "image/webp");
+
+      if (!DRY_RUN) {
+        await pool.query(
+          `UPDATE events SET image_url = $1 WHERE id = $2`,
+          [mainUrl, row.id]
+        );
+      }
+      console.log(`  ✓ event ${row.id}`);
+      stats.processed++;
+    } catch (e) {
+      console.error(`  ✗ event ${row.id}:`, e);
+      stats.failed++;
+    }
+  }
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -238,9 +302,11 @@ async function main() {
 
   const stats: Stats = { processed: 0, skipped: 0, failed: 0 };
 
-  if (!TYPE_ARG || TYPE_ARG === "menu-items") await processMenuItems(stats);
-  if (!TYPE_ARG || TYPE_ARG === "products")   await processProducts(stats);
-  if (!TYPE_ARG || TYPE_ARG === "businesses") await processBusinessLogos(stats);
+  if (!TYPE_ARG || TYPE_ARG === "menu-items")        await processMenuItems(stats);
+  if (!TYPE_ARG || TYPE_ARG === "products")          await processProducts(stats);
+  if (!TYPE_ARG || TYPE_ARG === "businesses")        await processBusinessLogos(stats);
+  if (!TYPE_ARG || TYPE_ARG === "business-covers")   await processBusinessCovers(stats);
+  if (!TYPE_ARG || TYPE_ARG === "events")            await processEventImages(stats);
 
   console.log(`\n[migrate-images] done — processed=${stats.processed} skipped=${stats.skipped} failed=${stats.failed}`);
   await pool.end();

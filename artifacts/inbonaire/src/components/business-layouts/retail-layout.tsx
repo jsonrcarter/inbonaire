@@ -427,7 +427,8 @@ export function RetailLayout({
     return product.price || `${product.basePrice || 0}`;
   };
 
-  const getDisplayImage = (product: Product) => {
+  const getDisplayImage = (product: Product, preferThumbnail = false) => {
+    if (preferThumbnail && product.thumbnailUrl) return product.thumbnailUrl;
     return product.imageUrl || product.image || product.images?.[0] || product.variants?.imageUrls?.[0] || '';
   };
 
@@ -650,7 +651,7 @@ export function RetailLayout({
                       >
                         <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
                           <img 
-                            src={getDisplayImage(product)}
+                            src={getDisplayImage(product, true)}
                             alt={product.name}
                             className="w-full h-full object-cover"
                           />
@@ -921,7 +922,7 @@ export function RetailLayout({
                         <ShoppingBag className="h-8 w-8 text-muted-foreground opacity-25" />
                       </div>
                       <img
-                        src={getDisplayImage(product)}
+                        src={getDisplayImage(product, true)}
                         alt={product.name}
                         className="absolute inset-0 w-full h-full object-cover transition-transform hover:scale-105"
                         loading="lazy"
@@ -999,7 +1000,7 @@ export function RetailLayout({
                       <div className="flex gap-3">
                         <div className="w-20 h-20 relative flex-shrink-0">
                           <img 
-                            src={getDisplayImage(product)}
+                            src={getDisplayImage(product, true)}
                             alt={product.name}
                             className="w-full h-full object-cover rounded transition-transform hover:scale-105"
                             loading="lazy"
