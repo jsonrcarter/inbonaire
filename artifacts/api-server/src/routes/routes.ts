@@ -1332,6 +1332,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
           })
           .where(eq(payments.id, payment.id));
       }
+
+      // Restore inventory stock — order was COMPLETED so stock was already deducted.
+      // Mirrors the deduction logic in POST /api/orders and PATCH /api/orders/:orderId/status,
+      // but adds back instead of subtracting.
+      const cancelledItems: any[] = Array.isArray((order as any).items) ? (order as any).items : [];
+      const orderBusinessId = (order as any).businessId;
+      for (const item of cancelledItems) {
+        // Restore inventory_items.currentStock for linked inventory items
+        if (item.inventoryItemId && orderBusinessId) {
+          try {
+            const invItem = await storage.getInventoryItem(orderBusinessId, item.inventoryItemId);
+            if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
+              const restored = (invItem.currentStock || 0) + (item.quantity || 1);
+              await storage.updateInventoryItem(item.inventoryItemId, { currentStock: restored });
+            }
+          } catch (invErr) {
+            logger.warn(`Failed to restore inventory stock for item ${item.inventoryItemId} on refund request:`, invErr);
+          }
+        }
+        // Restore menu_items.availableQuantity for menu items that track quantity
+        if (item.id) {
+          try {
+            const menuItem = await storage.getMenuItem(item.id);
+            if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
+              const restored = (menuItem.availableQuantity || 0) + (item.quantity || 1);
+              await storage.updateMenuItem(item.id, { availableQuantity: restored, inStock: true } as any);
+            }
+          } catch (menuErr) {
+            logger.warn(`Failed to restore menu item stock for item ${item.id} on refund request:`, menuErr);
+          }
+        }
+      }
+
       await db.update(newOrders)
         .set({ status: 'CANCELLED' })
         .where(eq(newOrders.id, orderId));
@@ -27513,10 +27546,44 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const orderId = parseInt(req.params.id);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
-      const updated = await storage.updateOrder(orderId, { status: 'CANCELLED' });
-      if (!updated) {
+
+      const orderToCancel = await storage.getOrder(orderId);
+      if (!orderToCancel) {
         return res.status(404).json({ error: 'Order not found' });
       }
+
+      // Restore inventory stock only if the order was already COMPLETED
+      // (stock is deducted at the COMPLETED transition; not before)
+      if ((orderToCancel as any).status === 'COMPLETED') {
+        const cancelItems: any[] = Array.isArray((orderToCancel as any).items) ? (orderToCancel as any).items : [];
+        const bizId = (orderToCancel as any).businessId;
+        for (const item of cancelItems) {
+          if (item.inventoryItemId && bizId) {
+            try {
+              const invItem = await storage.getInventoryItem(bizId, item.inventoryItemId);
+              if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
+                const restored = (invItem.currentStock || 0) + (item.quantity || 1);
+                await storage.updateInventoryItem(item.inventoryItemId, { currentStock: restored });
+              }
+            } catch (invErr) {
+              logger.warn(`[support cancel] Failed to restore inventory stock for item ${item.inventoryItemId}:`, invErr);
+            }
+          }
+          if (item.id) {
+            try {
+              const menuItem = await storage.getMenuItem(item.id);
+              if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
+                const restored = (menuItem.availableQuantity || 0) + (item.quantity || 1);
+                await storage.updateMenuItem(item.id, { availableQuantity: restored, inStock: true } as any);
+              }
+            } catch (menuErr) {
+              logger.warn(`[support cancel] Failed to restore menu item stock for item ${item.id}:`, menuErr);
+            }
+          }
+        }
+      }
+
+      const updated = await storage.updateOrder(orderId, { status: 'CANCELLED' });
       res.json(updated);
     } catch (error: any) {
       logRouteError('Error cancelling order', error, req);
