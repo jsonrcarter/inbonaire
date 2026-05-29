@@ -465,11 +465,16 @@ export default function EnhancedRegistration({
       // just means the email banner should be shown — the session is active.
       onClose();
       if ('requiresVerification' in result && result.requiresVerification) {
-        // Show the in-app unverified email banner via auth context refresh
+        // Refresh the query cache so any unverified-email banners appear in-app.
         queryClient.invalidateQueries({ queryKey: ['/api/user'] });
         if (onVerificationRequired) {
           onVerificationRequired(result.email);
         }
+        // Navigate to the dedicated verify-email page with context from the
+        // registration result so the user sees a proper resend UI.
+        const params = new URLSearchParams({ email: result.email });
+        if (result.emailSendFailed) params.set('emailSendFailed', 'true');
+        setLocation(`/verify-email?${params.toString()}`);
       } else if ('id' in result) {
         // Fully verified (e.g. social login or test env)
         queryClient.invalidateQueries({ queryKey: ['/api/user'] });

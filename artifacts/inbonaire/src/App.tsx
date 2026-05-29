@@ -124,6 +124,7 @@ const LocationSettingsPage = lazy(() => import('@/pages/location-settings-page')
 const NotificationSettingsPage = lazy(() => import('@/pages/notification-settings-page'));
 const NotFound = lazy(() => import('@/pages/not-found'));
 const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password-page'));
+const VerifyEmailPage = lazy(() => import('@/pages/verify-email-page'));
 const PricingPage = lazy(() => import('@/pages/pricing-page'));
 const ResetPasswordPage = lazy(() => import('@/pages/reset-password-page'));
 const SubscriptionSuccessPage = lazy(() => import('@/pages/subscription-success-page'));
@@ -352,6 +353,7 @@ export default function App() {
                               <Route path="/login"><Redirect to="/auth" /></Route>
                               <Route path="/signup"><Redirect to="/auth" /></Route>
                               <Route path="/register"><Redirect to="/auth" /></Route>
+                              <Route path="/verify-email" component={VerifyEmailPage} />
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />
                               <Route path="/change-password" component={ForcedPasswordChangePage} />

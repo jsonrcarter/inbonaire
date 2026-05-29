@@ -258,6 +258,7 @@ export function setupAuth(app: Express) {
         userAgent: req.get('user-agent') || undefined,
       });
 
+      let emailSendFailed = false;
       try {
         const token = await storage.regenerateVerificationToken(user.id);
         if (token && user.email) {
@@ -275,6 +276,7 @@ export function setupAuth(app: Express) {
               ip: req.ip,
             });
           } else {
+            emailSendFailed = true;
             logger.warn(`Verification email delivery failed for user: ${user.id}`);
             logSecurityEvent('email.verification_send_failed', {
               event: 'EMAIL_VERIFICATION_SEND_FAILED',
@@ -285,6 +287,7 @@ export function setupAuth(app: Express) {
           }
         }
       } catch (emailError) {
+        emailSendFailed = true;
         logger.warn(`Failed to send verification email for user ${user.id}:`, emailError);
       }
 
@@ -381,6 +384,7 @@ export function setupAuth(app: Express) {
       return res.status(201).json({
         ...safeUser,
         requiresVerification: !user.emailVerified,
+        emailSendFailed: !user.emailVerified && emailSendFailed,
       });
     } catch (error) {
       next(error);

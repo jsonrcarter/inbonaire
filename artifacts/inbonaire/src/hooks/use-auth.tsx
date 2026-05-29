@@ -9,7 +9,7 @@ import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { removeSubscriptionFromServer } from "@/lib/notifications";
 
-type RegistrationResult = { requiresVerification: true; email: string } | SelectUser;
+type RegistrationResult = { requiresVerification: true; email: string; emailSendFailed?: boolean } | SelectUser;
 
 type AuthContextType = {
   user: SelectUser | null;

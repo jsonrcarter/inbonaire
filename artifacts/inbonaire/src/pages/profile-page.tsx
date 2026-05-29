@@ -108,6 +108,111 @@ import {
 } from "lucide-react";
 
 
+function EmailVerificationCard({ email }: { email: string }) {
+  const { toast } = useToast();
+  const [status, setStatus] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [cooldown, setCooldown] = React.useState(0);
+  const [attemptsUsed, setAttemptsUsed] = React.useState(0);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const intervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+
+  React.useEffect(() => {
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, []);
+
+  function startCooldown(seconds: number) {
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    setCooldown(seconds);
+    intervalRef.current = setInterval(() => {
+      setCooldown((prev) => {
+        if (prev <= 1) { clearInterval(intervalRef.current!); intervalRef.current = null; return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  async function handleResend() {
+    if (cooldown > 0 || status === 'sending') return;
+    setStatus('sending');
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/auth/resend-verification', { method: 'POST', credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setErrorMsg(data.error ?? 'Too many attempts. Please wait and try again.');
+        setAttemptsUsed(data.attemptsUsed ?? 3);
+        startCooldown(data.retryAfter ?? 60);
+        setStatus('error');
+        return;
+      }
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Couldn't send the email. Please try again.");
+        setStatus('error');
+        return;
+      }
+      setAttemptsUsed(data.attemptsUsed ?? attemptsUsed + 1);
+      setStatus('sent');
+      startCooldown(60);
+      toast({ title: 'Verification email sent', description: 'Check your inbox for the verification link.' });
+    } catch {
+      setErrorMsg('Network error. Please try again.');
+      setStatus('error');
+    }
+  }
+
+  const attemptsLeft = 3 - attemptsUsed;
+
+  return (
+    <Card className="border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800">
+      <CardContent className="pt-6 space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="rounded-full bg-amber-100 dark:bg-amber-900/40 p-2 shrink-0">
+            <Mail className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-amber-900 dark:text-amber-200 text-sm">Email not verified</p>
+            <p className="text-amber-800 dark:text-amber-300 text-xs mt-0.5">
+              {email ? (
+                <>Verify <span className="font-medium break-all">{email}</span> to unlock all features.</>
+              ) : (
+                'Verify your email address to unlock all features.'
+              )}
+            </p>
+            {errorMsg && (
+              <p className="text-red-700 dark:text-red-300 text-xs mt-1">{errorMsg}</p>
+            )}
+            {status === 'sent' && (
+              <p className="text-emerald-700 dark:text-emerald-300 text-xs mt-1">
+                Email sent — check your inbox and spam folder.
+              </p>
+            )}
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleResend}
+          disabled={cooldown > 0 || status === 'sending' || attemptsLeft <= 0}
+          className="w-full border-amber-300 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-900/40 disabled:opacity-60"
+        >
+          {status === 'sending'
+            ? 'Sending…'
+            : cooldown > 0
+            ? `Resend in ${cooldown}s`
+            : attemptsLeft <= 0
+            ? 'Hourly limit reached'
+            : 'Resend verification email'}
+        </Button>
+        {attemptsUsed > 0 && attemptsLeft > 0 && (
+          <p className="text-xs text-center text-amber-700 dark:text-amber-400">
+            {attemptsLeft} resend{attemptsLeft !== 1 ? 's' : ''} remaining this hour
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function GiftCardWallet() {
   const { t } = useLanguage();
   const { toast } = useToast();
@@ -4142,6 +4247,11 @@ export default function ProfilePage() {
 
           {/* SETTINGS */}
           <TabsContent value="settings" className="space-y-6">
+            {/* Email verification banner for unverified accounts */}
+            {user && !user.emailVerified && (
+              <EmailVerificationCard email={user.email ?? ''} />
+            )}
+
             {/* Profile Visibility */}
             <Card>
               <CardHeader>

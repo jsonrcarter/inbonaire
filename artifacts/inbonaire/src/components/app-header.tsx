@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Search, ArrowLeft, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet, ShoppingBag, Calendar, Gift, CreditCard, Star, AlertCircle, CheckCircle, Info, Users, BellOff, Trophy, Palette, Tag, UserCheck, UserX, Loader2, XCircle, ScanLine, UserPlus, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -362,16 +362,36 @@ export function AppHeader({
   }, [navigate, clockScan]);
   const [showVerificationResent, setShowVerificationResent] = useState(false);
 
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const resendCooldownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const resendVerification = async () => {
+    if (resendCooldownSeconds > 0) return;
     try {
-      const res = await fetch('/api/verify-email/resend', { method: 'POST' });
+      const res = await fetch('/api/auth/resend-verification', { method: 'POST', credentials: 'include' });
+      if (res.status === 429) {
+        const data = await res.json().catch(() => ({}));
+        startResendCooldown(data.retryAfter ?? 60);
+        return;
+      }
       if (res.ok) {
         setShowVerificationResent(true);
         setTimeout(() => setShowVerificationResent(false), 5000);
+        startResendCooldown(60);
       }
-    } catch (error) {
-      console.error('Error resending verification:', error);
+    } catch {
     }
+  };
+
+  const startResendCooldown = (seconds: number) => {
+    if (resendCooldownIntervalRef.current) clearInterval(resendCooldownIntervalRef.current);
+    setResendCooldownSeconds(seconds);
+    resendCooldownIntervalRef.current = setInterval(() => {
+      setResendCooldownSeconds((prev) => {
+        if (prev <= 1) { clearInterval(resendCooldownIntervalRef.current!); resendCooldownIntervalRef.current = null; return 0; }
+        return prev - 1;
+      });
+    }, 1000);
   };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -422,10 +442,14 @@ export function AppHeader({
             Please verify your email — check your inbox.{" "}
             <button 
               onClick={resendVerification}
-              disabled={showVerificationResent}
-              className="font-bold underline hover:no-underline disabled:opacity-50"
+              disabled={showVerificationResent || resendCooldownSeconds > 0}
+              className="font-bold underline hover:no-underline disabled:opacity-50 disabled:no-underline"
             >
-              {showVerificationResent ? "Sent!" : "Resend link"}
+              {showVerificationResent
+                ? "Sent!"
+                : resendCooldownSeconds > 0
+                ? `Resend in ${resendCooldownSeconds}s`
+                : "Resend link"}
             </button>
           </p>
         </div>

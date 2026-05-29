@@ -14,9 +14,12 @@ import { z } from "zod";
 import type { User as SchemaUser, PoolParticipant } from "@workspace/db";
 import { safeErrorMessage, safeErrorStack } from "../utils/errors";
 
-// Rate limit map for authenticated /api/verify-email/resend — keyed by user ID.
-const verifyEmailResendRateLimit = new Map<number, number>();
-const VERIFY_EMAIL_RESEND_COOLDOWN_MS = 60_000;
+// Rate limit tracking for authenticated /api/verify-email/resend — keyed by user ID.
+// Stores an array of send timestamps within the rolling 1-hour window.
+const verifyEmailResendHistory = new Map<number, number[]>();
+const VERIFY_EMAIL_RESEND_MAX_PER_HOUR = 3;
+const VERIFY_EMAIL_RESEND_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
+const VERIFY_EMAIL_RESEND_MIN_INTERVAL_MS = 60_000;   // min 60s between attempts
 
 const activePaymentOps = new Set<string>();
 function acquirePaymentLock(key: string): boolean {
@@ -1866,27 +1869,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/verify-email/resend", authMiddleware, async (req, res) => {
+  // POST /api/auth/resend-verification — canonical authenticated resend path (alias below)
+  async function handleVerifyEmailResend(req: any, res: any) {
     try {
       const userId = req.user!.id;
+      const now = Date.now();
 
-      // Enforce per-user cooldown of 60 seconds between resend requests.
-      const lastSent = verifyEmailResendRateLimit.get(userId);
-      if (lastSent && Date.now() - lastSent < VERIFY_EMAIL_RESEND_COOLDOWN_MS) {
-        const retryAfterSec = Math.ceil((VERIFY_EMAIL_RESEND_COOLDOWN_MS - (Date.now() - lastSent)) / 1000);
+      // Prune timestamps older than the 1-hour window, then enforce limits.
+      const history = (verifyEmailResendHistory.get(userId) ?? []).filter(
+        (t) => now - t < VERIFY_EMAIL_RESEND_WINDOW_MS
+      );
+
+      if (history.length >= VERIFY_EMAIL_RESEND_MAX_PER_HOUR) {
+        const oldest = Math.min(...history);
+        const retryAfterSec = Math.ceil((VERIFY_EMAIL_RESEND_WINDOW_MS - (now - oldest)) / 1000);
+        return res.status(429).json({
+          error: `You have used all ${VERIFY_EMAIL_RESEND_MAX_PER_HOUR} resend attempts for this hour. Please try again later.`,
+          retryAfter: retryAfterSec,
+          attemptsUsed: history.length,
+          maxAttempts: VERIFY_EMAIL_RESEND_MAX_PER_HOUR,
+        });
+      }
+
+      // Also enforce a minimum interval between consecutive sends.
+      const lastSent = history.length > 0 ? Math.max(...history) : 0;
+      if (now - lastSent < VERIFY_EMAIL_RESEND_MIN_INTERVAL_MS) {
+        const retryAfterSec = Math.ceil((VERIFY_EMAIL_RESEND_MIN_INTERVAL_MS - (now - lastSent)) / 1000);
         return res.status(429).json({
           error: 'Please wait before requesting another verification email.',
           retryAfter: retryAfterSec,
+          attemptsUsed: history.length,
+          maxAttempts: VERIFY_EMAIL_RESEND_MAX_PER_HOUR,
         });
       }
-      verifyEmailResendRateLimit.set(userId, Date.now());
 
+      // Validate user state before consuming a rate-limit slot.
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ error: 'User not found' });
 
       if (!user.email) return res.status(400).json({ error: 'No email address on file' });
 
-      if (user.emailVerified) return res.json({ success: true, message: 'Email is already verified' });
+      if (user.emailVerified) {
+        return res.status(409).json({
+          error: 'Your email address is already verified.',
+          code: 'EMAIL_ALREADY_VERIFIED',
+        });
+      }
+
+      // All state checks passed — record this attempt now.
+      history.push(now);
+      verifyEmailResendHistory.set(userId, history);
 
       const token = await storage.regenerateVerificationToken(userId);
       if (!token) return res.status(500).json({ error: 'Failed to generate verification token' });
@@ -1913,12 +1945,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ip: req.ip,
         userAgent: req.get('user-agent') || undefined,
       });
-      res.json({ success: true, message: 'Verification email sent' });
+      res.json({ success: true, message: 'Verification email sent', attemptsUsed: history.length, maxAttempts: VERIFY_EMAIL_RESEND_MAX_PER_HOUR });
     } catch (error: any) {
       logRouteError('Error resending verification email', error, req);
       res.status(500).json({ error: 'Failed to send verification email' });
     }
-  });
+  }
+
+  // Register both path variants so existing callers and new callers both work.
+  app.post("/api/verify-email/resend", authMiddleware, handleVerifyEmailResend);
+  app.post("/api/auth/resend-verification", authMiddleware, handleVerifyEmailResend);
 
   // User privacy settings endpoint
   app.patch("/api/user/privacy", async (req, res) => {
