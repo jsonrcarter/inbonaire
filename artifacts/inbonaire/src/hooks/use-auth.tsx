@@ -90,12 +90,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     },
     onError: (error: Error) => {
-      // EMAIL_NOT_VERIFIED is handled inline by each login UI (banner + resend).
-      // Suppress the generic toast so the user doesn't see raw JSON alongside the banner.
-      if (error.message.includes('EMAIL_NOT_VERIFIED')) return;
+      // EMAIL_NOT_VERIFIED and SOCIAL_ACCOUNT_NO_PASSWORD are handled inline
+      // by the login UI (banners). Suppress the global toast for those cases.
+      if (
+        error.message.includes('EMAIL_NOT_VERIFIED') ||
+        error.message.includes('SOCIAL_ACCOUNT_NO_PASSWORD')
+      ) return;
+
+      // apiRequest throws with raw response text as message — parse JSON if possible
+      // so we show a clean message instead of a raw JSON string.
+      let description = "Please check your credentials and try again.";
+      try {
+        const parsed = JSON.parse(error.message);
+        if (parsed?.message) description = parsed.message;
+      } catch {
+        if (error.message && !error.message.startsWith('{')) description = error.message;
+      }
+
       toast({
         title: "Login failed",
-        description: error.message,
+        description,
         variant: "destructive",
       });
     },

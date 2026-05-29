@@ -54,10 +54,19 @@ export default function CompleteProfilePage() {
 
   // Already-complete users go straight through
   useEffect(() => {
-    if (user && user.profileComplete !== false) {
+    if (user && (user as any).profileComplete !== false) {
       navigate("/");
     }
   }, [user, navigate]);
+
+  // Pre-fill display name once the user object arrives (Google redirect causes
+  // user to be null on first render, so we watch for it and setValue when ready).
+  useEffect(() => {
+    if (user && !form.getValues("displayName")) {
+      const name = (user as any).fullName || user.username || "";
+      if (name) form.setValue("displayName", name, { shouldValidate: false });
+    }
+  }, [user, form]);
 
   const rerollId = () => {
     form.setValue("accountId", randomAccountId(), { shouldValidate: true });
