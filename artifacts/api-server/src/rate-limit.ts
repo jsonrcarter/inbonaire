@@ -83,15 +83,21 @@ setInterval(() => {
 }, 5 * 60_000).unref();
 
 // ─── Postgres check ───────────────────────────────────────────────────────────
-// Single atomic upsert:
-//   1. Filters expired timestamps from the stored array.
-//   2. Appends the current timestamp.
-//   3. Returns the resulting count and the oldest timestamp in the window.
+// Two-phase CTE:
+//   1. `filtered` CTE reads the existing timestamps (filtering expired ones)
+//      BEFORE the write so we know the pre-insert count.
+//   2. `upserted` CTE performs the INSERT … ON CONFLICT UPDATE, but ONLY
+//      appends the new timestamp when pre_count < max. Rejected requests
+//      are never stored — the bucket doesn't inflate.
+//   3. Final SELECT returns pre_count and oldest_ts from `filtered`.
 //
-// If count > max the request is rejected. The extra timestamp that was inserted
-// for the rejected request expires naturally when the window rolls over — this
-// is the standard "counter stays incremented on rejection" approach used by most
-// production rate limiters.
+// allowed  = pre_count < max   (unambiguous — no off-by-one edge case)
+// count    = pre_count + 1     (when allowed)
+// Retry-After is derived from oldest_ts: when that slot expires, count
+// drops to max-1 and the next request will be allowed.
+//
+// Note: `upserted` CTE is referenced by the final SELECT via CROSS JOIN
+// so PostgreSQL guarantees the DML executes even when no rows are returned.
 
 interface PgCheckResult {
   allowed: boolean;
@@ -109,35 +115,54 @@ async function pgCheck(
 
   const cutoffMs = nowMs - windowMs;
 
-  const { rows } = await pool.query<{ count: string; oldest_ts: string | null }>(`
-    INSERT INTO rate_limit_buckets (key, timestamps, updated_at)
-    VALUES ($1, jsonb_build_array($2::bigint), NOW())
-    ON CONFLICT (key) DO UPDATE SET
-      timestamps = (
-        COALESCE(
-          (
-            SELECT jsonb_agg(ts::bigint ORDER BY ts::bigint)
-            FROM jsonb_array_elements_text(rate_limit_buckets.timestamps) AS ts
-            WHERE ts::bigint > $3
-          ),
-          '[]'::jsonb
-        ) || jsonb_build_array($2::bigint)
-      ),
-      updated_at = NOW()
-    RETURNING
-      jsonb_array_length(timestamps) AS count,
+  // $1 = key, $2 = nowMs (bigint), $3 = cutoffMs (bigint), $4 = max (int)
+  const { rows } = await pool.query<{ pre_count: string; oldest_ts: string | null }>(`
+    WITH filtered AS (
+      SELECT COALESCE(
+        (
+          SELECT jsonb_agg(ts::bigint ORDER BY ts::bigint)
+          FROM (
+            SELECT jsonb_array_elements_text(timestamps)::bigint AS ts
+            FROM rate_limit_buckets
+            WHERE key = $1
+          ) raw
+          WHERE ts > $3
+        ),
+        '[]'::jsonb
+      ) AS arr
+    ),
+    upserted AS (
+      INSERT INTO rate_limit_buckets (key, timestamps, updated_at)
+      VALUES ($1, jsonb_build_array($2::bigint), NOW())
+      ON CONFLICT (key) DO UPDATE SET
+        timestamps = (
+          SELECT CASE
+            WHEN jsonb_array_length(arr) < $4
+            THEN arr || jsonb_build_array($2::bigint)
+            ELSE arr
+          END
+          FROM filtered
+        ),
+        updated_at = NOW()
+      RETURNING 1 AS done
+    )
+    SELECT
+      jsonb_array_length(arr) AS pre_count,
       (
-        SELECT MIN(val::bigint)
-        FROM jsonb_array_elements_text(timestamps) AS val
+        SELECT MIN(el::bigint)
+        FROM jsonb_array_elements_text(arr) AS el
       ) AS oldest_ts
-  `, [key, nowMs, cutoffMs]);
+    FROM filtered
+    CROSS JOIN (SELECT done FROM upserted) _dml
+  `, [key, nowMs, cutoffMs, max]);
 
   const row = rows[0];
-  if (!row) throw new Error('Upsert returned no rows');
+  if (!row) throw new Error('Rate-limit CTE returned no rows');
 
-  const count   = parseInt(row.count, 10);
+  const preCount = parseInt(row.pre_count, 10);
   const oldestTs = row.oldest_ts != null ? parseInt(row.oldest_ts, 10) : null;
-  return { allowed: count <= max, count, oldestTs };
+  const allowed  = preCount < max;
+  return { allowed, count: allowed ? preCount + 1 : preCount, oldestTs };
 }
 
 // ─── Core factory ─────────────────────────────────────────────────────────────
