@@ -16909,12 +16909,48 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/wallet/linked-bank', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
-      const userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-      const user = userRows[0];
-      const linkedBank = (user as any)?.linkedBankAccount ?? null;
-      res.json(linkedBank);
+      const key = `linked_bank_account_${userId}`;
+      const rows = await db.select().from(platformConfig).where(eq(platformConfig.key, key)).limit(1);
+      if (!rows[0]) return res.json(null);
+      res.json(JSON.parse(rows[0].value));
     } catch {
       res.json(null);
+    }
+  });
+
+  app.post('/api/wallet/link-bank', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const { bankName, accountHolder, iban } = req.body;
+      if (!bankName || !accountHolder || !iban) {
+        return res.status(400).json({ error: 'bankName, accountHolder, and iban are required' });
+      }
+      const ibanClean = String(iban).replace(/\s/g, '').toUpperCase();
+      if (ibanClean.length < 8) {
+        return res.status(400).json({ error: 'Invalid IBAN format' });
+      }
+      const last4 = ibanClean.slice(-4);
+      const record = { bankName: String(bankName), accountHolder: String(accountHolder), last4, linkedAt: new Date().toISOString() };
+      const key = `linked_bank_account_${userId}`;
+      await db.insert(platformConfig)
+        .values({ key, value: JSON.stringify(record) })
+        .onConflictDoUpdate({ target: platformConfig.key, set: { value: JSON.stringify(record), updatedAt: new Date() } });
+      res.json(record);
+    } catch (e) {
+      logger.error('link-bank error', e);
+      res.status(500).json({ error: 'Failed to link bank account' });
+    }
+  });
+
+  app.delete('/api/wallet/linked-bank', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const key = `linked_bank_account_${userId}`;
+      await db.delete(platformConfig).where(eq(platformConfig.key, key));
+      res.json({ success: true });
+    } catch (e) {
+      logger.error('unlink-bank error', e);
+      res.status(500).json({ error: 'Failed to unlink bank account' });
     }
   });
 
@@ -24957,6 +24993,13 @@ The image must be print-ready and commercially polished. Do not include any spel
                   businessId,
                   data: data.data,
                 });
+                const itemName = data.data?.itemName ?? 'an item';
+                sendNotificationToUser(
+                  bizRows[0].ownerId,
+                  'Pool item removal window expired',
+                  `The 4-minute removal window for "${itemName}" has passed.`,
+                  `/my-business`
+                ).catch(() => {});
               }
             } catch (e) {
               logger.warn('Failed to relay pool expiry notification:', e);

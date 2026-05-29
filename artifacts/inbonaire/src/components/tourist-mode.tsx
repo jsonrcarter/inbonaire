@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,12 +192,20 @@ export function TouristInfoBanner({
   const { mode, showTouristInfo } = useTouristModeStore();
   const [showDetails, setShowDetails] = useState(false);
 
+  const { data: tipConfig } = useQuery<{ percentages: number[] }>({
+    queryKey: ['/api/config/tip-percentages'],
+    staleTime: 30 * 60 * 1000,
+    enabled: mode === 'tourist' && showTouristInfo,
+  });
+  const tipPercentages = tipConfig?.percentages ?? [10, 15, 20];
+  const tipRange = `${tipPercentages[0]}–${tipPercentages[tipPercentages.length - 1]}%`;
+
   if (mode !== "tourist" || !showTouristInfo) {
     return null;
   }
 
   const defaultTips = [
-    "Tipping is customary but not required (10-15%)",
+    `Tipping is customary but not required (${tipRange})`,
     "Most places accept USD, but local currency may get better rates",
     "Business hours may vary - call ahead for reservations",
   ];

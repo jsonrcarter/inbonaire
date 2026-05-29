@@ -40,58 +40,160 @@ function LinkedBankAccountCard() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const [showForm, setShowForm] = useState(false);
+  const [bankName, setBankName] = useState('');
+  const [accountHolder, setAccountHolder] = useState('');
+  const [iban, setIban] = useState('');
+
+  const linkMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/wallet/link-bank', { bankName, accountHolder, iban });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to link bank account');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/linked-bank'] });
+      setShowForm(false);
+      setBankName(''); setAccountHolder(''); setIban('');
+      toast({ title: 'Bank account linked', description: 'Your bank account has been connected successfully.' });
+    },
+    onError: (e: Error) => {
+      toast({ title: 'Failed to link account', description: e.message, variant: 'destructive' });
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('DELETE', '/api/wallet/linked-bank');
+      if (!res.ok) throw new Error('Failed to unlink');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/linked-bank'] });
+      toast({ title: 'Bank account removed', description: 'Your bank account has been unlinked.' });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Could not unlink bank account.', variant: 'destructive' });
+    },
+  });
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Landmark className="w-5 h-5" />
-          Linked Bank Account
-        </CardTitle>
-        <CardDescription>Connect your bank account for faster top-ups</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Loading bank info…
-          </div>
-        ) : linkedBank ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Landmark className="w-4 h-4 text-primary" />
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Landmark className="w-5 h-5" />
+            Linked Bank Account
+          </CardTitle>
+          <CardDescription>Connect your bank account for faster top-ups</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center gap-2 text-muted-foreground text-sm">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Loading bank info…
+            </div>
+          ) : linkedBank ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Landmark className="w-4 h-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{linkedBank.bankName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {linkedBank.accountHolder} · •••• {linkedBank.last4}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-medium text-sm">{linkedBank.bankName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {linkedBank.accountHolder} · •••• {linkedBank.last4}
-                  </p>
-                </div>
+                <CheckCircle className="w-5 h-5 text-green-500" />
               </div>
-              <CheckCircle className="w-5 h-5 text-green-500" />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Your bank account is linked and ready for instant top-ups.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 rounded-lg border border-dashed bg-muted/20">
-              <AlertCircle className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-              <p className="text-sm text-muted-foreground">
-                No bank account linked. Connect your bank to enable faster top-ups directly from your account.
+              <p className="text-xs text-muted-foreground">
+                Your bank account is linked and ready for instant top-ups.
               </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-destructive hover:text-destructive"
+                onClick={() => unlinkMutation.mutate()}
+                disabled={unlinkMutation.isPending}
+              >
+                {unlinkMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                Remove Bank Account
+              </Button>
             </div>
-            <Button variant="outline" className="w-full" size="sm" disabled>
-              <Landmark className="w-4 h-4 mr-2" />
-              Connect Bank Account
-              <span className="ml-2 text-xs text-muted-foreground">(Coming soon)</span>
-            </Button>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 rounded-lg border border-dashed bg-muted/20">
+                <AlertCircle className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                <p className="text-sm text-muted-foreground">
+                  No bank account linked. Connect your bank to enable faster top-ups directly from your account.
+                </p>
+              </div>
+              <Button variant="outline" className="w-full" size="sm" onClick={() => setShowForm(true)}>
+                <Landmark className="w-4 h-4 mr-2" />
+                Connect Bank Account
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Bank Account</DialogTitle>
+            <DialogDescription>
+              Enter your bank details below. Your IBAN is stored securely and only the last 4 digits are displayed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bank-name">Bank Name</Label>
+              <Input
+                id="bank-name"
+                placeholder="e.g. MCB Bank, Maduro & Curiel's"
+                value={bankName}
+                onChange={e => setBankName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="account-holder">Account Holder Name</Label>
+              <Input
+                id="account-holder"
+                placeholder="Full name as on bank account"
+                value={accountHolder}
+                onChange={e => setAccountHolder(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="iban">IBAN / Account Number</Label>
+              <Input
+                id="iban"
+                placeholder="BQ08 INGB 0000 0123 45"
+                value={iban}
+                onChange={e => setIban(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Only the last 4 digits will be shown after saving.</p>
+            </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button
+              onClick={() => linkMutation.mutate()}
+              disabled={!bankName || !accountHolder || !iban || linkMutation.isPending}
+            >
+              {linkMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+              Save Bank Account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

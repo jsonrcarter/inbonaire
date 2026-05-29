@@ -147,12 +147,12 @@ export function TableReservation({
     staleTime: 10 * 60 * 1000,
   });
 
-  const tableServiceId = React.useMemo(() => {
+  const tableServiceId = React.useMemo((): number | null => {
     const svc = (businessServices as any[]).find((s: any) =>
       (s.serviceType && s.serviceType.toString().toUpperCase().includes('TABLE')) ||
       (s.name && s.name.toLowerCase().includes('table'))
     );
-    return svc?.id ?? 0;
+    return svc?.id ?? null;
   }, [businessServices]);
 
   useEffect(() => {
@@ -191,6 +191,15 @@ export function TableReservation({
       toast({
         title: "Missing Information",
         description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (tableServiceId === null) {
+      toast({
+        title: "Reservations Unavailable",
+        description: "This business has not set up table reservations yet.",
         variant: "destructive",
       });
       return;
@@ -836,7 +845,7 @@ export function TableReservation({
               </Button>
               <Button
                 onClick={handleSubmit}
-                disabled={isSubmitting || !formData.name || !formData.phone}
+                disabled={isSubmitting || !formData.name || !formData.phone || tableServiceId === null}
                 className="flex-1"
                 size="lg"
               >
