@@ -60,6 +60,9 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [replyingToReview, setReplyingToReview] = useState<Review | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [editingReview, setEditingReview] = useState<Review | null>(null);
+  const [editComment, setEditComment] = useState("");
+  const [editRating, setEditRating] = useState(5);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { t } = useLanguage();
@@ -202,6 +205,22 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         description: error.message || t('common.error', 'Failed to post response'),
         variant: "destructive"
       });
+    }
+  });
+
+  const updateReviewMutation = useMutation({
+    mutationFn: async ({ reviewId, comment, rating }: { reviewId: number; comment: string; rating: number }) => {
+      const res = await apiRequest('PATCH', `/api/reviews/${reviewId}`, { comment, rating });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', businessId, 'reviews'] });
+      setEditingReview(null);
+      setSelectedReview(null);
+      toast({ title: t('common.saved', 'Review updated'), description: t('businessProfile.reviews', 'Your review has been updated') });
+    },
+    onError: (error: Error) => {
+      toast({ title: t('common.error', 'Error'), description: error.message || t('common.error', 'Failed to update review'), variant: "destructive" });
     }
   });
 
@@ -355,7 +374,53 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         onClose={() => setSelectedReview(null)}
         isOwner={currentUserId === selectedReview?.userId}
         onDelete={(reviewId) => deleteReviewMutation.mutate(reviewId)}
+        onEdit={(review) => {
+          setEditingReview(review as unknown as Review);
+          setEditComment(review.comment || '');
+          setEditRating(review.rating);
+          setSelectedReview(null);
+        }}
       />
+
+      <Dialog open={!!editingReview} onOpenChange={(open) => !open && setEditingReview(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('businessProfile.editReview', 'Edit Your Review')}</DialogTitle>
+          </DialogHeader>
+          {editingReview && (
+            <div className="space-y-4">
+              <div>
+                <Label>{t('businessProfile.rating', 'Rating')}</Label>
+                <div className="flex gap-1 mt-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button key={star} type="button" onClick={() => setEditRating(star)}>
+                      <Star className={`h-6 w-6 cursor-pointer ${star <= editRating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Label>{t('businessProfile.reviewComment', 'Comment')}</Label>
+                <Textarea
+                  value={editComment}
+                  onChange={(e) => setEditComment(e.target.value)}
+                  className="mt-1"
+                  rows={4}
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setEditingReview(null)}>{t('common.cancel', 'Cancel')}</Button>
+                <Button
+                  onClick={() => updateReviewMutation.mutate({ reviewId: editingReview.id, comment: editComment, rating: editRating })}
+                  disabled={updateReviewMutation.isPending}
+                >
+                  {t('common.save', 'Save')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!replyingToReview} onOpenChange={(open) => !open && setReplyingToReview(null)}>
         <DialogContent>

@@ -180,7 +180,7 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
   const [orderSearch, setOrderSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
-  const [selectedItems, setSelectedItems] = useState<Record<number, { checked: boolean; qty: number; isDamaged: boolean }>>({});
+  const [selectedItems, setSelectedItems] = useState<Record<string, { checked: boolean; qty: number; isDamaged: boolean }>>({});
   const [reasonCode, setReasonCode] = useState("OTHER");
   const [resolutionType, setResolutionType] = useState<"WALLET"|"STORE_CREDIT"|"EXCHANGE">("WALLET");
   const [exchangeItemId, setExchangeItemId] = useState<number | null>(null);
@@ -224,10 +224,10 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
 
   const selectOrder = (order: any) => {
     setSelectedOrder(order);
-    const items: Record<number, { checked: boolean; qty: number; isDamaged: boolean }> = {};
+    const items: Record<string, { checked: boolean; qty: number; isDamaged: boolean }> = {};
     const rawItems: any[] = Array.isArray(order.items) ? order.items : [];
     rawItems.forEach((it: any, idx: number) => {
-      const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+      const key = it.menuItemId ? `menu-${it.menuItemId}` : it.productId ? `product-${it.productId}` : `idx-${idx}`;
       items[key] = { checked: false, qty: Math.max(1, it.quantity || 1), isDamaged: false };
     });
     setSelectedItems(items);
@@ -237,7 +237,7 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
 
   const selectedCount = Object.values(selectedItems).filter(v => v.checked).length;
   const totalRefund = orderItems.reduce((sum, it, idx) => {
-    const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+    const key = it.menuItemId ? `menu-${it.menuItemId}` : it.productId ? `product-${it.productId}` : `idx-${idx}`;
     const sel = selectedItems[key];
     if (!sel?.checked) return sum;
     return sum + parseFloat(it.price || it.unitPrice || '0') * (sel.qty || 1);
@@ -247,7 +247,7 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
     if (!selectedOrder) return;
     const returnItems = orderItems
       .map((it: any, idx: number) => {
-        const key = it.menuItemId ? it.menuItemId : it.productId ? it.productId + 10000 : idx;
+        const key = it.menuItemId ? `menu-${it.menuItemId}` : it.productId ? `product-${it.productId}` : `idx-${idx}`;
         const sel = selectedItems[key];
         if (!sel?.checked) return null;
         return { ...it, quantity: sel.qty, isDamaged: sel.isDamaged };
@@ -478,14 +478,16 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
 }
 
 function ReturnsSection() {
+  const { t } = useLanguage();
   const [returnSearch, setReturnSearch] = useState("");
   const [selectedReturn, setSelectedReturn] = useState<any>(null);
   const [showProcessPanel, setShowProcessPanel] = useState(false);
+  const [returnsLimit, setReturnsLimit] = useState(20);
 
   const { data: returnsData, isLoading, refetch } = useQuery<{ returns: any[]; total: number }>({
-    queryKey: ['/api/admin/returns'],
+    queryKey: ['/api/admin/returns', returnsLimit],
     queryFn: async () => {
-      const res = await apiRequest("GET", "/api/admin/returns?limit=100");
+      const res = await apiRequest("GET", `/api/admin/returns?limit=${returnsLimit}`);
       if (!res.ok) throw new Error("Failed to fetch returns");
       return res.json();
     },
@@ -520,17 +522,17 @@ function ReturnsSection() {
       <div className="grid grid-cols-3 gap-4">
         <Card className="p-4">
           <p className="text-2xl font-bold">{returns.length}</p>
-          <p className="text-sm text-muted-foreground">Total Returns</p>
+          <p className="text-sm text-muted-foreground">{t('returns.totalReturns', 'Total Returns')}</p>
         </Card>
         <Card className="p-4">
           <p className="text-2xl font-bold">
             ${returns.reduce((s: number, r: any) => s + parseFloat(r.refundAmount || '0'), 0).toFixed(2)}
           </p>
-          <p className="text-sm text-muted-foreground">Total Refunded</p>
+          <p className="text-sm text-muted-foreground">{t('returns.totalRefunded', 'Total Refunded')}</p>
         </Card>
         <Card className="p-4">
           <p className="text-2xl font-bold">{returns.filter((r: any) => r.resolutionType === 'EXCHANGE').length}</p>
-          <p className="text-sm text-muted-foreground">Exchanges</p>
+          <p className="text-sm text-muted-foreground">{t('returns.exchanges', 'Exchanges')}</p>
         </Card>
       </div>
       <div className="relative">
@@ -599,6 +601,15 @@ function ReturnsSection() {
           )}
         </CardContent>
       </Card>
+
+      {returnsData && returnsData.total > returns.length && (
+        <div className="flex justify-center pt-2">
+          <Button variant="outline" onClick={() => setReturnsLimit(l => l + 20)}>
+            Load More ({returns.length} of {returnsData.total})
+          </Button>
+        </div>
+      )}
+
       {selectedReturn && (
         <Card>
           <CardHeader className="pb-3">

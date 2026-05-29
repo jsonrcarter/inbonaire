@@ -7,6 +7,7 @@ import {
   LanguageOption,
   languages
 } from '@/lib/i18n/translations';
+import { apiRequest } from '@/lib/queryClient';
 import { formatDate, formatCurrency, logMissingTranslations } from '@/lib/i18n/validation';
 
 // Translation cache for dynamic translations
@@ -185,12 +186,9 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     setIsRTL(rtlLanguages.includes(newLanguage));
 
     // Persist to DB (fire-and-forget, failure is non-critical)
-    fetch('/api/user/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ preferredLanguage: newLanguage }),
-    }).catch(() => {});
+    apiRequest('PATCH', '/api/user/profile', { preferredLanguage: newLanguage }).catch((err: unknown) => {
+      console.error('[use-language] Failed to sync language preference to server:', err);
+    });
 
     // Update HTML lang attribute for accessibility
     document.documentElement.setAttribute('lang', newLanguage);

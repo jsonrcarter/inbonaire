@@ -351,6 +351,19 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       toast({ title: "End date must be after start date", variant: "destructive" });
       return;
     }
+    const priceVal = parseFloat(formData.price || "0");
+    if (isNaN(priceVal) || priceVal < 0) {
+      toast({ title: "Invalid price", description: "Price must be a non-negative number", variant: "destructive" });
+      return;
+    }
+    if (formData.location && formData.location.length > 200) {
+      toast({ title: "Location too long", description: "Max 200 characters", variant: "destructive" });
+      return;
+    }
+    if (formData.category && formData.category.length > 100) {
+      toast({ title: "Category too long", description: "Max 100 characters", variant: "destructive" });
+      return;
+    }
     if (editingEvent) {
       updateMutation.mutate({ id: editingEvent.id, data: buildPayload() });
     } else {

@@ -22,7 +22,7 @@ import { useLanguage } from "@/hooks/use-language";
 import inBonaireLogo from "@assets/White inbonaire Flmaingo _1762874808012.png";
 
 const resetPasswordSchema = z.object({
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
   confirmPassword: z.string().min(1, "Please confirm your password"),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",

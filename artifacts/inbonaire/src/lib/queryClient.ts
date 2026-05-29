@@ -10,9 +10,26 @@ function getViewModeHeaders(): Record<string, string> {
   return _viewMode === 'consumer' ? { 'X-View-Mode': 'consumer' } : {};
 }
 
+function handlePasswordChangeRequired(status: number, body: string) {
+  if (status === 403) {
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed?.error === 'PASSWORD_CHANGE_REQUIRED') {
+        if (window.location.pathname !== '/change-password') {
+          window.location.href = '/change-password';
+        }
+        throw new Error('PASSWORD_CHANGE_REQUIRED');
+      }
+    } catch (e: any) {
+      if (e?.message === 'PASSWORD_CHANGE_REQUIRED') throw e;
+    }
+  }
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
+    handlePasswordChangeRequired(res.status, text);
     throw new Error(`${res.status}: ${text}`);
   }
 }
@@ -70,6 +87,8 @@ export const getQueryFn: <T>(options: {
     }
 
     if (!response.ok) {
+      const body = await response.text();
+      handlePasswordChangeRequired(response.status, body);
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 

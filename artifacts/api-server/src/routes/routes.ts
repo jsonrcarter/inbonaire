@@ -207,18 +207,6 @@ function unregisterUserSocket(userId: number, ws: WebSocket) {
   if (sockets.size === 0) globalUserSockets.delete(userId);
 }
 
-// In-memory password reset token store (tokens expire in 1 hour)
-const passwordResetTokens = new Map<string, { userId: number; email: string; expiresAt: Date }>();
-
-function cleanExpiredResetTokens() {
-  const now = new Date();
-  for (const [token, data] of passwordResetTokens.entries()) {
-    if (data.expiresAt < now) {
-      passwordResetTokens.delete(token);
-    }
-  }
-}
-setInterval(cleanExpiredResetTokens, 10 * 60 * 1000);
 
 function broadcastPoolUpdate(poolId: number, poolCode: string | null, eventType: string, data: any) {
   if (!globalWss) return;
@@ -662,7 +650,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
     next();
   });
-  
+
+  // Global forced-password-change gate — runs before every route handler, covers
+  // routes that use req.isAuthenticated() directly without going through authMiddleware.
+  const FORCED_CHANGE_ALLOWED = new Set([
+    '/api/user/forced-change-password',
+    '/api/logout',
+    '/api/user',
+  ]);
+  app.use('/api', (req: any, res: any, next: any) => {
+    if (req.user && req.user.passwordResetRequired) {
+      const fullPath = `/api${req.path}`;
+      if (!FORCED_CHANGE_ALLOWED.has(fullPath)) {
+        return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED', message: 'Please change your password before continuing.' });
+      }
+    }
+    next();
+  });
+
   // Setup authentication routes
   setupAuth(app);
 
@@ -5162,8 +5167,15 @@ ${referenceNote ? "Visual reference description: " + referenceNote : ""}
 The image must be print-ready and commercially polished. Do not include any spelling errors. Text should be clearly readable.`;
 
       const imageBuffer = await generateImageBuffer(prompt, imageSize);
-      const base64 = imageBuffer.toString('base64');
-      const imageUrl = `data:image/png;base64,${base64}`;
+      const posterFileName = `poster-ads/${req.user!.id}-${Date.now()}.png`;
+      let imageUrl: string;
+      try {
+        imageUrl = await uploadToFirebaseStorage(posterFileName, imageBuffer, 'image/png');
+      } catch (_uploadErr) {
+        // Fallback to base64 if Firebase storage unavailable
+        const base64 = imageBuffer.toString('base64');
+        imageUrl = `data:image/png;base64,${base64}`;
+      }
       const revisedPrompt = undefined;
 
       if (!isSuperAdmin) {
@@ -7371,6 +7383,18 @@ The image must be print-ready and commercially polished. Do not include any spel
       const ticketUnitPrice = parseFloat(ticketType.price as string) || 0;
       const platformFee = calculateEventTicketFee(ticketUnitPrice, quantity);
 
+      // InWallet: verify sufficient balance before opening transaction
+      if (paymentMethod === 'InWallet') {
+        const buyer = await storage.getUser(req.user!.id);
+        const walletBalance = parseFloat(buyer?.walletBalance || '0');
+        const totalCost = ticketUnitPrice * quantity;
+        if (walletBalance < totalCost) {
+          return res.status(402).json({
+            message: `Insufficient wallet balance. Required: $${totalCost.toFixed(2)}, Available: $${walletBalance.toFixed(2)}`
+          });
+        }
+      }
+
       const createdTickets = await db.transaction(async (tx) => {
         const txTickets = [];
         for (let i = 0; i < quantity; i++) {
@@ -7460,6 +7484,24 @@ The image must be print-ready and commercially polished. Do not include any spel
             quantity,
             feePerTicket: PRICING.EVENTS.TICKET_FEE.toFixed(2),
             feeTotal: platformFee.toFixed(2),
+          });
+        }
+
+        // Deduct wallet balance for InWallet payment
+        if (paymentMethod === 'InWallet') {
+          const totalCost = ticketUnitPrice * quantity;
+          const [buyer] = await tx.select().from(users).where(eq(users.id, req.user!.id));
+          const currentBalance = parseFloat(buyer?.walletBalance || '0');
+          const newBalance = (currentBalance - totalCost).toFixed(2);
+          await tx.update(users).set({ walletBalance: newBalance }).where(eq(users.id, req.user!.id));
+          await tx.insert(walletTransactions).values({
+            userId: req.user!.id,
+            type: 'DEBIT',
+            amount: totalCost.toFixed(2),
+            balanceBefore: currentBalance.toFixed(2),
+            balanceAfter: newBalance,
+            description: `Event ticket purchase: ${quantity}x ${ticketType.ticketType} for event #${eventId}`,
+            createdAt: new Date()
           });
         }
 
@@ -9070,6 +9112,42 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error reporting review', error, req);
       res.status(500).json({ message: "Failed to report review" });
+    }
+  });
+
+  // Report a business
+  app.post("/api/businesses/:id/report", authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+
+      const { reason, description } = req.body;
+      const validReasons = ['spam', 'fake', 'inappropriate', 'harassment', 'scam', 'other'];
+      if (!reason || !validReasons.includes(reason)) {
+        return res.status(400).json({ message: "Invalid reason. Must be one of: spam, fake, inappropriate, harassment, scam, other" });
+      }
+
+      if (description && (typeof description !== 'string' || description.length > 500)) {
+        return res.status(400).json({ message: "Description must be a string of max 500 characters" });
+      }
+
+      // Create a support ticket for admin review
+      const ticketData = insertSupportTicketSchema.parse({
+        userId: req.user!.id,
+        userName: (req.user as any).fullName || (req.user as any).username,
+        userEmail: (req.user as any).email || '',
+        subject: `Business Report: ${business.name} (${reason})`,
+        category: 'GENERAL',
+        message: `Business ID: ${businessId}\nBusiness Name: ${business.name}\nReason: ${reason}\n\nDetails: ${description || 'None provided'}`.slice(0, 490),
+      });
+      const ticket = await storage.createSupportTicket(ticketData);
+
+      res.status(201).json({ success: true, ticketId: ticket.id });
+    } catch (error) {
+      logRouteError('Error reporting business', error, req);
+      res.status(500).json({ message: "Failed to report business" });
     }
   });
 
@@ -18839,6 +18917,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (file.size > maxSize) {
           return res.status(400).json({ message: `File too large. Maximum size is ${maxSizeLabel}.` });
         }
+        // Duration check for video files (max 10 minutes = 600 seconds)
+        if (isVideoFile && file.data) {
+          const durationSeconds = await getVideoDurationSeconds(file.data);
+          if (durationSeconds !== null && durationSeconds > 600) {
+            return res.status(400).json({ message: `Video too long. Maximum duration is 10 minutes.` });
+          }
+        }
       }
       
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -22882,6 +22967,19 @@ The image must be print-ready and commercially polished. Do not include any spel
         paymentStatus: 'PAID',
       });
       logger.info(`POS bank payment confirmed: orderId=${orderId} ref=${ref} confirmedBy=userId:${userId}`);
+
+      // Award loyalty points on POS completion
+      try {
+        if (updated && (updated as any).userId && (updated as any).businessId) {
+          const orderTotal = parseFloat(String((updated as any).totalAmount || '0'));
+          if (orderTotal > 0) {
+            await storage.awardLoyaltyPoints((updated as any).userId, (updated as any).businessId, orderTotal);
+          }
+        }
+      } catch (loyaltyErr) {
+        logger.warn(`Failed to award loyalty points for POS order ${orderId}:`, loyaltyErr);
+      }
+
       res.json(updated);
     } catch (error) {
       logRouteError('Error confirming bank payment', error, req);
@@ -23490,6 +23588,17 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (!isOrderOwner && !isBusinessOwner && !isAdmin) {
         return res.status(403).json({ error: 'Not authorized to update this order' });
+      }
+
+      // Enforce 5-minute cancellation window for consumer-initiated cancellations
+      if (status === 'CANCELLED' && isOrderOwner && !isBusinessOwner && !isAdmin) {
+        const orderCreatedAt = currentOrder.createdAt ? new Date(currentOrder.createdAt) : new Date(0);
+        if (Date.now() - orderCreatedAt.getTime() > 5 * 60 * 1000) {
+          return res.status(400).json({
+            error: 'ORDER_CANCELLATION_WINDOW_EXPIRED',
+            message: 'Orders can only be cancelled within 5 minutes of placement.'
+          });
+        }
       }
 
       const previousStatus = currentOrder.status;
@@ -35242,6 +35351,29 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching pending rewards', error, req);
       res.status(500).json({ error: "Failed to fetch pending rewards" });
+    }
+  });
+
+  // Cancel (revert) a loyalty reward redemption back to PENDING
+  app.post("/api/loyalty/cancel-redemption", authMiddleware, async (req, res) => {
+    try {
+      const { redemptionId } = req.body;
+      if (!redemptionId) return res.status(400).json({ error: "Redemption ID is required" });
+
+      const [redemption] = await db.select().from(rewardRedemptions).where(eq(rewardRedemptions.id, redemptionId));
+      if (!redemption) return res.status(404).json({ error: "Redemption not found" });
+      if (redemption.userId !== req.user!.id) return res.status(403).json({ error: "Unauthorized" });
+      if (redemption.status !== 'APPLIED') return res.status(400).json({ error: "Redemption is not in APPLIED state" });
+
+      const [updated] = await db.update(rewardRedemptions)
+        .set({ status: 'PENDING', orderId: null })
+        .where(eq(rewardRedemptions.id, redemptionId))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      logRouteError('Error cancelling redemption', error, req);
+      res.status(500).json({ error: "Failed to cancel redemption" });
     }
   });
 

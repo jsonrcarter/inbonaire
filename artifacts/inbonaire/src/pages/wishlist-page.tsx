@@ -231,14 +231,18 @@ export default function WishlistPage() {
         navigate("/food");
         break;
       case 'service':
+      case 'rental':
+      case 'booking':
         navigate("/services");
         break;
       case 'event':
+      case 'tour':
         navigate("/events");
         break;
       case 'shopping':
       case 'shop':
       case 'retail':
+      case 'product':
         navigate("/shopping");
         break;
       default:

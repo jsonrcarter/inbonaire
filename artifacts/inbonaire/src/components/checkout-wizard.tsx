@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useCartStore } from "@/lib/cart-store";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { PRICING, calculateConsumerServiceFee } from '@shared/pricing';
@@ -9,7 +10,7 @@ function getTaxRate(businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE', rates?: { g
   if (rates) {
     return businessType === 'SHOP' ? rates.goods : rates.services;
   }
-  return businessType === 'SHOP' ? PRICING.TAX_RATES.GOODS : PRICING.TAX_RATES.SERVICES;
+  return businessType === 'SHOP' ? 0.06 : 0.06;
 }
 
 import { useLanguage } from "@/hooks/use-language";
@@ -318,6 +319,9 @@ export function CheckoutWizard({
     rewardLabel: string;
     discountAmount: number;
   } | null>(null);
+  // Track whether the order was successfully submitted so we don't cancel a
+  // loyalty reward that was already applied to a completed order on close.
+  const orderCompletedRef = useRef(false);
   
   // Gift card state
   const [giftCardCode, setGiftCardCode] = useState('');
@@ -334,6 +338,20 @@ export function CheckoutWizard({
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
   
+  // Cancel any pending loyalty reward when the wizard closes mid-flow (not after order completion)
+  useEffect(() => {
+    if (!open) {
+      if (!orderCompletedRef.current && loyaltyReward?.id) {
+        apiRequest('POST', '/api/loyalty/cancel-redemption', { redemptionId: loyaltyReward.id })
+          .catch((err: unknown) => console.error('[checkout] Failed to cancel loyalty on close:', err));
+        setLoyaltyReward(null);
+      }
+      // Reset flag for next wizard open
+      orderCompletedRef.current = false;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   // Initialize itemNotes from items when items change
   useEffect(() => {
     const initialNotes: Record<string, string> = {};
@@ -368,6 +386,7 @@ export function CheckoutWizard({
   
   const updateItemNote = (itemId: string, note: string) => {
     setItemNotes(prev => ({ ...prev, [itemId]: note }));
+    useCartStore.getState().updateNotes(itemId, note);
   };
   
   const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
@@ -1225,6 +1244,7 @@ export function CheckoutWizard({
   };
   
   const handleFinish = () => {
+    orderCompletedRef.current = true;
     onOrderComplete(orderData);
     onClose();
   };
@@ -1806,7 +1826,20 @@ export function CheckoutWizard({
                     subtotal={subtotal}
                     loyaltyReward={loyaltyReward}
                     onApply={setLoyaltyReward}
-                    onRemove={() => setLoyaltyReward(null)}
+                    onRemove={async () => {
+                      if (loyaltyReward?.id) {
+                        try {
+                          await apiRequest('POST', '/api/loyalty/cancel-redemption', { redemptionId: loyaltyReward.id });
+                        } catch (err) {
+                          // Backend cancellation failed — still clear local state but warn the user
+                          console.error('[checkout] Failed to cancel loyalty redemption on server:', err);
+                          toast({ title: 'Reward removed', description: 'The reward was removed from your order. Note: server sync may be delayed.', variant: 'default' });
+                          setLoyaltyReward(null);
+                          return;
+                        }
+                      }
+                      setLoyaltyReward(null);
+                    }}
                   />
                   
                   <Separator />

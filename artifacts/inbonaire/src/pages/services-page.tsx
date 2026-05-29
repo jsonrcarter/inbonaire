@@ -6,6 +6,8 @@ import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import LoadingFallback from "@/components/loading-fallback";
+import { RestaurantMap } from "@/components/restaurant-map";
+import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
@@ -16,7 +18,7 @@ import {
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
   HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign, Loader2,
-  ChevronLeft, ChevronRight, ImageIcon, X as XIcon
+  ChevronLeft, ChevronRight, ImageIcon, X as XIcon, Map, LayoutGrid
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -155,6 +157,7 @@ export default function ServicesPage() {
   });
 
   const cartStore = useCartStore();
+  const [showMapView, setShowMapView] = useState(false);
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -827,6 +830,14 @@ export default function ServicesPage() {
                   </div>
                 </div>
 
+                {/* Map / Grid Toggle */}
+                <div className="flex justify-end mb-2">
+                  <Button variant="outline" size="sm" onClick={() => setShowMapView(!showMapView)} className="gap-1.5">
+                    {showMapView ? <LayoutGrid className="h-4 w-4" /> : <Map className="h-4 w-4" />}
+                    {showMapView ? 'Grid' : 'Map'}
+                  </Button>
+                </div>
+
                 {/* Services Grid */}
                 <div className="mb-12">
                   {servicesError ? (
@@ -836,6 +847,10 @@ export default function ServicesPage() {
                       description="Please check your connection and try again."
                       onRetry={() => refetchServices()}
                     />
+                  ) : showMapView ? (
+                    <GoogleMapsProvider>
+                      <RestaurantMap key={`map-${selectedCategory}-${activeTab}`} restaurants={filteredServices} label="Service Locations" />
+                    </GoogleMapsProvider>
                   ) : <PaginatedGrid
                     items={filteredServices}
                     renderItem={(service: any) => (

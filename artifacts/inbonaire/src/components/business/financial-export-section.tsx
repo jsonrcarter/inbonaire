@@ -535,9 +535,17 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
               {isSendingEmail ? "Sending…" : "Email Report"}
             </Button>
           </div>
-          {businessEmail && (
+          {businessEmail ? (
             <p className="text-xs text-muted-foreground">
               Reports will be emailed to {businessEmail}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No business email on file.{" "}
+              <a href="/business-dashboard?tab=settings" className="underline text-primary hover:opacity-80">
+                Add one in General Settings
+              </a>{" "}
+              to enable email reports.
             </p>
           )}
         </CardContent>

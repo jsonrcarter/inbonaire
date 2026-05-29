@@ -113,7 +113,7 @@ export function QRScanner({
         const error = data.error || 'Event ticket not found';
         setScanResult({ valid: false, error });
         onScanError?.(error);
-        setTimeout(() => setLastScannedCode(null), 1500);
+        setTimeout(() => setLastScannedCode(null), 5000);
       }
     },
     onError: (error: Error) => {
@@ -136,13 +136,13 @@ export function QRScanner({
           const error = `This QR code type (${data.qrType}) is not allowed here`;
           setScanResult({ valid: false, error });
           onScanError?.(error);
-          setTimeout(() => setLastScannedCode(null), 1500);
+          setTimeout(() => setLastScannedCode(null), 5000);
         } else {
           onScanSuccess?.(data);
         }
       } else {
         onScanError?.(data.error || 'Invalid QR code');
-        setTimeout(() => setLastScannedCode(null), 1500);
+        setTimeout(() => setLastScannedCode(null), 5000);
       }
     },
     onError: (error: Error) => {
@@ -272,7 +272,7 @@ export function QRScanner({
         }
       } else if (!autoValidate) {
         onScanSuccess?.({ valid: true, rawData: rawCode, referenceId: 0 });
-        setTimeout(() => setLastScannedCode(null), 1500);
+        setTimeout(() => setLastScannedCode(null), 5000);
       }
     }
 

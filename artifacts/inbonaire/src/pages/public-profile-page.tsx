@@ -114,6 +114,16 @@ export default function PublicProfilePage() {
     queryClient.invalidateQueries({ queryKey: ["/api/users", numericUserId, "public-profile"] });
   };
 
+  const { data: userReviews } = useQuery<any[]>({
+    queryKey: ["/api/users", numericUserId, "reviews"],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${numericUserId}/reviews`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!numericUserId,
+  });
+
   if (!numericUserId) {
     return (
       <div className="min-h-screen bg-background">
@@ -663,6 +673,37 @@ export default function PublicProfilePage() {
                     </>
                   );
                 })()}
+              </div>
+            </>
+          )}
+
+          {/* Reviews Written Section */}
+          {!isInBonairePage && userReviews && userReviews.length > 0 && (
+            <>
+              <Separator />
+              <div className="p-4" data-testid="section-reviews">
+                <div className="flex items-center gap-2 mb-3">
+                  <Star className="h-5 w-5 text-yellow-500 fill-yellow-500" />
+                  <h3 className="font-semibold">{t('profile.reviewsWritten', 'Reviews Written')}</h3>
+                  <Badge variant="secondary">{userReviews.length}</Badge>
+                </div>
+                <div className="space-y-3">
+                  {userReviews.slice(0, 5).map((review: any, idx: number) => (
+                    <div key={review.id || idx} className="p-3 bg-muted/50 rounded-lg">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-sm font-medium truncate">{review.businessName || t('profile.unknownBusiness', 'A business')}</p>
+                        <div className="flex items-center gap-0.5 shrink-0 ml-2">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star key={i} className={`h-3 w-3 ${i < (review.rating || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground'}`} />
+                          ))}
+                        </div>
+                      </div>
+                      {review.comment && (
+                        <p className="text-xs text-muted-foreground line-clamp-2">{review.comment}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           )}

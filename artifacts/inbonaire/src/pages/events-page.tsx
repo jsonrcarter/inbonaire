@@ -371,6 +371,7 @@ function EventCard({
                   <Button
                     size="sm"
                     className="h-6 px-2 text-xs flex-1 bg-green-500 hover:bg-green-600 text-white"
+                    title={event.price && parseFloat(event.price) > 0 ? t('events.paidTicketCannotLeave', 'Paid ticket – visit My Tickets to manage') : undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (!(event.price && parseFloat(event.price) > 0)) {
@@ -1283,25 +1284,36 @@ export default function EventsPage() {
     mutationFn: async ({ id, data, ticketTiers }: { id: number; data: any; ticketTiers?: Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }> }) => {
       const response = await apiRequest("PATCH", `/api/events/${id}`, data);
       if (ticketTiers && ticketTiers.length > 0) {
+        const tierErrors: string[] = [];
         for (const tier of ticketTiers) {
-          if (tier._deleted && tier.id) {
-            await apiRequest("DELETE", `/api/events/${id}/ticket-types/${tier.id}`);
-          } else if (tier.id) {
-            await apiRequest("PATCH", `/api/events/${id}/ticket-types/${tier.id}`, {
-              price: tier.price,
-              totalAvailable: tier.totalAvailable,
-              maxPerUser: tier.maxPerUser || "10",
-              description: tier.description || null,
-            });
-          } else if (!tier._deleted) {
-            await apiRequest("POST", `/api/events/${id}/ticket-types`, {
-              ticketType: tier.ticketType,
-              price: tier.price,
-              totalAvailable: tier.totalAvailable,
-              maxPerUser: tier.maxPerUser || "10",
-              description: tier.description || null,
-            });
+          try {
+            if (tier._deleted && tier.id) {
+              const r = await apiRequest("DELETE", `/api/events/${id}/ticket-types/${tier.id}`);
+              if (!r.ok) tierErrors.push(`Delete ${tier.ticketType}: ${r.status}`);
+            } else if (tier.id) {
+              const r = await apiRequest("PATCH", `/api/events/${id}/ticket-types/${tier.id}`, {
+                price: tier.price,
+                totalAvailable: tier.totalAvailable,
+                maxPerUser: tier.maxPerUser || "10",
+                description: tier.description || null,
+              });
+              if (!r.ok) tierErrors.push(`Update ${tier.ticketType}: ${r.status}`);
+            } else if (!tier._deleted) {
+              const r = await apiRequest("POST", `/api/events/${id}/ticket-types`, {
+                ticketType: tier.ticketType,
+                price: tier.price,
+                totalAvailable: tier.totalAvailable,
+                maxPerUser: tier.maxPerUser || "10",
+                description: tier.description || null,
+              });
+              if (!r.ok) tierErrors.push(`Create ${tier.ticketType}: ${r.status}`);
+            }
+          } catch (e: any) {
+            tierErrors.push(`${tier.ticketType}: ${e?.message || 'error'}`);
           }
+        }
+        if (tierErrors.length > 0) {
+          throw new Error(`Some ticket tiers failed to save:\n${tierErrors.join('\n')}`);
         }
       }
       return response.json();
@@ -1314,6 +1326,8 @@ export default function EventsPage() {
     },
     onError: (error: Error) => {
       toast({ title: "Update Failed", description: getUserFriendlyErrorMessage(error), variant: "destructive" });
+      // Re-fetch event state so the UI reflects actual server state after partial failure
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
     },
   });
 

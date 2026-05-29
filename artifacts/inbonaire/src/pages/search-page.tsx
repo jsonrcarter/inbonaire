@@ -239,7 +239,7 @@ export default function SearchPage() {
     <Card
       key={`product-${item.id}`}
       className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
-      onClick={() => navigate(`/shopping`)}
+      onClick={() => navigate(item.businessId ? `/business/${item.businessId}` : `/shopping`)}
     >
       {item.imageUrl && (
         <div className="relative">
@@ -282,7 +282,7 @@ export default function SearchPage() {
     <Card
       key={`rental-${item.id}`}
       className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
-      onClick={() => navigate(`/services`)}
+      onClick={() => navigate(item.businessId ? `/business/${item.businessId}` : `/services`)}
     >
       {item.photos?.[0] && (
         <div className="relative">
@@ -328,7 +328,7 @@ export default function SearchPage() {
     <Card
       key={`tour-${item.id}`}
       className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
-      onClick={() => navigate(`/events?tab=tours`)}
+      onClick={() => navigate(item.businessId ? `/business/${item.businessId}` : `/events?tab=tours`)}
     >
       {item.thumbnail && (
         <div className="relative">

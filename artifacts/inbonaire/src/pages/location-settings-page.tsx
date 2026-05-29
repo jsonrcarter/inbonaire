@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLocation, BONAIRE_LOCATION } from '@/hooks/use-location';
 import { useLanguage } from '@/hooks/use-language';
+import { apiRequest } from '@/lib/queryClient';
 import { 
   MapPin, 
   Satellite, 
@@ -27,7 +28,20 @@ export default function LocationSettingsPage() {
     toggleGPS,
   } = useLocation();
 
+  const persistAfterDetectRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (persistAfterDetectRef.current && currentLocation?.coordinates) {
+      persistAfterDetectRef.current = false;
+      apiRequest('PATCH', '/api/user/profile', {
+        latitude: currentLocation.coordinates.lat,
+        longitude: currentLocation.coordinates.lng,
+      }).catch(() => {});
+    }
+  }, [currentLocation]);
+
   const handleGPSDetect = async () => {
+    persistAfterDetectRef.current = true;
     await detectLocation();
   };
 

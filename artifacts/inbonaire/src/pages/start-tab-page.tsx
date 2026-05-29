@@ -6,7 +6,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Store, Users, CheckCircle, ArrowRight } from "lucide-react";
+import { Loader2, Store, Users, CheckCircle, ArrowRight, Minus, Plus } from "lucide-react";
 import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { AppHeader } from "@/components/app-header";
 import { useLanguage } from "@/hooks/use-language";
@@ -27,6 +27,7 @@ export default function StartTabPage() {
   });
   const [createdPool, setCreatedPool] = useState<any>(null);
   const [showPoolWindow, setShowPoolWindow] = useState(false);
+  const [maxParticipants, setMaxParticipants] = useState(10);
 
   const { data: business, isLoading: businessLoading } = useQuery<any>({
     queryKey: [`/api/businesses/${businessId}`],
@@ -47,7 +48,7 @@ export default function StartTabPage() {
     mutationFn: async () => {
       const res = await apiRequest('POST', '/api/pool-shares', {
         businessId: parseInt(businessId || '0'),
-        maxParticipants: 10
+        maxParticipants
       });
       return res.json();
     },
@@ -170,6 +171,32 @@ export default function StartTabPage() {
                   <p className="text-sm text-muted-foreground">
                     {t('common.poolShareDesc')}
                   </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-sm font-medium">{t('common.maxParticipants', 'Max Participants')}</label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 w-9 p-0"
+                      onClick={() => setMaxParticipants(prev => Math.max(2, prev - 1))}
+                    >
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                    <span className="flex-1 text-center font-semibold text-lg">{maxParticipants}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 w-9 p-0"
+                      onClick={() => setMaxParticipants(prev => Math.min(20, prev + 1))}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t('common.maxParticipantsHint', 'Choose 2–20 people who can join this tab')}</p>
                 </div>
 
                 <Button 

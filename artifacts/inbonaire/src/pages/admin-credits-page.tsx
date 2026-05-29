@@ -36,6 +36,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Search, Send, Megaphone, DollarSign, Building2, RefreshCw, ArrowLeft, MessageSquare } from "lucide-react";
+import { useLocation } from "wouter";
 
 interface BusinessCredit {
   businessId: number;
@@ -51,6 +52,7 @@ export default function AdminCreditsPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { t } = useLanguage();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessCredit | null>(null);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
@@ -182,7 +184,7 @@ export default function AdminCreditsPage() {
     <div className="min-h-screen bg-background pb-nav-safe">
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <Button variant="ghost" size="sm" className="mb-4" data-testid="link-back-profile" onClick={() => window.history.back()}>
+          <Button variant="ghost" size="sm" className="mb-4" data-testid="link-back-profile" onClick={() => navigate('/admin-dashboard')}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             {t('admin.backToDashboard', 'Back to Dashboard')}
           </Button>

@@ -41,6 +41,7 @@ interface RestaurantMapProps {
   className?: string;
   additionalLocations?: BusinessLocationMarker[];
   onEventSelect?: (id: number) => void;
+  label?: string;
 }
 
 const BONAIRE_CENTER: [number, number] = [12.1500, -68.2667];
@@ -109,7 +110,7 @@ function BoundsFitter({ restaurants, userLocation, additionalLocations = [] }: {
   return null;
 }
 
-export function RestaurantMap({ restaurants, userLocation, className, additionalLocations = [], onEventSelect }: RestaurantMapProps) {
+export function RestaurantMap({ restaurants, userLocation, className, additionalLocations = [], onEventSelect, label }: RestaurantMapProps) {
   const [, navigate] = useLocation();
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -289,7 +290,7 @@ export function RestaurantMap({ restaurants, userLocation, className, additional
             <DialogTitle className="flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <MapPin className="h-5 w-5" />
-                Restaurant Locations
+                {label || 'Locations'}
               </span>
               <Button variant="ghost" size="sm" onClick={() => setIsFullScreen(false)}>
                 <X className="h-4 w-4" />

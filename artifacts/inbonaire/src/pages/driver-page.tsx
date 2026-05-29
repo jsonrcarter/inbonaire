@@ -7,7 +7,7 @@ import { Redirect } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Truck, MapPin, Package, CheckCircle, Navigation, Phone, RefreshCw, ClipboardList, User } from "lucide-react";
+import { Loader2, Truck, MapPin, Package, CheckCircle, Navigation, Phone, RefreshCw, ClipboardList, User, AlertTriangle } from "lucide-react";
 
 interface DeliveryOrder {
   id: number;
@@ -190,6 +190,19 @@ function DeliveryCard({ delivery, onStatusUpdate }: { delivery: DeliveryOrder; o
               <CheckCircle className="h-4 w-4 mr-2" />
             )}
             {statusCfg.nextLabel}
+          </Button>
+        )}
+
+        {!isTerminal && delivery.deliveryStatus !== 'FAILED' && (
+          <Button
+            className="w-full mt-1"
+            variant="outline"
+            size="sm"
+            onClick={() => updateStatus.mutate('FAILED')}
+            disabled={updateStatus.isPending}
+          >
+            <AlertTriangle className="h-4 w-4 mr-2 text-destructive" />
+            Report Issue / Mark Failed
           </Button>
         )}
 

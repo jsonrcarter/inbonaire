@@ -180,26 +180,26 @@ export function setupAuth(app: Express) {
       const parseResult = registerSchema.safeParse(req.body);
       if (!parseResult.success) {
         const firstError = parseResult.error.issues[0];
-        return res.status(400).send(firstError.message);
+        return res.status(400).json({ message: firstError.message });
       }
 
       // Check username existence
       const existingUsername = await storage.getUserByUsername(req.body.username);
       if (existingUsername) {
-        return res.status(400).send("Username already exists");
+        return res.status(400).json({ message: "Username already exists" });
       }
 
       // Check email existence
       const existingEmail = await storage.getUserByEmail(req.body.email);
       if (existingEmail) {
-        return res.status(400).send("Email already exists");
+        return res.status(400).json({ message: "Email already exists" });
       }
 
       // Check accountId availability and reserved status when provided
       if (req.body.accountId) {
         const existingAccountId = await storage.getUserByAccountId(req.body.accountId);
         if (existingAccountId) {
-          return res.status(400).send("Account ID already taken. Please choose another.");
+          return res.status(400).json({ message: "Account ID already taken. Please choose another." });
         }
         const isSuperadmin = (req.user as any)?.role === 'SUPERADMIN';
         const numericId = parseInt(req.body.accountId, 10);
@@ -207,7 +207,7 @@ export function setupAuth(app: Express) {
           (numericId >= -2 && numericId <= 101) || numericId === 666 || numericId === 777 || numericId === 1134
         );
         if (isReserved) {
-          return res.status(400).send("This account ID is reserved and can only be assigned by a platform admin.");
+          return res.status(400).json({ message: "This account ID is reserved and can only be assigned by a platform admin." });
         }
       }
 
@@ -293,6 +293,20 @@ export function setupAuth(app: Express) {
           const trialEndsAt = new Date();
           trialEndsAt.setDate(trialEndsAt.getDate() + 30);
 
+          // Validate category BEFORE creating any records
+          const catValue = req.body.businessCategory || 'OTHER';
+          const VALID_BUSINESS_CATEGORIES = new Set([
+            'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','VEGAN','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
+            'CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','SERVICES','OTHER',
+            'SPA_WELLNESS','MASSAGE','YOGA','BEAUTY','FITNESS','DIVE_SHOPS','TOUR_GUIDES',
+            'RENTAL','EQUIPMENT_RENTAL','EVENT_SPACE','COMMERCIAL_GEAR','CAR_RENTAL',
+            'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
+            'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
+          ]);
+          if (!VALID_BUSINESS_CATEGORIES.has(catValue) && catValue !== 'OTHER') {
+            return res.status(400).json({ message: `Unknown business category: "${catValue}". Please choose a valid category.` });
+          }
+
           const business = await storage.createBusiness({
             ownerId: user.id,
             name: req.body.businessName,
@@ -316,21 +330,11 @@ export function setupAuth(app: Express) {
           });
 
           // Sync business_categories so the business appears in consumer category filters
-          const catValue = req.body.businessCategory || 'OTHER';
-          const VALID_BUSINESS_CATEGORIES = new Set([
-            'LOCAL_CUISINE','DINING','FAST_FOOD','INTERNATIONAL','VEGAN','FOOD_TRUCK','HOME_KITCHEN','BAKERY',
-            'CLOTHING','SOUVENIRS','GROCERIES','ART','JEWELRY','PRODUCTS','SERVICES','OTHER',
-            'SPA_WELLNESS','MASSAGE','YOGA','BEAUTY','FITNESS','DIVE_SHOPS','TOUR_GUIDES',
-            'RENTAL','EQUIPMENT_RENTAL','EVENT_SPACE','COMMERCIAL_GEAR','CAR_RENTAL',
-            'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
-            'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
-          ]);
-          if (VALID_BUSINESS_CATEGORIES.has(catValue)) {
-            try {
-              await storage.createBusinessCategory({ businessId: business.id, category: catValue as InsertBusinessCategory['category'] });
-            } catch (catErr) {
-              logger.warn(`Failed to create business_categories for business ${business.id}:`, catErr);
-            }
+          try {
+            const safeCategory = VALID_BUSINESS_CATEGORIES.has(catValue) ? catValue : 'OTHER';
+            await storage.createBusinessCategory({ businessId: business.id, category: safeCategory as InsertBusinessCategory['category'] });
+          } catch (catErr) {
+            logger.warn(`Failed to create business_categories for business ${business.id}:`, catErr);
           }
 
           // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
@@ -961,8 +965,8 @@ export function setupAuth(app: Express) {
         return res.status(400).json({ message: "Token and password are required" });
       }
 
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
       }
 
       const user = await storage.getUserByResetToken(token);

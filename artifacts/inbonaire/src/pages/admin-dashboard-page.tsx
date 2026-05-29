@@ -881,11 +881,15 @@ function UserManagementTab() {
                   <SelectContent>
                     <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
                     <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
+                    <SelectItem value="DRIVER">Driver</SelectItem>
                     {isSuperAdmin && (
                       <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
                     )}
                     {isSuperAdmin && (
                       <SelectItem value="SUPPORT">Support</SelectItem>
+                    )}
+                    {isSuperAdmin && (
+                      <SelectItem value="MANAGER">Manager</SelectItem>
                     )}
                     {isSuperAdmin && (
                       <SelectItem value="SUPERADMIN">SuperAdmin</SelectItem>
@@ -6328,6 +6332,7 @@ function DriversManagementTab() {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [addEmail, setAddEmail] = useState('');
+  const [addFullName, setAddFullName] = useState('');
   const [addNotes, setAddNotes] = useState('');
   const [addBusinessId, setAddBusinessId] = useState<string>('');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -6347,13 +6352,18 @@ function DriversManagementTab() {
   });
 
   const addDriver = useMutation({
-    mutationFn: async ({ email, notes, assignedBusinessId }: { email: string; notes: string; assignedBusinessId?: number | null }) => {
-      const res = await apiRequest('POST', '/api/admin/drivers', { email, notes, assignedBusinessId });
+    mutationFn: async ({ email, fullName, notes, assignedBusinessId }: { email: string; fullName: string; notes: string; assignedBusinessId?: number | null }) => {
+      const res = await apiRequest('POST', '/api/admin/drivers', { email, notes: fullName || notes, assignedBusinessId });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.message || 'Failed to add driver');
+      }
       return res.json();
     },
     onSuccess: () => {
       toast({ title: 'Driver added', description: `${addEmail} is now a registered driver.` });
       setAddEmail('');
+      setAddFullName('');
       setAddNotes('');
       setAddBusinessId('');
       setShowAddForm(false);
@@ -6407,7 +6417,7 @@ function DriversManagementTab() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Register New Driver</CardTitle>
-            <CardDescription>Enter the email of an existing user to make them a driver</CardDescription>
+            <CardDescription>Enter the email of an existing user. If no account exists, a new driver account will be created automatically.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
@@ -6418,6 +6428,16 @@ function DriversManagementTab() {
                 value={addEmail}
                 onChange={(e) => setAddEmail(e.target.value)}
               />
+            </div>
+            <div>
+              <Label htmlFor="driver-fullname">Full Name (for new accounts)</Label>
+              <Input
+                id="driver-fullname"
+                placeholder="e.g. John Doe"
+                value={addFullName}
+                onChange={(e) => setAddFullName(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground mt-1">Only used when creating a new driver account.</p>
             </div>
             <div>
               <Label htmlFor="driver-business">Assigned Business (optional)</Label>
@@ -6449,7 +6469,7 @@ function DriversManagementTab() {
             </div>
             <div className="flex gap-2">
               <Button
-                onClick={() => addDriver.mutate({ email: addEmail, notes: addNotes, assignedBusinessId: addBusinessId ? Number(addBusinessId) : null })}
+                onClick={() => addDriver.mutate({ email: addEmail, fullName: addFullName, notes: addNotes, assignedBusinessId: addBusinessId ? Number(addBusinessId) : null })}
                 disabled={!addEmail || addDriver.isPending}
               >
                 {addDriver.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}

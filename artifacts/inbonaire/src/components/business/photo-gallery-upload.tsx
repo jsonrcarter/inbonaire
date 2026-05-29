@@ -26,7 +26,7 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
 
   const existingPhotos: string[] = (business?.galleryImages as string[]) || [];
 
-  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);

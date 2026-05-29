@@ -5,11 +5,13 @@ import { DealCard } from "@/components/deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import LoadingFallback from "@/components/loading-fallback";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { RestaurantMap } from "@/components/restaurant-map";
+import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   ChevronUp, ShoppingBag, Store, Tag,
   Heart, DollarSign, Sparkles, X,
-  LayoutGrid, Shirt, Apple, Gift, Heart as HeartIcon, Laptop, Home
+  LayoutGrid, Shirt, Apple, Gift, Heart as HeartIcon, Laptop, Home, Map
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +46,7 @@ export default function ShoppingPage() {
     canonicalUrl: 'https://inbonaire.com/shopping',
   });
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [showMapView, setShowMapView] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const budgetWasActiveOnMount = useRef(false);
@@ -238,6 +241,14 @@ export default function ShoppingPage() {
               </div>
             </div>
           </Card>
+
+          {/* Map / Grid Toggle */}
+          <div className="flex justify-end mb-2">
+            <Button variant="outline" size="sm" onClick={() => setShowMapView(!showMapView)} className="gap-1.5">
+              {showMapView ? <LayoutGrid className="h-4 w-4" /> : <Map className="h-4 w-4" />}
+              {showMapView ? 'Grid' : 'Map'}
+            </Button>
+          </div>
 
           {/* Shop Category Filters */}
           <div className="mb-4 -mx-4 px-4">
@@ -436,6 +447,10 @@ export default function ShoppingPage() {
                 description="Please check your connection and try again."
                 onRetry={() => refetchShops()}
               />
+            ) : showMapView ? (
+              <GoogleMapsProvider>
+                <RestaurantMap key={`map-${selectedCategory}`} restaurants={filteredShops} label="Shop Locations" />
+              </GoogleMapsProvider>
             ) : (
               <PaginatedGrid
                 items={filteredShops}

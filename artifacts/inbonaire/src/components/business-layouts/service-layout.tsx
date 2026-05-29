@@ -1228,7 +1228,7 @@ export function ServiceLayout({
               )}
               <Button
                 className="w-full"
-                disabled={!rentalStartDate || !rentalEndDate || isDateBooked(new Date(rentalStartDate)) || isDateBooked(new Date(rentalEndDate)) || createRentalBookingMutation.isPending}
+                disabled={!rentalStartDate || !rentalEndDate || isDateBooked(new Date(rentalStartDate)) || isDateBooked(new Date(rentalEndDate)) || createRentalBookingMutation.isPending || (rentalStartDate && rentalEndDate ? Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24)) < (selectedRental?.minRentalDays || 1) : false)}
                 onClick={() => {
                   const days = Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24));
                   createRentalBookingMutation.mutate({

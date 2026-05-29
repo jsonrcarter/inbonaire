@@ -41,6 +41,7 @@ import {
   TrendingUp
 } from "lucide-react";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { PoolWindow } from "./pool-window";
 
@@ -151,6 +152,7 @@ export function EnhancedFloorPlan({
 }: EnhancedFloorPlanProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
+  const [, navigate] = useLocation();
   const canvasRef = useRef<HTMLDivElement>(null);
   const openTabsStore = useOpenTabsStore();
   const activeTabs = openTabsStore.getActiveTabs();
@@ -1493,7 +1495,12 @@ export function EnhancedFloorPlan({
           occupancy={selectedTable.occupancy}
           tab={getTableOpenTab(selectedTable.number) || null}
           onAddItems={() => {
-            toast({ title: t('pos.addItems', 'Add Items'), description: t('pos.navigateToPOS', "Navigate to POS to add items to this table's tab") });
+            const existingTab = selectedTable ? getTableOpenTab(selectedTable.number) : null;
+            const tabId = existingTab?.id;
+            const target = businessId
+              ? `/business/${businessId}?tab=pos${tabId ? `&openTabId=${tabId}` : ''}`
+              : '/';
+            navigate(target);
           }}
           onCloseTab={() => {
             handleChangeTableStatus(selectedTable.id, 'needs_cleaning');

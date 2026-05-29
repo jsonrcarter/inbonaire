@@ -365,7 +365,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
 
   const assignDriverMutation = useMutation({
     mutationFn: async ({ orderId, driverId }: { orderId: number; driverId: number }) => {
-      return apiRequest('POST', `/api/business/deliveries/${orderId}/assign-driver`, { driverId });
+      return apiRequest('POST', `/api/orders/${orderId}/assign-driver`, { driverUserId: driverId });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business/deliveries', businessId] });

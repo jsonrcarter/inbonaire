@@ -251,7 +251,7 @@ export default function OrdersPage() {
 
   const { addItem, clearBusinessItems } = useCartStore();
   
-  const handleReorder = (order: any) => {
+  const handleReorder = async (order: any) => {
     const items = order.items || order.orderItems || [];
     
     if (!items || items.length === 0) {
@@ -262,11 +262,60 @@ export default function OrdersPage() {
       });
       return;
     }
+
+    // Fetch current item state from the server to validate availability and prices
+    let currentMenuItems: any[] = [];
+    let currentProducts: any[] = [];
+    try {
+      const [menuRes, productRes] = await Promise.all([
+        fetch(`/api/menu-items?businessId=${order.businessId}`),
+        fetch(`/api/products?businessId=${order.businessId}`),
+      ]);
+      if (menuRes.ok) currentMenuItems = await menuRes.json();
+      if (productRes.ok) currentProducts = await productRes.json();
+    } catch {
+      // Network issue — proceed with a generic warning
+      toast({ title: t('orders.availabilityWarning', 'Check availability'), description: t('orders.availabilityWarningDesc', 'Could not verify item availability — please confirm before checkout.'), variant: 'default' });
+    }
+
+    const allCurrent = [...currentMenuItems, ...currentProducts];
+    const currentById = new Map(allCurrent.map((i: any) => [i.id, i]));
     
-    clearBusinessItems(order.businessId);
-    
-    // Auto-populate cart with items from the order
+    const unavailable: string[] = [];
+    const priceChanged: string[] = [];
+    const toAdd: any[] = [];
+
     for (const item of items) {
+      const itemId = item.menuItemId || item.productId || item.id;
+      const current = currentById.get(itemId);
+
+      if (current !== undefined) {
+        // Item found — check availability
+        if (current.isAvailable === false) {
+          unavailable.push(item.name || `Item #${itemId}`);
+          continue;
+        }
+        // Check for price change
+        const currentPrice = parseFloat(current.price) || 0;
+        const originalPrice = parseFloat(item.price) || 0;
+        if (Math.abs(currentPrice - originalPrice) > 0.001) {
+          priceChanged.push(`${item.name || `Item #${itemId}`} ($${originalPrice.toFixed(2)} → $${currentPrice.toFixed(2)})`);
+        }
+        toAdd.push({ ...item, price: String(currentPrice) });
+      } else {
+        // Item not found in current catalog snapshot — treat as unavailable to avoid
+        // adding stale/removed items. Items may have been delisted since the original order.
+        unavailable.push(item.name || `Item #${itemId}`);
+      }
+    }
+
+    if (toAdd.length === 0) {
+      toast({ title: t('orders.unableToReorder', 'Unable to reorder'), description: t('orders.allItemsUnavailable', 'All items from this order are currently unavailable.'), variant: 'destructive' });
+      return;
+    }
+
+    clearBusinessItems(order.businessId);
+    for (const item of toAdd) {
       addItem({
         menuItemId: item.menuItemId || item.id,
         name: item.name,
@@ -279,9 +328,15 @@ export default function OrdersPage() {
         notes: item.notes || item.specialInstructions || ''
       });
     }
-    
-    toast({ title: t('orders.itemsAddedToCart', 'Items added to cart'), description: `${items.length} ${t('orders.itemsReadyForCheckout', 'item(s) from your previous order are ready for checkout.')}` });
-    
+
+    if (unavailable.length > 0) {
+      toast({ title: t('orders.itemsUnavailable', 'Items unavailable'), description: `${unavailable.join(', ')} ${t('orders.removedFromReorder', 'could not be added (no longer available).')}`, variant: 'default' });
+    }
+    if (priceChanged.length > 0) {
+      toast({ title: t('orders.priceChanged', 'Prices updated'), description: `${priceChanged.join('; ')}`, variant: 'default' });
+    }
+
+    toast({ title: t('orders.itemsAddedToCart', 'Items added to cart'), description: `${toAdd.length} ${t('orders.itemsReadyForCheckout', 'item(s) from your previous order are ready for checkout.')}` });
     navigate(`/business/${order.businessId}`);
   };
 
@@ -796,7 +851,7 @@ export default function OrdersPage() {
                 </div>
                 
                 <div className="flex gap-2 mt-3">
-                  <Button size="sm" variant="outline" className="flex-1" disabled={!hasRealTabs}>
+                  <Button size="sm" variant="outline" className="flex-1" disabled={!hasRealTabs} onClick={() => { if (tab.businessId) window.location.href = `/business/${tab.businessId}`; }}>
                     <Plus className="h-4 w-4 mr-1" />
                     {t('orders.addItems', 'Add Items')}
                   </Button>
@@ -806,7 +861,6 @@ export default function OrdersPage() {
                     disabled={!hasRealTabs}
                     onClick={async () => {
                       if (hasRealTabs) {
-                        // Try API first, fallback to local
                         try {
                           const response = await fetch(`/api/user/open-tabs/${tab.id}/close`, {
                             method: 'POST',
@@ -815,10 +869,11 @@ export default function OrdersPage() {
                           if (response.ok) {
                             refetchTabs();
                           } else {
-                            localCloseTab(tab.id);
+                            const err = await response.json().catch(() => ({}));
+                            toast({ title: t('orders.closeTabError', 'Could not close tab'), description: err.error || t('common.tryAgain', 'Please try again.'), variant: 'destructive' });
                           }
                         } catch {
-                          localCloseTab(tab.id);
+                          toast({ title: t('orders.closeTabError', 'Could not close tab'), description: t('common.tryAgain', 'Please try again.'), variant: 'destructive' });
                         }
                       }
                     }}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ interface Props {
 
 export function SubscriptionManagementTab({ businessId, businessType }: Props) {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; targetPlan: PlanKey | null; action: "switch" | "cancel" }>({
     open: false,
     targetPlan: null,
@@ -121,6 +123,7 @@ export function SubscriptionManagementTab({ businessId, businessType }: Props) {
       queryClient.invalidateQueries({ queryKey: ["/api/business-accounts"] });
       toast({ title: `Switched to ${PLAN_META[newPlan].label}`, description: "Your subscription has been updated." });
       setConfirmDialog({ open: false, targetPlan: null, action: "switch" });
+      navigate("/subscription-success");
     },
     onError: (err: any) => {
       toast({ title: "Switch failed", description: err?.message || "Could not update subscription.", variant: "destructive" });

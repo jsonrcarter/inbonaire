@@ -275,6 +275,31 @@ export function HappyHourManagementTab({ business, businessAccount }: HappyHourM
       toast({ title: "Select at least one day", variant: "destructive" });
       return;
     }
+    const TIME_RE = /^(1[0-2]|0?[1-9]):[0-5][0-9]\s*(AM|PM)$/i;
+    if (form.startTime && !TIME_RE.test(form.startTime.trim())) {
+      toast({ title: "Invalid start time", description: "Use format like 4:00 PM or 11:30 AM", variant: "destructive" });
+      return;
+    }
+    if (form.endTime && !TIME_RE.test(form.endTime.trim())) {
+      toast({ title: "Invalid end time", description: "Use format like 7:00 PM or 11:30 AM", variant: "destructive" });
+      return;
+    }
+    if (form.startTime && form.endTime) {
+      const parseTime = (t: string) => {
+        const m = t.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!m) return 0;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const period = m[3].toUpperCase();
+        if (period === 'AM' && h === 12) h = 0;
+        if (period === 'PM' && h !== 12) h += 12;
+        return h * 60 + min;
+      };
+      if (parseTime(form.startTime) >= parseTime(form.endTime)) {
+        toast({ title: "Invalid time range", description: "End time must be after start time", variant: "destructive" });
+        return;
+      }
+    }
 
     const payload: any = {
       title: form.title,

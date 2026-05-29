@@ -46,6 +46,7 @@ interface ProfileViewProps {
   onProfileUpdate?: () => void;
   fullBleedBanner?: boolean;
   avatarAlign?: 'left' | 'center';
+  profileVisibility?: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE';
 }
 
 const BIO_MAX_LENGTH = 200;
@@ -65,7 +66,8 @@ export function ProfileView({
   shareBirthday = true,
   onProfileUpdate,
   fullBleedBanner = false,
-  avatarAlign = 'center'
+  avatarAlign = 'center',
+  profileVisibility
 }: ProfileViewProps) {
   const { toast } = useToast();
   
@@ -187,6 +189,13 @@ export function ProfileView({
                   variant="outline"
                   onClick={() => {
                     const profileUrl = `${window.location.origin}/profile/${userId}`;
+                    if (profileVisibility === 'PRIVATE') {
+                      toast({ title: "Profile is private", description: "Your profile is private — recipients won't be able to see it. Change your visibility in Settings to share publicly.", variant: "destructive" });
+                      return;
+                    }
+                    if (profileVisibility === 'FRIENDS_ONLY') {
+                      toast({ title: "Friends only", description: "Only your friends can view this profile link. Make it public in Settings if you want anyone to see it." });
+                    }
                     navigator.clipboard.writeText(profileUrl).then(() => {
                       toast({ title: "Profile link copied to clipboard!" });
                     }).catch(() => {
@@ -297,6 +306,14 @@ export function ProfileView({
                 />
               </div>
             </div>
+
+            {email && (
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input value={email} disabled className="bg-muted cursor-not-allowed" />
+                <p className="text-xs text-muted-foreground">To change your email address, please contact support.</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="edit-dob">Date of Birth</Label>

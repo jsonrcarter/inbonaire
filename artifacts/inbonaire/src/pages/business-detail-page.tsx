@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveRole } from "@/hooks/use-effective-role";
 import { usePremiumStatus } from "@/hooks/use-premium-status";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Heart } from "lucide-react";
+import { Heart, Flag } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useJsonLd } from "@/hooks/use-json-ld";
@@ -105,6 +105,9 @@ export default function BusinessDetailPage() {
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
+  const [showReportDialog, setShowReportDialog] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportDesc, setReportDesc] = useState('');
     const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
@@ -472,7 +475,7 @@ export default function BusinessDetailPage() {
 
   const handleToggleFavorite = () => {
     if (!user) {
-      toast({ title: "Sign in Required", description: "Please sign in to add favorites", variant: "destructive" });
+      navigate('/auth');
       return;
     }
     if (isFavorited) {
@@ -498,6 +501,23 @@ export default function BusinessDetailPage() {
         toast({ title: "Error", description: "Failed to add item to wishlist. Please try again.", variant: "destructive" });
       }
     }
+  });
+
+  const reportBusinessMutation = useMutation({
+    mutationFn: async ({ reason, description }: { reason: string; description: string }) => {
+      const res = await apiRequest('POST', `/api/businesses/${businessId}/report`, { reason, description });
+      if (!res.ok) throw new Error('Failed to submit report');
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: t('report.submitted', 'Report submitted'), description: t('report.reviewedSoon', 'Our team will review it shortly.') });
+      setShowReportDialog(false);
+      setReportReason('');
+      setReportDesc('');
+    },
+    onError: () => {
+      toast({ title: t('report.error', 'Error'), description: t('report.failed', 'Failed to submit report. Please try again.'), variant: 'destructive' });
+    },
   });
 
   // Check if current user is the owner of this business
@@ -838,11 +858,50 @@ export default function BusinessDetailPage() {
 
       default:
         return (
-          <div className="container mx-auto px-4 py-8">
-            <p className="text-center text-muted-foreground">
-              Business type not supported yet
-            </p>
-          </div>
+          <RetailLayout
+            business={businessData}
+            products={businessProducts.map((p: any) => ({
+              id: p.id,
+              businessId: businessId,
+              name: p.name,
+              description: p.description || '',
+              basePrice: Number(p.price) || 0,
+              price: p.price?.toString() || '0',
+              images: p.imageUrl ? [p.imageUrl] : [],
+              image: p.imageUrl,
+              category: p.category || 'Products',
+              productCategoryId: null,
+              inStock: p.inStock !== false,
+              stockQuantity: p.stockQuantity || 0,
+              isSpecial: p.isSpecial || false,
+              isPopular: p.isPopular || false,
+              tags: p.tags || [],
+            }))}
+            onAddToCart={handleAddToCart}
+            onAddToWishlist={(product) => {
+              if (!user) { navigate('/auth'); return; }
+              addToWishlistMutation.mutate({
+                itemType: 'product',
+                itemId: product.id,
+                itemName: product.name,
+                itemPrice: product.price?.toString() || product.basePrice?.toString(),
+                itemImageUrl: product.images?.[0] || product.image,
+                businessId: businessId,
+              });
+            }}
+            isOwner={!!isOwner}
+            deals={[]}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditLogo={() => setIsHeroEditorOpen(true)}
+          />
         );
     }
   };
@@ -850,6 +909,76 @@ export default function BusinessDetailPage() {
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
+
+      {business && (
+        <div className="container mx-auto px-4 pt-2 flex justify-end items-center gap-2">
+          <SocialShare
+            url={`/business/${business.id}`}
+            title={business.name}
+          />
+          {user && (
+            <button
+              onClick={() => setShowReportDialog(true)}
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors px-2 py-1 rounded"
+              title={t('report.reportBusiness', 'Report this business')}
+            >
+              <Flag className="w-3 h-3" />
+              <span>{t('report.report', 'Report')}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <Dialog open={showReportDialog} onOpenChange={setShowReportDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('report.reportBusiness', 'Report Business')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-sm font-medium">{t('report.reason', 'Reason')}</label>
+              <select
+                className="w-full text-sm border rounded-md px-3 py-2 bg-background mt-1"
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+              >
+                <option value="">{t('report.selectReason', 'Select a reason...')}</option>
+                <option value="spam">{t('report.spam', 'Spam or fake listing')}</option>
+                <option value="fake">{t('report.fake', 'Fake or duplicate listing')}</option>
+                <option value="inappropriate">{t('report.inappropriate', 'Inappropriate content')}</option>
+                <option value="harassment">{t('report.harassment', 'Harassment or abuse')}</option>
+                <option value="scam">{t('report.scam', 'Scam or fraud')}</option>
+                <option value="other">{t('report.other', 'Other')}</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">{t('report.details', 'Additional details (optional)')}</label>
+              <textarea
+                className="w-full text-sm border rounded-md px-3 py-2 bg-background mt-1 resize-none"
+                rows={3}
+                placeholder={t('report.detailsPlaceholder', 'Describe the issue...')}
+                value={reportDesc}
+                onChange={(e) => setReportDesc(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button
+                className="px-4 py-2 text-sm border rounded-md hover:bg-muted transition-colors"
+                onClick={() => setShowReportDialog(false)}
+              >
+                {t('common.cancel', 'Cancel')}
+              </button>
+              <button
+                className="px-4 py-2 text-sm bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 transition-colors disabled:opacity-50"
+                disabled={!reportReason || reportBusinessMutation.isPending}
+                onClick={() => reportBusinessMutation.mutate({ reason: reportReason, description: reportDesc })}
+              >
+                {reportBusinessMutation.isPending ? t('common.submitting', 'Submitting...') : t('report.submitReport', 'Submit Report')}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {business?.vacationInfo?.isOnVacation && (
         <div className="w-full bg-amber-500 text-white px-4 py-3">

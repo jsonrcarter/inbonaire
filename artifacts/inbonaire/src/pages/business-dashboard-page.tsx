@@ -92,7 +92,7 @@ import { AdsTab } from "@/components/business/ads-tab";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
@@ -449,9 +449,7 @@ export function BusinessAnalyticsTab({ businessId, onNavigateTab }: { businessId
                           size="sm" 
                           className="h-8 w-8 p-0"
                           onClick={() => {
-                            if (onNavigateTab) {
-                              onNavigateTab('orders');
-                            }
+                            window.open(`/orders?orderId=${order.id}`, '_blank');
                           }}
                         >
                           <Eye className="h-4 w-4" />
@@ -1398,20 +1396,20 @@ export default function BusinessDashboardPage() {
                     </Card>
                   </Link>
 
-                  {/* My Team shortcut */}
+                  {/* Staff Dashboard shortcut */}
                   <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/20 hover:border-green-400 hover:bg-green-100/60 dark:hover:bg-green-950/40 transition-colors cursor-pointer h-full" onClick={() => setActiveTab('staff')}>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-green-800 dark:text-green-300 flex items-center gap-2 text-base">
                         <Users className="h-5 w-5" />
-                        {t('business.dashboard.myTeam', 'My Team')}
+                        {t('business.dashboard.staffDashboard', 'Staff Dashboard')}
                       </CardTitle>
                       <CardDescription className="text-green-700 dark:text-green-400">
-                        {t('business.dashboard.myTeamDescription', 'Manage your staff members and their roles')}
+                        {t('business.dashboard.staffDashboardDescription', 'Manage staff roles and scheduling right here')}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="text-green-700 dark:text-green-400">
-                      <p className="text-sm">{t('business.dashboard.myTeamHint', 'View and manage employees, set roles, and track your team.')}</p>
-                      <p className="text-xs font-semibold mt-2 flex items-center gap-1">{t('business.dashboard.openTeamManagement', 'Open Team Management')} →</p>
+                      <p className="text-sm">{t('business.dashboard.staffDashboardHint', 'Add employees, assign roles, and manage shifts in this dashboard.')}</p>
+                      <p className="text-xs font-semibold mt-2 flex items-center gap-1">{t('business.dashboard.openStaffDashboard', 'Open Staff Dashboard')} →</p>
                     </CardContent>
                   </Card>
                 </div>
@@ -1475,7 +1473,7 @@ export default function BusinessDashboardPage() {
                           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                             {(business?.galleryImages as string[] || []).map((imgUrl: string, idx: number) => (
                               <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden bg-muted">
-                                <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; const parent = e.currentTarget.parentElement; if (parent) { const placeholder = document.createElement('div'); placeholder.className = 'w-full h-full flex flex-col items-center justify-center bg-muted text-muted-foreground text-xs gap-1'; placeholder.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted-foreground/50"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>Failed to load</span>'; parent.appendChild(placeholder); } }} />
                                 <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                   <Button
                                     size="sm"
@@ -1639,7 +1637,7 @@ export default function BusinessDashboardPage() {
 
               {/* MY TEAM TAB - Staff Management for all business types */}
               <TabsContent value="staff" className="space-y-6 mt-6">
-                <StaffManagementTab />
+                <EnhancedStaffManagement businessId={business?.id} />
               </TabsContent>
 
             </div>

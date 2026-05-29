@@ -497,6 +497,7 @@ export default function TeamsDashboardPage() {
   const hasInventoryAccess = !!(portalData?.capabilities?.inventory || canAccessInventory(portalData?.employee?.posRole));
   const hasStaffAccess = !!(portalData?.capabilities?.myPeople || canAccessPeople(portalData?.employee?.posRole));
   const hasPayrollAccess = canAccessPeople(portalData?.employee?.posRole);
+  const isOwnerOrManager = ['OWNER', 'MANAGER'].includes(portalData?.employee?.posRole || '');
 
   const sendChatMutation = useMutation({
     mutationFn: async (content: string) => {
@@ -962,13 +963,15 @@ export default function TeamsDashboardPage() {
                         {qm.label}
                       </Button>
                     ))}
-                    <Button
-                      variant="outline"
-                      className="border-dashed flex items-center gap-2"
-                      onClick={() => navigate("/business-dashboard?tab=settings")}
-                    >
-                      + Add Quick Response
-                    </Button>
+                    {isOwnerOrManager && (
+                      <Button
+                        variant="outline"
+                        className="border-dashed flex items-center gap-2"
+                        onClick={() => navigate("/business-dashboard?tab=settings")}
+                      >
+                        + Add Quick Response
+                      </Button>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Textarea
@@ -1004,22 +1007,28 @@ export default function TeamsDashboardPage() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {quickMessages.map((qm) => (
                       <div key={qm.id} className="text-center p-4 border rounded-lg">
-                        <Button className={`${qm.color} text-white w-full mb-2`} disabled>
+                        <Button
+                          className={`${qm.color} text-white w-full mb-2`}
+                          disabled={!selectedOrder || sendMessageMutation.isPending}
+                          onClick={() => selectedOrder && handleSendQuickMessage(selectedOrder.id, qm.message)}
+                        >
                           {qm.label}
                         </Button>
                         <p className="text-xs text-muted-foreground">{qm.message}</p>
                       </div>
                     ))}
-                    <div className="text-center p-4 border border-dashed rounded-lg flex items-center justify-center">
-                      <Button 
-                        variant="ghost" 
-                        className="w-full h-full flex flex-col gap-1"
-                        onClick={() => navigate("/business-dashboard?tab=settings")}
-                      >
-                        <span className="font-semibold text-primary">+ Add</span>
-                        <span className="text-xs text-muted-foreground text-center">Quick Response</span>
-                      </Button>
-                    </div>
+                    {isOwnerOrManager && (
+                      <div className="text-center p-4 border border-dashed rounded-lg flex items-center justify-center">
+                        <Button 
+                          variant="ghost" 
+                          className="w-full h-full flex flex-col gap-1"
+                          onClick={() => navigate("/business-dashboard?tab=settings")}
+                        >
+                          <span className="font-semibold text-primary">+ Add</span>
+                          <span className="text-xs text-muted-foreground text-center">Quick Response</span>
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
 

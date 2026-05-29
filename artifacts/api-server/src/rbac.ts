@@ -332,7 +332,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       return res.status(500).json({ error: 'Authentication error' });
     }
   }
-  
+
+  // Enforce forced-password-change: block all endpoints until password is changed
+  if ((req.user as any)?.passwordResetRequired) {
+    const allowedPaths = new Set(['/api/user/forced-change-password', '/api/logout', '/api/user']);
+    if (!allowedPaths.has(req.path)) {
+      return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED', message: 'Please change your password before continuing.' });
+    }
+  }
+
   next();
 }
 

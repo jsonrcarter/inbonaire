@@ -33,8 +33,14 @@ function DeltaBadge({ current, previous, format = 'number', lowerIsBetter = fals
   format?: 'number' | 'currency' | 'percent';
   lowerIsBetter?: boolean;
 }) {
+  if (previous === undefined || previous === null || current === undefined || current === null) {
+    return <span className="text-xs text-muted-foreground px-1">N/A</span>;
+  }
   if (previous === 0 && current === 0) return null;
-  const pct = previous === 0 ? (current > 0 ? 100 : 0) : Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+  if (previous === 0) {
+    return <span className="text-xs text-muted-foreground px-1">No comparison data</span>;
+  }
+  const pct = Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
   const isUp = pct >= 0;
   const isGood = lowerIsBetter ? !isUp : isUp;
   const absVal = Math.abs(pct);
