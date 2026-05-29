@@ -2695,6 +2695,7 @@ export function RestaurantLayout({
             name: item.name,
             price: cartItem.unitPrice,
             quantity: cartItem.quantity,
+            taxCategory: (item as any).taxCategory ?? 'TAXABLE',
             note: notesParts.length > 0 ? notesParts.join(' | ') : undefined
           };
         }).filter(Boolean) as CheckoutItem[]}

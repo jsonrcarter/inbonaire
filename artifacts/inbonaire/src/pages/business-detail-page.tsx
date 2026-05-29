@@ -147,7 +147,8 @@ export default function BusinessDetailPage() {
       quantity: 1,
       businessId,
       businessName: business?.name || 'Business',
-      imageUrl
+      imageUrl,
+      taxCategory: (product as any).taxCategory ?? 'TAXABLE',
     });
 
     toast({
@@ -174,7 +175,8 @@ export default function BusinessDetailPage() {
         quantity: 1,
         businessId,
         businessName: business?.name || 'Business',
-        imageUrl
+        imageUrl,
+        taxCategory: (product as any).taxCategory ?? 'TAXABLE',
       });
       setPendingProduct(null);
       setShowSwitchWarning(false);
@@ -227,6 +229,7 @@ export default function BusinessDetailPage() {
       name: item.name,
       price: Number(item.price),
       quantity: item.quantity,
+      taxCategory: item.taxCategory,
       appointment: item.appointment,
     }));
   };

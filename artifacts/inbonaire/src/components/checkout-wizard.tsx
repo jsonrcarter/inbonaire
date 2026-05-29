@@ -62,6 +62,7 @@ export interface CheckoutItem {
   name: string;
   price: number;
   quantity: number;
+  taxCategory?: 'TAXABLE' | 'EXEMPT';
   note?: string;
   appointment?: {
     date: string;
@@ -437,6 +438,15 @@ export function CheckoutWizard({
     [items]
   );
 
+  // Taxable subtotal: exclude items marked EXEMPT (defaults to TAXABLE if taxCategory not provided)
+  const taxableSubtotal = useMemo(() =>
+    items.reduce((sum, item) => {
+      if ((item.taxCategory ?? 'TAXABLE') === 'EXEMPT') return sum;
+      return sum + (item.price * item.quantity);
+    }, 0),
+    [items]
+  );
+
   const isCartEmpty = items.length === 0;
 
   const tipAmount = useMemo(() => {
@@ -517,11 +527,12 @@ export function CheckoutWizard({
   const taxAmount = useMemo(() => {
     if (isBusinessPOS) return 0;
     if (capabilities.taxRateEnabled && capabilities.taxInclusive) {
-      // Inclusive: tax is embedded in subtotal — extract it (informational only, not added to total)
-      return parseFloat((subtotal * taxRate / (1 + taxRate)).toFixed(2));
+      // Inclusive: tax is embedded in taxable items' prices — extract informational amount
+      return parseFloat((taxableSubtotal * taxRate / (1 + taxRate)).toFixed(2));
     }
-    return parseFloat((subtotal * taxRate).toFixed(2));
-  }, [subtotal, taxRate, isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxInclusive]);
+    // Exclusive: apply tax rate only to taxable items
+    return parseFloat((taxableSubtotal * taxRate).toFixed(2));
+  }, [taxableSubtotal, taxRate, isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxInclusive]);
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;

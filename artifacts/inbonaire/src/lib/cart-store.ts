@@ -19,6 +19,7 @@ export interface CartItem {
   businessId: number;
   businessName: string;
   imageUrl?: string;
+  taxCategory?: 'TAXABLE' | 'EXEMPT';
   modifiers?: Array<{ name: string; price: number }>;
   notes?: string;
   appointment?: AppointmentMeta;

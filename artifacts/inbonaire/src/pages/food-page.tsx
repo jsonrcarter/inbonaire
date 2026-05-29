@@ -1219,6 +1219,7 @@ export default function FoodPage() {
             name: item.name,
             price: item.price,
             quantity: item.quantity,
+            taxCategory: item.taxCategory,
             note: item.notes
           }))}
           businessId={cartStore.items[0]?.businessId || 0}

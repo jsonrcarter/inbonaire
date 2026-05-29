@@ -49,6 +49,7 @@ interface ReceiptData {
   items: ReceiptItem[];
   subtotal: number;
   taxAmount: number;
+  taxSnapshot: { name: string; rate: number; amount: number; inclusive?: boolean } | null;
   deliveryFee: number;
   transactionFee: number;
   tipAmount: number;
@@ -241,7 +242,11 @@ export function ReceiptDrawer({ orderId, open, onClose }: ReceiptDrawerProps) {
               </div>
               {receipt.taxAmount > 0 && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Tax</span>
+                  <span>
+                    {receipt.taxSnapshot?.name ?? 'Tax'}
+                    {receipt.taxSnapshot?.rate != null && ` (${(receipt.taxSnapshot.rate * 100).toFixed(1)}%)`}
+                    {receipt.taxSnapshot?.inclusive && ' · incl.'}
+                  </span>
                   <span>${receipt.taxAmount.toFixed(2)}</span>
                 </div>
               )}

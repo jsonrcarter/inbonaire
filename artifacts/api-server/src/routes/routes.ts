@@ -15274,6 +15274,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         items,
         subtotal,
         taxAmount,
+        taxSnapshot: (order as any).taxSnapshot || null,
         deliveryFee,
         transactionFee,
         tipAmount,
