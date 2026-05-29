@@ -14,33 +14,64 @@ import { TermsReacceptModal } from '@/components/terms-reaccept-modal';
 
 class GlobalErrorBoundary extends Component<
   { children: React.ReactNode },
-  { hasError: boolean; error: Error | null }
+  { hasError: boolean; error: Error | null; errorInfo: React.ErrorInfo | null }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, errorInfo: null };
   }
 
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, error };
   }
 
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    this.setState({ errorInfo: info });
+    // Report to server for visibility — best effort, non-blocking
+    try {
+      fetch('/api/log/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: error.message,
+          stack: error.stack,
+          componentStack: info.componentStack,
+          url: window.location.href,
+          timestamp: new Date().toISOString(),
+        }),
+      }).catch(() => {});
+    } catch {}
+  }
+
   render() {
     if (this.state.hasError) {
       return (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', padding: '2rem', fontFamily: 'system-ui, sans-serif', background: '#fafafa' }}>
-          <div style={{ maxWidth: '400px', textAlign: 'center' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>!</div>
+          <div style={{ maxWidth: '420px', textAlign: 'center' }}>
+            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
             <h1 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '0.5rem', color: '#1a1a1a' }}>Something went wrong</h1>
-            <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-              The page encountered an unexpected error. Please try refreshing.
+            <p style={{ color: '#666', marginBottom: '0.5rem', fontSize: '0.9rem' }}>
+              The page encountered an unexpected error.
             </p>
-            <button
-              onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = '/'; }}
-              style={{ padding: '0.6rem 1.5rem', background: '#f97316', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 500 }}
-            >
-              Refresh App
-            </button>
+            {this.state.error && (
+              <p style={{ color: '#999', marginBottom: '1.5rem', fontSize: '0.75rem', fontFamily: 'monospace', background: '#f3f4f6', padding: '0.5rem 0.75rem', borderRadius: '0.375rem', textAlign: 'left', wordBreak: 'break-word' }}>
+                {this.state.error.message}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => this.setState({ hasError: false, error: null, errorInfo: null })}
+                style={{ padding: '0.6rem 1.25rem', background: 'transparent', color: '#f97316', border: '1.5px solid #f97316', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 500 }}
+              >
+                Try Again
+              </button>
+              <button
+                onClick={() => { this.setState({ hasError: false, error: null, errorInfo: null }); window.location.href = '/'; }}
+                style={{ padding: '0.6rem 1.25rem', background: '#f97316', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 500 }}
+              >
+                Go to Home
+              </button>
+            </div>
           </div>
         </div>
       );

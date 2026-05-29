@@ -163,5 +163,48 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || '/';
-  event.waitUntil(clients.openWindow(url));
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Focus an existing window if already open (iOS Safari behaviour)
+      for (const client of clientList) {
+        if (client.url === url && 'focus' in client) return client.focus();
+      }
+      return clients.openWindow(url);
+    })
+  );
+});
+
+// iOS Safari 16.4+ requires pushsubscriptionchange to re-subscribe automatically
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    self.registration.pushManager.getSubscription().then((subscription) => {
+      if (subscription) return subscription;
+      // Re-subscribe using the stored application server key (VAPID public key)
+      return self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: self.__VAPID_PUBLIC_KEY__ || undefined,
+      });
+    }).then((newSubscription) => {
+      if (!newSubscription) return;
+      // Notify the app server of the updated subscription endpoint
+      return fetch('/api/push/resubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: newSubscription }),
+      }).catch(() => {});
+    })
+  );
+});
+
+// iOS standalone mode detection: post message to clients so app can request push permission
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'IOS_CHECK_PUSH_PERMISSION') {
+    self.registration.pushManager.getSubscription().then((sub) => {
+      event.source && event.source.postMessage({
+        type: 'IOS_PUSH_STATUS',
+        subscribed: !!sub,
+        endpoint: sub ? sub.endpoint : null,
+      });
+    });
+  }
 });

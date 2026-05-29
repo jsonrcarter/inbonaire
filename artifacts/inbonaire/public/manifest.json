@@ -10,6 +10,8 @@
   "background_color": "#FFFFFF",
   "theme_color": "#FF9500",
   "categories": ["food", "shopping", "lifestyle", "entertainment"],
+  "prefer_related_applications": false,
+  "id": "inbonaire-pwa",
   "icons": [
     {
       "src": "/images/icon-192x192.png",
@@ -22,6 +24,15 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/images/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "inBonaire home screen"
     }
   ]
 }
