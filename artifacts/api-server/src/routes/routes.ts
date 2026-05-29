@@ -14384,8 +14384,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         ? (businessTaxRate > 0 ? taxableSubtotal * businessTaxRate / (1 + businessTaxRate) : 0)
         : taxableSubtotal * businessTaxRate;
       const taxAmount = Math.round(taxAmountRaw * 100) / 100;
+      // Include taxable/exempt subtotals in snapshot for accurate per-item analytics (not order-level approximation)
+      const exemptSubtotal = Math.max(0, subtotal - taxableSubtotal);
       const taxSnapshot = taxRateEnabled && businessTaxRate > 0
-        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate, amount: taxAmount }
+        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate, amount: taxAmount, taxableSubtotal: Math.round(taxableSubtotal * 100) / 100, exemptSubtotal: Math.round(exemptSubtotal * 100) / 100 }
         : null;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
@@ -20328,11 +20330,25 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       const totalRevenue = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
       const totalTaxCollected = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.taxAmount || 0), 0);
-      // taxable sales = orders that had tax charged; exempt = the rest
-      const taxableSales = allOrders
-        .filter((o: any) => parseFloat(o.taxAmount || 0) > 0)
-        .reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
-      const exemptSales = Math.max(0, totalRevenue - taxableSales);
+      // Use item-level taxable/exempt subtotals from taxSnapshot for accuracy on mixed orders.
+      // Fall back to order-level heuristic for legacy orders without a snapshot.
+      let taxableSales = 0;
+      let exemptSales = 0;
+      for (const o of allOrders) {
+        const snap = o.taxSnapshot as { taxableSubtotal?: number; exemptSubtotal?: number } | null | undefined;
+        if (snap && snap.taxableSubtotal !== undefined && snap.exemptSubtotal !== undefined) {
+          taxableSales += snap.taxableSubtotal;
+          exemptSales += snap.exemptSubtotal;
+        } else {
+          // Legacy order: classify whole order by whether any tax was charged
+          const orderTotal = parseFloat(o.subtotal || o.totalAmount || 0);
+          if (parseFloat(o.taxAmount || 0) > 0) {
+            taxableSales += orderTotal;
+          } else {
+            exemptSales += orderTotal;
+          }
+        }
+      }
       const totalPlatformFees = allOrders.reduce((sum: number, o: any) => {
         const gross = parseFloat(o.subtotal || o.totalAmount || 0);
         return sum + parseFloat((gross * getPlatformFeePercent(gross) / 100).toFixed(2));

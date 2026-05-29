@@ -507,7 +507,8 @@ export function CheckoutWizard({
     // (backend only charges tax when taxRateEnabled === true — frontend must match)
     if (!capabilities.taxRateEnabled) return 0;
     if (capabilities.taxRate != null) return parseFloat(String(capabilities.taxRate));
-    return getTaxRate(capabilities.businessType, taxRates);
+    // taxRateEnabled but no rate set → backend charges 0; match that here instead of falling back to platform rate
+    return 0;
   }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate, capabilities.businessType, taxRates]);
 
   // Display label: use business-configured label or fall back to "Tax"
