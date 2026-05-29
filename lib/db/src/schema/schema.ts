@@ -2848,6 +2848,7 @@ export const walletTransactions = pgTable("wallet_transactions", {
   description: text("description"),
   giftId: integer("gift_id"), // Links to gift_orders if related
   holdId: integer("hold_id"), // Links to wallet_holds if related
+  orderId: integer("order_id"), // Links to new_orders.id when related to an order
   createdAt: timestamp("created_at").defaultNow(),
 });
 

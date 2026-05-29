@@ -14511,16 +14511,6 @@ The image must be print-ready and commercially polished. Do not include any spel
             .set({ walletBalance: newBalance.toFixed(2) })
             .where(eq(users.id, walletUserId));
 
-          await tx.insert(walletTransactions).values({
-            userId: walletUserId,
-            type: 'DEBIT',
-            amount: totalAmount.toFixed(2),
-            description: posWalletCustomerId ? `Service POS payment at business #${businessId}` : `Order payment - ${businessId}`,
-            balanceBefore: walletBalance.toFixed(2),
-            balanceAfter: newBalance.toFixed(2),
-            createdAt: new Date()
-          });
-
           // Validate + deduct menu item stock atomically before committing the order.
           // Throws a typed stockError if any item is out of stock, rolling back the tx.
           await deductMenuStockInTx(tx, items);
@@ -14563,6 +14553,20 @@ The image must be print-ready and commercially polished. Do not include any spel
             })),
             idempotencyKey: idempotencyKey || null,
           } as any).returning();
+
+          // Insert wallet debit tx here (after order creation) so we can store orderId
+          await tx.insert(walletTransactions).values({
+            userId: walletUserId,
+            type: 'DEBIT',
+            amount: totalAmount.toFixed(2),
+            description: posWalletCustomerId
+              ? `Service POS payment at business #${businessId}`
+              : `Order payment #${orderNumber}`,
+            balanceBefore: walletBalance.toFixed(2),
+            balanceAfter: newBalance.toFixed(2),
+            orderId: createdOrder.id,
+            createdAt: new Date()
+          });
 
           if (validatedGiftCard && giftCardDiscount > 0) {
             const gcBalance = parseFloat(validatedGiftCard.balance);
@@ -14947,6 +14951,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           description: `Order payment #${order.orderNumber}`,
           balanceBefore: walletBalance.toFixed(2),
           balanceAfter: newBalance.toFixed(2),
+          orderId: order.id,
           createdAt: new Date()
         });
 
@@ -15151,6 +15156,70 @@ The image must be print-ready and commercially polished. Do not include any spel
     } catch (error) {
       logRouteError('Error fetching order', error, req);
       res.status(500).json({ error: 'Failed to fetch order' });
+    }
+  });
+
+  // Receipt data for a specific order (consumer + ADMIN/SUPERADMIN only)
+  app.get('/api/orders/:orderId/receipt', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'Invalid order ID' });
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+
+      const isOwner = order.userId === req.user!.id;
+      const isPrivileged = ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any)?.role || '');
+      if (!isOwner && !isPrivileged) return res.status(403).json({ error: 'Access denied' });
+
+      const business = await storage.getBusiness((order as any).businessId);
+
+      const items = ((order as any).items || []).map((item: any) => ({
+        name: item.name || 'Item',
+        quantity: item.quantity || 1,
+        price: parseFloat(item.price || '0'),
+        subtotal: parseFloat(item.price || '0') * (item.quantity || 1),
+        notes: item.notes || null,
+        modifiers: item.modifiers || [],
+      }));
+
+      const subtotal    = parseFloat((order as any).subtotal || '0');
+      const taxAmount   = parseFloat((order as any).taxAmount || '0');
+      const deliveryFee = parseFloat((order as any).deliveryFee || '0');
+      const transactionFee = parseFloat((order as any).transactionFee || '0');
+      const tipAmount   = parseFloat((order as any).tipAmount || '0');
+      const totalAmount = parseFloat((order as any).totalAmount || '0');
+      const refundAmount = parseFloat((order as any).refundAmount || '0');
+
+      res.json({
+        orderId: order.id,
+        orderNumber: (order as any).orderNumber || `#${orderId}`,
+        status: (order as any).status,
+        serviceType: (order as any).serviceType,
+        paymentMethod: (order as any).paymentMethod || 'inwallet',
+        paymentStatus: (order as any).paymentStatus,
+        createdAt: (order as any).createdAt,
+        specialInstructions: (order as any).specialInstructions || null,
+        deliveryAddress: (order as any).deliveryAddress || null,
+        business: {
+          id: business?.id,
+          name: business?.name || 'Business',
+          logoUrl: (business as any)?.logoUrl || null,
+          address: (business as any)?.address || null,
+          phone: (business as any)?.phone || null,
+        },
+        items,
+        subtotal,
+        taxAmount,
+        deliveryFee,
+        transactionFee,
+        tipAmount,
+        totalAmount,
+        refundAmount,
+      });
+    } catch (error) {
+      logRouteError('Error fetching order receipt', error, req);
+      res.status(500).json({ error: 'Failed to fetch receipt' });
     }
   });
 
@@ -22139,8 +22208,39 @@ The image must be print-ready and commercially polished. Do not include any spel
       const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
       const offset = parseInt(req.query.offset as string) || 0;
 
-      // Fetch real transactions from database
-      const allTransactions = await storage.getWalletTransactionsByUser(userId);
+      // Optional date filters: year, month (1-based), day
+      const filterYear = req.query.year ? parseInt(req.query.year as string) : null;
+      const filterMonth = req.query.month ? parseInt(req.query.month as string) : null;
+      const filterDay = req.query.day ? parseInt(req.query.day as string) : null;
+
+      let startDate: Date | undefined;
+      let endDate: Date | undefined;
+
+      if (filterYear) {
+        const y = filterYear;
+        const m = filterMonth ?? 1;
+        const d = filterDay ?? 1;
+        if (filterDay && filterMonth) {
+          startDate = new Date(y, m - 1, d, 0, 0, 0, 0);
+          endDate   = new Date(y, m - 1, d, 23, 59, 59, 999);
+        } else if (filterMonth) {
+          startDate = new Date(y, m - 1, 1, 0, 0, 0, 0);
+          endDate   = new Date(y, m, 0, 23, 59, 59, 999);
+        } else {
+          startDate = new Date(y, 0, 1, 0, 0, 0, 0);
+          endDate   = new Date(y, 11, 31, 23, 59, 59, 999);
+        }
+      }
+
+      const conditions = [eq(walletTransactions.userId, userId)];
+      if (startDate) conditions.push(gte(walletTransactions.createdAt, startDate));
+      if (endDate)   conditions.push(sql`${walletTransactions.createdAt} <= ${endDate}`);
+
+      const allTransactions = await db
+        .select()
+        .from(walletTransactions)
+        .where(and(...conditions))
+        .orderBy(desc(walletTransactions.createdAt));
 
       const total = allTransactions.length;
       const paginated = allTransactions.slice(offset, offset + limit);
@@ -22154,7 +22254,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         timestamp: tx.createdAt,
         status: 'COMPLETED',
         balanceBefore: tx.balanceBefore ? parseFloat(tx.balanceBefore) : null,
-        balanceAfter: tx.balanceAfter ? parseFloat(tx.balanceAfter) : null
+        balanceAfter: tx.balanceAfter ? parseFloat(tx.balanceAfter) : null,
+        orderId: tx.orderId ?? null,
       }));
 
       res.json({

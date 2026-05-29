@@ -17,6 +17,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/hooks/use-auth';
 import { CardPaymentForm } from '@/components/ui/card-payment-form';
+import { ReceiptDrawer } from '@/components/receipt-drawer';
 import { 
   CreditCard, 
   Wallet, 
@@ -31,7 +32,9 @@ import {
   Calendar,
   ChevronRight,
   Loader2,
-  Trash2
+  Trash2,
+  FileText,
+  X,
 } from 'lucide-react';
 
 function LinkedBankAccountCard() {
@@ -247,7 +250,7 @@ interface Transaction {
   description: string;
   date: Date;
   status: 'completed' | 'pending' | 'failed';
-  orderId?: string;
+  orderId?: number | null;
   restaurant?: string;
 }
 
@@ -271,6 +274,7 @@ interface APITransaction {
   status: string;
   balanceBefore?: number;
   balanceAfter?: number;
+  orderId?: number | null;
 }
 
 interface InWalletProps {
@@ -324,16 +328,45 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
   const [txnOffset, setTxnOffset] = useState(0);
   const TXN_LIMIT = 20;
 
+  // Date filter state — year/month/day; null = no filter applied for that level
+  const currentYear = new Date().getFullYear();
+  const [filterYear, setFilterYear] = useState<string>('');
+  const [filterMonth, setFilterMonth] = useState<string>('');
+
+  // Receipt drawer state
+  const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+
+  const openReceipt = (orderId: number) => {
+    setReceiptOrderId(orderId);
+    setReceiptOpen(true);
+  };
+
+  // Build query params for date filter
+  const dateParams = new URLSearchParams();
+  if (filterYear) dateParams.set('year', filterYear);
+  if (filterYear && filterMonth) dateParams.set('month', filterMonth);
+  const dateParamStr = dateParams.toString();
+
+  // Reset to page 0 when filters change
+  useEffect(() => {
+    setTxnOffset(0);
+    setAllTransactions([]);
+  }, [filterYear, filterMonth]);
+
   // Fetch real wallet transactions from API with pagination
   const { data: transactionResponse, isLoading: isLoadingTransactions, isFetching: isFetchingTransactions } = useQuery<{
     transactions: APITransaction[];
     hasMore: boolean;
     total: number;
   }>({
-    queryKey: ['/api/wallet/transactions', user?.id, txnOffset],
+    queryKey: ['/api/wallet/transactions', user?.id, txnOffset, dateParamStr],
     queryFn: async () => {
       if (!user?.id) return { transactions: [], hasMore: false, total: 0 };
-      const res = await fetch(`/api/wallet/transactions/${user.id}?limit=${TXN_LIMIT}&offset=${txnOffset}`, { credentials: 'include' });
+      const qs = new URLSearchParams({ limit: String(TXN_LIMIT), offset: String(txnOffset) });
+      if (filterYear) qs.set('year', filterYear);
+      if (filterYear && filterMonth) qs.set('month', filterMonth);
+      const res = await fetch(`/api/wallet/transactions/${user.id}?${qs}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch transactions');
       return res.json();
     },
@@ -354,7 +387,8 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
         amount: tx.amount,
         description: tx.description || 'Transaction',
         date: new Date(tx.timestamp),
-        status: tx.status?.toLowerCase() as 'completed' | 'pending' | 'failed' || 'completed'
+        status: tx.status?.toLowerCase() as 'completed' | 'pending' | 'failed' || 'completed',
+        orderId: tx.orderId ?? null,
       }));
 
       if (txnOffset === 0) {
@@ -802,74 +836,138 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
         </TabsContent>
 
         <TabsContent value="transactions" className="space-y-4">
-          <h2 className="text-lg font-semibold">Transaction History</h2>
-          
-          <div className="space-y-3">
-            {allTransactions.map((transaction) => (
-              <Card key={transaction.id}>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                        transaction.type === 'topup' ? 'bg-green-100 text-green-600' :
-                        transaction.type === 'payment' || transaction.type === 'split_payment' ? 'bg-red-100 text-red-600' :
-                        'bg-blue-100 text-blue-600'
-                      }`}>
-                        {transaction.type === 'topup' ? <Plus className="w-5 h-5" /> :
-                         transaction.type === 'payment' || transaction.type === 'split_payment' ? <DollarSign className="w-5 h-5" /> :
-                         <Receipt className="w-5 h-5" />}
-                      </div>
-                      <div>
-                        <div className="font-medium">{transaction.description}</div>
-                        <div className="text-sm text-gray-500">
-                          {transaction.date.toLocaleDateString()} • {transaction.date.toLocaleTimeString()}
-                        </div>
-                        {transaction.orderId && (
-                          <div className="text-xs text-gray-400">Order: {transaction.orderId}</div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className={`font-semibold text-lg ${
-                        transaction.amount > 0 ? 'text-green-600' : 'text-red-600'
-                      }`}>
-                        {transaction.amount > 0 ? '+' : ''}${Math.abs(transaction.amount).toFixed(2)}
-                      </div>
-                      <Badge variant={
-                        transaction.status === 'completed' ? 'default' :
-                        transaction.status === 'pending' ? 'secondary' : 'destructive'
-                      }>
-                        {transaction.status}
-                      </Badge>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-
-            {hasMore && (
-              <div className="flex justify-center py-4">
-                <Button 
-                  variant="outline" 
-                  onClick={handleLoadMore} 
-                  disabled={isFetchingTransactions}
-                >
-                  {isFetchingTransactions ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    'Load More'
-                  )}
-                </Button>
-              </div>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Transaction History</h2>
+            {(filterYear || filterMonth) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground"
+                onClick={() => { setFilterYear(''); setFilterMonth(''); }}
+              >
+                <X className="w-3 h-3 mr-1" />
+                Clear filter
+              </Button>
             )}
+          </div>
 
-            {!isLoadingTransactions && allTransactions.length === 0 && (
-              <div className="text-center py-8 text-gray-500">
-                No transactions found.
+          {/* Date filters */}
+          <div className="flex gap-2">
+            <Select value={filterYear} onValueChange={(v) => { setFilterYear(v); setFilterMonth(''); }}>
+              <SelectTrigger className="flex-1 h-9 text-sm">
+                <SelectValue placeholder="All years" />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 5 }, (_, i) => currentYear - i).map(y => (
+                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={filterMonth}
+              onValueChange={setFilterMonth}
+              disabled={!filterYear}
+            >
+              <SelectTrigger className="flex-1 h-9 text-sm">
+                <SelectValue placeholder="All months" />
+              </SelectTrigger>
+              <SelectContent>
+                {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (
+                  <SelectItem key={i + 1} value={String(i + 1)}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-3">
+            {isLoadingTransactions && txnOffset === 0 ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
               </div>
+            ) : (
+              <>
+                {allTransactions.map((transaction) => (
+                  <Card key={transaction.id}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start space-x-3 min-w-0">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                            transaction.type === 'topup' ? 'bg-green-100 text-green-600' :
+                            transaction.type === 'payment' || transaction.type === 'split_payment' ? 'bg-red-100 text-red-600' :
+                            'bg-blue-100 text-blue-600'
+                          }`}>
+                            {transaction.type === 'topup' ? <Plus className="w-5 h-5" /> :
+                             transaction.type === 'payment' || transaction.type === 'split_payment' ? <DollarSign className="w-5 h-5" /> :
+                             <Receipt className="w-5 h-5" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">{transaction.description}</div>
+                            <div className="text-sm text-gray-500">
+                              {transaction.date.toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                              {' · '}
+                              {transaction.date.toLocaleTimeString(undefined, { timeStyle: 'short' })}
+                            </div>
+                            {transaction.orderId && (
+                              <button
+                                className="mt-1 flex items-center gap-1 text-xs text-primary hover:underline"
+                                onClick={() => openReceipt(transaction.orderId!)}
+                              >
+                                <FileText className="w-3 h-3" />
+                                View Receipt
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <div className={`font-semibold text-base ${
+                            transaction.amount > 0 ? 'text-green-600' : 'text-red-600'
+                          }`}>
+                            {transaction.amount > 0 ? '+' : ''}${Math.abs(transaction.amount).toFixed(2)}
+                          </div>
+                          <Badge
+                            variant={
+                              transaction.status === 'completed' ? 'default' :
+                              transaction.status === 'pending' ? 'secondary' : 'destructive'
+                            }
+                            className="text-xs mt-1"
+                          >
+                            {transaction.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+
+                {hasMore && (
+                  <div className="flex justify-center py-4">
+                    <Button
+                      variant="outline"
+                      onClick={handleLoadMore}
+                      disabled={isFetchingTransactions}
+                    >
+                      {isFetchingTransactions ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Loading…
+                        </>
+                      ) : (
+                        'Load More'
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {!isLoadingTransactions && allTransactions.length === 0 && (
+                  <div className="text-center py-10 text-gray-500">
+                    <Receipt className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm">
+                      {filterYear ? 'No transactions for this period.' : 'No transactions yet.'}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </TabsContent>
@@ -1257,6 +1355,13 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Receipt Drawer */}
+      <ReceiptDrawer
+        orderId={receiptOrderId}
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+      />
     </div>
   );
 }
