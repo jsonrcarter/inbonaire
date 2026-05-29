@@ -214,6 +214,16 @@ export function CheckoutWizard({
   // True when the business is suspended or its subscription is lapsed (server sets inactive:true)
   const businessIsInactive = !!business?.inactive;
 
+  // Merge caller-provided capabilities with fetched business data as fallback.
+  // This ensures tax config is always present even when callers don't pass tax fields explicitly.
+  const resolvedCapabilities: BusinessCapabilities = {
+    ...capabilities,
+    taxRateEnabled: capabilities.taxRateEnabled ?? business?.taxRateEnabled ?? false,
+    taxRate: capabilities.taxRate ?? business?.taxRate ?? null,
+    taxLabel: capabilities.taxLabel ?? business?.taxLabel ?? null,
+    taxInclusive: capabilities.taxInclusive ?? business?.taxInclusive ?? false,
+  };
+
   // Fetch saved payment methods
   const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
     queryKey: ['/api/payment-methods'],
@@ -515,24 +525,24 @@ export function CheckoutWizard({
     if (isBusinessPOS) return 0;
     // Only show tax when business has explicitly enabled it; platform fallback is not applied
     // (backend only charges tax when taxRateEnabled === true — frontend must match)
-    if (!capabilities.taxRateEnabled) return 0;
-    if (capabilities.taxRate != null) return parseFloat(String(capabilities.taxRate));
+    if (!resolvedCapabilities.taxRateEnabled) return 0;
+    if (resolvedCapabilities.taxRate != null) return parseFloat(String(resolvedCapabilities.taxRate));
     // taxRateEnabled but no rate set → backend charges 0; match that here instead of falling back to platform rate
     return 0;
-  }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate, capabilities.businessType, taxRates]);
+  }, [isBusinessPOS, resolvedCapabilities.taxRateEnabled, resolvedCapabilities.taxRate, capabilities.businessType, taxRates]);
 
   // Display label: use business-configured label or fall back to "Tax"
-  const taxDisplayLabel = (capabilities.taxRateEnabled && capabilities.taxLabel) ? capabilities.taxLabel : 'Tax';
+  const taxDisplayLabel = (resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxLabel) ? resolvedCapabilities.taxLabel : 'Tax';
   
   const taxAmount = useMemo(() => {
     if (isBusinessPOS) return 0;
-    if (capabilities.taxRateEnabled && capabilities.taxInclusive) {
+    if (resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxInclusive) {
       // Inclusive: tax is embedded in taxable items' prices — extract informational amount
       return parseFloat((taxableSubtotal * taxRate / (1 + taxRate)).toFixed(2));
     }
     // Exclusive: apply tax rate only to taxable items
     return parseFloat((taxableSubtotal * taxRate).toFixed(2));
-  }, [taxableSubtotal, taxRate, isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxInclusive]);
+  }, [taxableSubtotal, taxRate, isBusinessPOS, resolvedCapabilities.taxRateEnabled, resolvedCapabilities.taxInclusive]);
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
@@ -545,9 +555,9 @@ export function CheckoutWizard({
   
   const total = useMemo(() => {
     // Inclusive tax is already embedded in item prices — don't add it again to the total
-    const taxAddOn = (capabilities.taxRateEnabled && capabilities.taxInclusive) ? 0 : taxAmount;
+    const taxAddOn = (resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxInclusive) ? 0 : taxAmount;
     return Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAddOn - discountAmount);
-  }, [subtotal, tipAmount, bookingFee, deliveryFee, mobileServiceFee, transactionFee, taxAmount, discountAmount, capabilities.taxRateEnabled, capabilities.taxInclusive]);
+  }, [subtotal, tipAmount, bookingFee, deliveryFee, mobileServiceFee, transactionFee, taxAmount, discountAmount, resolvedCapabilities.taxRateEnabled, resolvedCapabilities.taxInclusive]);
   
   const totalPoolContributions = useMemo(() =>
     poolMembers.reduce((sum, m) => sum + m.contribution, 0),
@@ -1376,7 +1386,7 @@ export function CheckoutWizard({
             ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
             ${deliveryFee > 0 ? `<div><span>Delivery Fee</span><span>${formatCurrency(deliveryFee)}</span></div>` : ''}
             ${mobileServiceFee > 0 ? `<div><span>Mobile Service Fee</span><span>${formatCurrency(mobileServiceFee)}</span></div>` : ''}
-            ${!isBusinessPOS && taxAmount > 0 ? `<div><span>${taxDisplayLabel} (${(taxRate * 100).toFixed(1)}%)${capabilities.taxRateEnabled && capabilities.taxInclusive ? ' incl.' : ''}</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
+            ${!isBusinessPOS && taxAmount > 0 ? `<div><span>${taxDisplayLabel} (${(taxRate * 100).toFixed(1)}%)${resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxInclusive ? ' incl.' : ''}</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
             ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
             <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
           </div>
@@ -1935,7 +1945,7 @@ export function CheckoutWizard({
                     )}
                     {!isBusinessPOS && taxAmount > 0 && (
                       <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){capabilities.taxRateEnabled && capabilities.taxInclusive ? ' · incl.' : ''}</span>
+                        <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxInclusive ? ' · incl.' : ''}</span>
                         <span>{formatCurrency(taxAmount)}</span>
                       </div>
                     )}
@@ -3515,7 +3525,7 @@ export function CheckoutWizard({
                         )}
                         {!isBusinessPOS && taxAmount > 0 && (
                           <div className="flex justify-between text-muted-foreground">
-                            <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){capabilities.taxRateEnabled && capabilities.taxInclusive ? ' · incl.' : ''}</span>
+                            <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){resolvedCapabilities.taxRateEnabled && resolvedCapabilities.taxInclusive ? ' · incl.' : ''}</span>
                             <span>{formatCurrency(taxAmount)}</span>
                           </div>
                         )}

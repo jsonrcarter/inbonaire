@@ -2709,6 +2709,10 @@ export function RestaurantLayout({
           enableGifts: (business as any).giftsEnabled ?? true,
           onlineOrderingEnabled: (business as any).acceptsOrders ?? (business as any).onlineOrderingEnabled ?? true,
           bookingFee: (business as any).bookingFee ?? 0,
+          taxRateEnabled: (business as any).taxRateEnabled ?? false,
+          taxRate: (business as any).taxRate ?? null,
+          taxLabel: (business as any).taxLabel ?? null,
+          taxInclusive: (business as any).taxInclusive ?? false,
         }}
         isBusinessPOS={false}
         userWalletBalance={typeof user?.walletBalance === 'string' ? parseFloat(user.walletBalance) : (user?.walletBalance ?? 0)}
