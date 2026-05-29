@@ -386,8 +386,8 @@ export function EventsManagementTab({ business, businessAccount }: EventsManagem
       const url = await uploadToServer(file, 'events');
       setFormData((prev) => ({ ...prev, imageUrl: url }));
       toast({ title: "Image uploaded successfully" });
-    } catch {
-      toast({ title: "Failed to upload image", variant: "destructive" });
+    } catch (err: any) {
+      toast({ title: "Failed to upload image", description: err?.message || "Image upload failed — please try again or contact support.", variant: "destructive" });
     } finally {
       setIsUploadingImage(false);
     }

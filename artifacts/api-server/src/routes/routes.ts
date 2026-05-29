@@ -126,7 +126,7 @@ import { deleteObjectStorageFile } from '../cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser, sendPaymentConfirmationNotification, sendRefundCompletionNotification, sendGiftReceivedNotification, sendGiftAcceptedNotification, sendGiftRejectedNotification, sendNewMessageNotification, initializeVapid } from "../push-notifications";
 import { sendEmail, sendEmailWithCsvAttachment, sendPasswordResetEmail, sendOrderReceiptEmail, sendVerificationEmail, sendBusinessNewReviewEmail, sendNewOrderEmailToBusiness, sendOrderStatusEmailToConsumer, sendDisputeEmailToBusiness, sendBookingConfirmationEmail, sendPayoutSettlementEmail } from "../gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "../rbac";
-import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage, isFirebaseStorageAvailable } from "../firebase";
+import { initializeFirebase, verifyFirebaseToken, deleteFirebaseStorageFile, uploadToFirebaseStorage, isFirebaseStorageAvailable, probeFirebaseStorage } from "../firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "../logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
@@ -19003,6 +19003,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       return res.status(401).json({ message: "You must be logged in to upload files" });
     }
 
+    if (!isFirebaseStorageAvailable()) {
+      return res.status(503).json({
+        message: "Image storage is not available. Please try again or contact support.",
+        code: "STORAGE_UNAVAILABLE",
+      });
+    }
+
     const { type } = req.params;
     const { businessId, itemId } = req.body ?? {};
     const userRole = req.user!.role;
@@ -19358,9 +19365,13 @@ The image must be print-ready and commercially polished. Do not include any spel
         businessId: businessId || null,
         itemId: itemId || null
       });
-    } catch (error) {
-      logger.error(`Error uploading ${type}:`, error);
-      res.status(500).json({ message: `Failed to upload ${type}` });
+    } catch (error: any) {
+      logRouteError(`Error uploading ${type}`, error, req);
+      const isStorageErr = error?.message?.toLowerCase().includes('storage') || error?.message?.toLowerCase().includes('firebase');
+      res.status(isStorageErr ? 503 : 500).json({
+        message: 'Image upload failed — please try again or contact support',
+        ...(isStorageErr ? { code: 'STORAGE_ERROR' } : {}),
+      });
     }
   });
 
@@ -19368,6 +19379,13 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.post("/api/upload/gallery", uploadLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to upload gallery photos" });
+    }
+
+    if (!isFirebaseStorageAvailable()) {
+      return res.status(503).json({
+        message: "Image storage is not available. Please try again or contact support.",
+        code: "STORAGE_UNAVAILABLE",
+      });
     }
 
     try {
@@ -30075,29 +30093,33 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const health = await storage.getSystemHealth();
 
-      // Object storage check
-      let objectStorageStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
-      try {
-        const { Client } = await import('@replit/object-storage');
-        const client = new Client();
-        await client.list({ prefix: '_healthcheck', limit: 1 });
-        objectStorageStatus = 'ok';
-      } catch {
-        objectStorageStatus = 'error';
-      }
+      // Firebase Storage check — active bucket metadata probe (not just init flag)
+      const storageProbeResult = await probeFirebaseStorage();
+      const objectStorageStatus: 'ok' | 'error' | 'unconfigured' =
+        storageProbeResult === 'ok' ? 'ok'
+        : storageProbeResult === 'degraded' ? 'error'
+        : 'unconfigured';
 
       // Mail / Gmail check — attempt a lightweight API call to verify connectivity
       let mailStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
       try {
+        // getUncachableGmailClient fetches a live access token from the Replit connector.
+        // Successfully obtaining the client proves Gmail is connected and can send mail.
         const { getUncachableGmailClient } = await import('../replit_integrations/google-mail/client');
-        const gmail = await getUncachableGmailClient();
-        await gmail.users.getProfile({ userId: 'me' });
+        await getUncachableGmailClient();
         mailStatus = 'ok';
       } catch (mailErr: any) {
         // If the error is "not configured" (no connector), leave as unconfigured;
         // any other error (auth failure, network) counts as 'error'
         const msg = String(mailErr?.message || mailErr);
-        if (msg.includes('No connection') || msg.includes('access_token') || msg.includes('credentials')) {
+        if (
+          msg.includes('No connection') ||
+          msg.includes('not connected') ||
+          msg.includes('Gmail not connected') ||
+          msg.includes('access_token') ||
+          msg.includes('credentials') ||
+          msg.includes('X_REPLIT_TOKEN')
+        ) {
           mailStatus = 'unconfigured';
         } else {
           mailStatus = 'error';

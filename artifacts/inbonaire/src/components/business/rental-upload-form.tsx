@@ -185,10 +185,10 @@ export function RentalUploadForm({ businessId, initialData, onSuccess }: RentalU
         title: t('common.success', 'Success'),
         description: `Photo ${slotIndex + 1} uploaded successfully.`,
       });
-    } catch {
+    } catch (err: any) {
       toast({
         title: t('common.error', 'Error'),
-        description: t('business.rental.uploadFailed', 'Could not upload photo.'),
+        description: err?.message || t('business.rental.uploadFailed', 'Could not upload photo. Please try again.'),
         variant: "destructive",
       });
     } finally {

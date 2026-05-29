@@ -217,10 +217,10 @@ export function ServiceUploadForm({ businessId, initialData, onSuccess }: Servic
           title: "Image Uploaded",
           description: "Service image uploaded successfully.",
         });
-      } catch (error) {
+      } catch (error: any) {
         toast({
           title: "Upload Failed",
-          description: "Could not upload service image.",
+          description: error?.message || "Could not upload service image. Please try again.",
           variant: "destructive",
         });
       }

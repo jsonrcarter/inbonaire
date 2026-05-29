@@ -338,10 +338,10 @@ export function ProductUploadForm({ businessId, initialData, onSuccess, taxEnabl
           title: "Image Uploaded",
           description: "Product image uploaded successfully.",
         });
-      } catch (error) {
+      } catch (error: any) {
         toast({
           title: "Upload Failed",
-          description: "Could not upload product image.",
+          description: error?.message || "Could not upload product image. Please try again.",
           variant: "destructive",
         });
       }

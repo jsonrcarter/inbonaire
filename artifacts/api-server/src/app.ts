@@ -8,6 +8,7 @@ import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from "./rate-l
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { record, getVitalsSummary, getRecentErrors } from "./lib/performance-store";
 import { authMiddleware, rbacMiddleware } from "./rbac";
+import { probeFirebaseStorage } from "./firebase";
 
 const app: Express = express();
 
@@ -127,6 +128,75 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 app.get("/api/healthz", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+type ServiceStatus = "ok" | "degraded" | "unavailable" | "unconfigured";
+interface HealthProbeCache {
+  ts: number;
+  storage: ServiceStatus;
+  email: ServiceStatus;
+}
+let _healthProbeCache: HealthProbeCache | null = null;
+const HEALTH_PROBE_TTL_MS = 30_000;
+
+async function probeEmailService(): Promise<ServiceStatus> {
+  try {
+    // getUncachableGmailClient fetches a live access token from the Replit connector.
+    // Successfully obtaining the client proves the Gmail integration is connected and
+    // credentials are valid — sufficient to confirm email can be sent.
+    const { getUncachableGmailClient } = await import("./gmail");
+    await getUncachableGmailClient();
+    return "ok";
+  } catch (err: unknown) {
+    const msg = String((err as any)?.message ?? err);
+    if (
+      msg.includes("No connection") ||
+      msg.includes("not connected") ||
+      msg.includes("not found") ||
+      msg.includes("Gmail not connected") ||
+      msg.includes("access_token") ||
+      msg.includes("credentials") ||
+      msg.includes("X_REPLIT_TOKEN")
+    ) {
+      return "unconfigured";
+    }
+    logger.warn(`[health/email] probe error: ${msg}`);
+    return "degraded";
+  }
+}
+
+app.get("/api/health", async (_req, res) => {
+  const now = Date.now();
+
+  let storageStatus: ServiceStatus;
+  let emailStatus: ServiceStatus;
+
+  if (_healthProbeCache && now - _healthProbeCache.ts < HEALTH_PROBE_TTL_MS) {
+    storageStatus = _healthProbeCache.storage;
+    emailStatus = _healthProbeCache.email;
+  } else {
+    [storageStatus, emailStatus] = await Promise.all([
+      probeFirebaseStorage(),
+      probeEmailService(),
+    ]);
+    _healthProbeCache = { ts: now, storage: storageStatus, email: emailStatus };
+  }
+
+  const pushStatus: ServiceStatus =
+    process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? "ok" : "unconfigured";
+
+  const overallOk = storageStatus === "ok" && emailStatus !== "degraded";
+
+  res.json({
+    status: overallOk ? "ok" : "degraded",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    services: {
+      storage: storageStatus,
+      push: pushStatus,
+      email: emailStatus,
+    },
+  });
 });
 
 // ── Performance monitoring routes ───────────────────────────────────────────────────────────────

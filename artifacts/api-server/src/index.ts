@@ -70,7 +70,8 @@ process.on("unhandledRejection", (reason) => {
   try {
     await migrateFounderIds();
   } catch (err: any) {
-    logger.error(`[migrate-founders] Startup migration failed — continuing: ${err?.message ?? err}`);
+    logger.error(`[migrate-founders] FATAL: Startup data migration failed — server cannot start safely: ${err?.message ?? err}`);
+    process.exit(1);
   }
 
   try {

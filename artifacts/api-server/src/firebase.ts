@@ -62,6 +62,26 @@ export function initializeFirebase() {
 }
 
 /**
+ * Actively probe Firebase Storage by fetching bucket metadata.
+ * Returns 'ok' if the bucket is reachable, 'degraded' if Firebase is initialized but
+ * the bucket cannot be reached (permissions error, network issue, etc.), or 'unavailable'
+ * if Firebase was never initialized.
+ */
+export async function probeFirebaseStorage(): Promise<'ok' | 'degraded' | 'unavailable'> {
+  if (!firebaseInitialized) return 'unavailable';
+  try {
+    const bucketName =
+      process.env.INBONAIRE_FIREBASE_BUCKET ||
+      process.env.VITE_INBONAIRE_FIREBASE_BUCKET ||
+      `${process.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`;
+    await getStorage().bucket(bucketName).getMetadata();
+    return 'ok';
+  } catch {
+    return 'degraded';
+  }
+}
+
+/**
  * Upload a file buffer to Firebase Storage and return the permanent public URL.
  * Uses a download token embedded in file metadata (works with uniform bucket-level access).
  * Throws a real error if the upload fails — no silent fallback.

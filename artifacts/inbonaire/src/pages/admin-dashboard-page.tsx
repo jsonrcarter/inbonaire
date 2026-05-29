@@ -2136,6 +2136,7 @@ function SystemMonitoringTab() {
                   { key: 'objectStorage', label: 'Object Storage' },
                   { key: 'mail', label: 'Mail (Gmail)' },
                   { key: 'firestore', label: 'Firestore' },
+                  { key: 'push', label: 'Push Notifications' },
                 ] as const
               ).map(({ key, label }) => {
                 const status = health?.services?.[key] ?? 'unconfigured';
