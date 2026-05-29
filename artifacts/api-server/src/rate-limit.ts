@@ -83,25 +83,31 @@ setInterval(() => {
 }, 5 * 60_000).unref();
 
 // ─── Postgres check ───────────────────────────────────────────────────────────
-// Two-phase CTE:
-//   1. `filtered` CTE reads the existing timestamps (filtering expired ones)
-//      BEFORE the write so we know the pre-insert count.
-//   2. `upserted` CTE performs the INSERT … ON CONFLICT UPDATE, but ONLY
-//      appends the new timestamp when pre_count < max. Rejected requests
-//      are never stored — the bucket doesn't inflate.
-//   3. Final SELECT returns pre_count and oldest_ts from `filtered`.
+// Uses a serialised transaction with SELECT … FOR UPDATE so only one request
+// can read-modify-write a given key at a time, even across server instances.
 //
-// allowed  = pre_count < max   (unambiguous — no off-by-one edge case)
-// count    = pre_count + 1     (when allowed)
-// Retry-After is derived from oldest_ts: when that slot expires, count
-// drops to max-1 and the next request will be allowed.
+// Protocol per request:
+//   1. BEGIN
+//   2. INSERT … ON CONFLICT DO NOTHING  ← create row if new key
+//   3. SELECT … FOR UPDATE              ← lock row, read + filter timestamps
+//   4. Compute allowed = existing.length < max in JS
+//   5. UPDATE timestamps (append nowMs only when allowed)
+//   6. COMMIT
 //
-// Note: `upserted` CTE is referenced by the final SELECT via CROSS JOIN
-// so PostgreSQL guarantees the DML executes even when no rows are returned.
+// Properties:
+//   • No lost-update / concurrent bypass: the row lock serialises all
+//     concurrent requests for the same key.
+//   • Rejected requests are never stored: bucket never inflates.
+//   • allowed is unambiguous (checked against pre_count, not post_count).
+//   • oldestTs is always set for allowed requests (uses nowMs for new
+//     buckets) so RateLimit-Reset header is always present.
+//   • Falls back to in-memory if the DB is unavailable.
 
 interface PgCheckResult {
   allowed: boolean;
   count: number;
+  /** Oldest active timestamp in the window; null only when denied and
+   *  no timestamps survived the filter (shouldn't happen in practice). */
   oldestTs: number | null;
 }
 
@@ -114,55 +120,62 @@ async function pgCheck(
   if (!tableEnsured) await ensureTable();
 
   const cutoffMs = nowMs - windowMs;
+  const client = await pool.connect();
 
-  // $1 = key, $2 = nowMs (bigint), $3 = cutoffMs (bigint), $4 = max (int)
-  const { rows } = await pool.query<{ pre_count: string; oldest_ts: string | null }>(`
-    WITH filtered AS (
-      SELECT COALESCE(
-        (
-          SELECT jsonb_agg(ts::bigint ORDER BY ts::bigint)
-          FROM (
-            SELECT jsonb_array_elements_text(timestamps)::bigint AS ts
-            FROM rate_limit_buckets
-            WHERE key = $1
-          ) raw
-          WHERE ts > $3
-        ),
-        '[]'::jsonb
-      ) AS arr
-    ),
-    upserted AS (
-      INSERT INTO rate_limit_buckets (key, timestamps, updated_at)
-      VALUES ($1, jsonb_build_array($2::bigint), NOW())
-      ON CONFLICT (key) DO UPDATE SET
-        timestamps = (
-          SELECT CASE
-            WHEN jsonb_array_length(arr) < $4
-            THEN arr || jsonb_build_array($2::bigint)
-            ELSE arr
-          END
-          FROM filtered
-        ),
-        updated_at = NOW()
-      RETURNING 1 AS done
-    )
-    SELECT
-      jsonb_array_length(arr) AS pre_count,
-      (
-        SELECT MIN(el::bigint)
-        FROM jsonb_array_elements_text(arr) AS el
-      ) AS oldest_ts
-    FROM filtered
-    CROSS JOIN (SELECT done FROM upserted) _dml
-  `, [key, nowMs, cutoffMs, max]);
+  try {
+    await client.query('BEGIN');
 
-  const row = rows[0];
-  if (!row) throw new Error('Rate-limit CTE returned no rows');
+    // 1. Ensure the row exists — no-op if the key is already there.
+    await client.query(
+      `INSERT INTO rate_limit_buckets (key, timestamps, updated_at)
+       VALUES ($1, '[]'::jsonb, NOW())
+       ON CONFLICT (key) DO NOTHING`,
+      [key],
+    );
 
-  const preCount = parseInt(row.pre_count, 10);
-  const oldestTs = row.oldest_ts != null ? parseInt(row.oldest_ts, 10) : null;
-  const allowed  = preCount < max;
-  return { allowed, count: allowed ? preCount + 1 : preCount, oldestTs };
+    // 2. Lock the row and read current timestamps (pre-filtered).
+    //    jsonb_array_elements_text returns text; we keep as strings and
+    //    convert to numbers in JS to avoid int8 → string pg coercion issues.
+    const { rows } = await client.query<{ filtered: string[] | null }>(
+      `SELECT ARRAY(
+         SELECT val
+         FROM jsonb_array_elements_text(timestamps) AS val
+         WHERE val::bigint > $2
+         ORDER BY val::bigint
+       ) AS filtered
+       FROM rate_limit_buckets
+       WHERE key = $1
+       FOR UPDATE`,
+      [key, cutoffMs],
+    );
+
+    const existing: number[] = (rows[0]?.filtered ?? []).map(Number);
+    const preCount            = existing.length;
+    const allowed             = preCount < max;
+    const newTimestamps       = allowed ? [...existing, nowMs] : existing;
+
+    // 3. Write back (only appends when allowed).
+    await client.query(
+      `UPDATE rate_limit_buckets
+       SET timestamps = $2::jsonb, updated_at = NOW()
+       WHERE key = $1`,
+      [key, JSON.stringify(newTimestamps)],
+    );
+
+    await client.query('COMMIT');
+
+    // oldestTs is used for RateLimit-Reset and Retry-After headers.
+    // For a brand-new allowed request (empty bucket), use nowMs so the
+    // reset header always points at the end of the current window.
+    const oldestTs = existing.length > 0 ? existing[0] : (allowed ? nowMs : null);
+
+    return { allowed, count: allowed ? preCount + 1 : preCount, oldestTs };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch { /* ignore rollback errors */ }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // ─── Core factory ─────────────────────────────────────────────────────────────
