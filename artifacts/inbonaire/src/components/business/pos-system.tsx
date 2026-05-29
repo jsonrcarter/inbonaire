@@ -494,10 +494,12 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               <span>{t("business.dashboard.pos.subtotal")}</span>
               <span>${subtotal.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>{t("business.dashboard.pos.tax")}</span>
-              <span>${tax.toFixed(2)}</span>
-            </div>
+            {tax > 0 && (
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>{t("business.dashboard.pos.tax")}</span>
+                <span>${tax.toFixed(2)}</span>
+              </div>
+            )}
             <Separator />
             <div className="flex justify-between font-bold text-lg">
               <span>{t("business.dashboard.pos.total")}</span>

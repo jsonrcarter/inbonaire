@@ -681,10 +681,12 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
                   <span>${depositTotal.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
-                <span>${tax.toFixed(2)}</span>
-              </div>
+              {tax > 0 && (
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>{t('pos.tax', 'Tax')}</span>
+                  <span>${tax.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm pt-1 border-t border-dashed">
                 <div className="flex flex-col">
                   <span className="text-muted-foreground">{t('pos.transactionFee', 'Transaction Fee')} ({transactionFeeRate})</span>

@@ -308,10 +308,12 @@ export function FloatingCartSummary({
                 <span>{t('cart.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('cart.tax', 'Tax')}</span>
-                <span>${tax.toFixed(2)}</span>
-              </div>
+              {tax > 0 && (
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>{t('cart.tax', 'Tax')}</span>
+                  <span>${tax.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-semibold">
                 <span>{t('cart.total', 'Total')}</span>
                 <span>${total.toFixed(2)}</span>

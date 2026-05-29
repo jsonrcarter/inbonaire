@@ -27564,7 +27564,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         customerName: customer?.fullName || customer?.username || 'Walk-in Customer',
         items: order.items,
         subtotal: order.totalAmount,
-        tax: order.tax ? parseFloat(order.tax).toFixed(2) : '0.00',
+        tax: order.taxAmount ? parseFloat(order.taxAmount).toFixed(2) : '0.00',
         total: order.totalAmount,
         paymentMethod: order.paymentMethod,
         timestamp: order.createdAt,

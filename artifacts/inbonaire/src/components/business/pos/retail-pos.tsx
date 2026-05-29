@@ -1240,10 +1240,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                           <span>-${discountAmount.toFixed(2)}</span>
                         </div>
                       )}
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
-                        <span>${tax.toFixed(2)}</span>
-                      </div>
+                      {tax > 0 && (
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>{t('pos.tax', 'Tax')}</span>
+                          <span>${tax.toFixed(2)}</span>
+                        </div>
+                      )}
                       <Separator />
                       <div className="flex justify-between font-bold text-lg">
                         <span>{t('pos.total', 'Total')}</span>
@@ -1327,10 +1329,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                         <span>-${discountAmount.toFixed(2)}</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-muted-foreground text-xs">
-                      <span>{t('pos.tax', 'Tax')} ({(taxRateValue * 100).toFixed(1)}%)</span>
-                      <span>${tax.toFixed(2)}</span>
-                    </div>
+                    {tax > 0 && (
+                      <div className="flex justify-between text-muted-foreground text-xs">
+                        <span>{t('pos.tax', 'Tax')}</span>
+                        <span>${tax.toFixed(2)}</span>
+                      </div>
+                    )}
                     <Separator />
                     <div className="flex justify-between font-bold text-base">
                       <span>{t('pos.total', 'Total')}</span>

@@ -1353,10 +1353,12 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                             <span>-${discountAmount.toFixed(2)}</span>
                           </div>
                         )}
-                        <div className="flex justify-between text-muted-foreground">
-                          <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
-                          <span>${tax.toFixed(2)}</span>
-                        </div>
+                        {tax > 0 && (
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Tax</span>
+                            <span>${tax.toFixed(2)}</span>
+                          </div>
+                        )}
                         {tipAmount > 0 && (
                           <div className="flex justify-between">
                             <span>Tip</span>
@@ -1430,10 +1432,12 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                         <span className="text-muted-foreground">Subtotal</span>
                         <span>${subtotal.toFixed(2)}</span>
                       </div>
-                      <div className="flex justify-between text-muted-foreground text-xs">
-                        <span>Tax ({(taxRateValue * 100).toFixed(1)}%)</span>
-                        <span>${tax.toFixed(2)}</span>
-                      </div>
+                      {tax > 0 && (
+                        <div className="flex justify-between text-muted-foreground text-xs">
+                          <span>Tax</span>
+                          <span>${tax.toFixed(2)}</span>
+                        </div>
+                      )}
                       <Separator />
                       <div className="flex justify-between font-bold text-base">
                         <span>Total</span>
