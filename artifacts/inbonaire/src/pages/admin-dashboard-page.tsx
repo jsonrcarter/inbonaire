@@ -1985,6 +1985,7 @@ function SystemMonitoringTab() {
   const { user } = useAuth();
   const [broadcastMsg, setBroadcastMsg] = useState("");
   const [broadcastSegment, setBroadcastSegment] = useState("all");
+  const [mailConfigOpen, setMailConfigOpen] = useState(false);
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
     refetchInterval: 30000,
@@ -2134,14 +2135,13 @@ function SystemMonitoringTab() {
                     <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
                     {label}: {status}
                     {key === 'mail' && (status === 'unconfigured' || status === 'error') && (
-                      <a
-                        href="https://replit.com/@username/project#integrations"
-                        onClick={(e) => { e.preventDefault(); window.open('/api/admin/system/health', '_blank'); }}
+                      <button
+                        onClick={() => setMailConfigOpen(true)}
                         className="ml-1 underline hover:no-underline font-medium"
                         title="Configure Gmail integration"
                       >
                         Configure
-                      </a>
+                      </button>
                     )}
                   </span>
                 );
@@ -2166,14 +2166,23 @@ function SystemMonitoringTab() {
                 value={broadcastSegment}
                 onChange={(e) => setBroadcastSegment(e.target.value)}
               >
-                <option value="all">All Businesses</option>
-                <option value="restaurant">Restaurants</option>
-                <option value="shop">Shops</option>
-                <option value="service">Services</option>
-                <option value="hotel">Hotels</option>
-                <option value="tour">Tours</option>
-                <option value="rental">Rentals</option>
+                <optgroup label="All Users">
+                  <option value="all_users">All Registered Users</option>
+                  <option value="consumers">Consumers Only (no business)</option>
+                </optgroup>
+                <optgroup label="Business Owners">
+                  <option value="all">All Business Owners</option>
+                  <option value="restaurant">Restaurants</option>
+                  <option value="shop">Shops</option>
+                  <option value="service">Services</option>
+                  <option value="hotel">Hotels</option>
+                  <option value="tour">Tours</option>
+                  <option value="rental">Rentals</option>
+                </optgroup>
               </select>
+              {(broadcastSegment === 'all_users' || broadcastSegment === 'consumers') && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">Note: user-targeted broadcasts send to the user's in-app notification inbox.</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>{t('admin.broadcastMessage', 'Message')}</Label>
@@ -2286,6 +2295,40 @@ function SystemMonitoringTab() {
           </CardContent>
         </Card>
       </div>
+
+      {/* A5: Mail configure dialog */}
+      <Dialog open={mailConfigOpen} onOpenChange={setMailConfigOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-amber-500" />
+              Configure Gmail Integration
+            </DialogTitle>
+            <DialogDescription>
+              Follow these steps to reconnect the Gmail email service.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <ol className="list-decimal list-inside space-y-3 text-sm">
+              <li>Open your <strong>Replit project dashboard</strong> in a new tab.</li>
+              <li>Navigate to the <strong>Integrations</strong> panel (left sidebar).</li>
+              <li>Find the <strong>Gmail</strong> connector and click <strong>Reconnect</strong> or <strong>Authorize</strong>.</li>
+              <li>Complete the Google OAuth flow to grant inbox access.</li>
+              <li>Once authorized, return here and click <strong>Refresh</strong> to verify the status.</li>
+            </ol>
+            <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              The Gmail connector requires an active Google OAuth token. Tokens expire periodically and must be renewed.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMailConfigOpen(false)}>Close</Button>
+            <Button onClick={() => { setMailConfigOpen(false); refetchHealth(); }}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Close &amp; Refresh Status
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -2995,6 +3038,9 @@ function SubscriptionManagementTab() {
   const [grantTrialDialogBiz, setGrantTrialDialogBiz] = useState<any | null>(null);
   const [grantTrialDays, setGrantTrialDays] = useState("30");
 
+  // Subscription break grace period
+  const [breakGracePeriodDays, setBreakGracePeriodDays] = useState("");
+
   // Assign Account ID state
   const [bizAssignIdDialogOpen, setBizAssignIdDialogOpen] = useState(false);
   const [bizAssignIdOwner, setBizAssignIdOwner] = useState<{ id: number; name: string } | null>(null);
@@ -3092,10 +3138,12 @@ function SubscriptionManagementTab() {
   };
 
   const handleSendBreak = () => {
+    const gracePeriodDays = breakGracePeriodDays ? parseInt(breakGracePeriodDays) : 0;
     const payload: any = {
       breakType,
       durationDays: parseInt(durationDays),
       message: breakMessage,
+      ...(gracePeriodDays > 0 ? { gracePeriodDays } : {}),
     };
     if (breakTarget === 'single' && selectedBusinessId) {
       payload.businessId = parseInt(selectedBusinessId);
@@ -3419,6 +3467,19 @@ function SubscriptionManagementTab() {
                   This will apply a subscription break to the selected businesses and notify them. This action cannot be easily undone. Are you sure you want to proceed?
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <div className="px-1 pb-2 space-y-2">
+                <Label className="text-sm">Grace Period (days, optional)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={30}
+                  placeholder="0 (immediate)"
+                  className="w-40"
+                  value={breakGracePeriodDays}
+                  onChange={(e) => setBreakGracePeriodDays(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Days before the break takes effect. Leave blank or 0 for immediate.</p>
+              </div>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleSendBreak}>

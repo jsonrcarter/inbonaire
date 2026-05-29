@@ -4886,8 +4886,13 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
           reason: photoFlags.reason,
           status: photoFlags.status,
           createdAt: photoFlags.createdAt,
+          storageKey: eventPhotos.storageKey,
+          thumbnailKey: eventPhotos.thumbnailKey,
+          caption: eventPhotos.caption,
+          isHidden: eventPhotos.isHidden,
         })
         .from(photoFlags)
+        .leftJoin(eventPhotos, eq(eventPhotos.id, photoFlags.photoId))
         .where(eq(photoFlags.status, 'pending'))
         .orderBy(desc(photoFlags.createdAt))
         .limit(100);
@@ -25883,12 +25888,59 @@ The image must be print-ready and commercially polished. Do not include any spel
   // Send message broadcast to businesses
   app.post('/api/admin/messages/broadcast', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
-      const { message, businessIds, businessType } = req.body;
+      const { message, businessIds, businessType, segment } = req.body;
       
       if (!message) {
         return res.status(400).json({ error: 'Message is required' });
       }
+
+      const results = { successful: 0, failed: 0 };
+
+      // User-targeted segments: all_users or consumers (no business)
+      if (segment === 'all_users' || segment === 'consumers') {
+        const allUsers = await storage.getAllUsers({ limit: 10000 });
+        let targetUsers = allUsers;
+
+        if (segment === 'consumers') {
+          // Only users who do NOT own a business
+          const allBusinesses = await storage.getBusinesses();
+          const ownerIds = new Set(allBusinesses.map((b: any) => b.ownerId).filter(Boolean));
+          targetUsers = allUsers.filter((u: any) => !ownerIds.has(u.id));
+        }
+
+        for (const user of targetUsers) {
+          try {
+            await storage.createMessage({
+              senderId: req.user!.id,
+              recipientId: user.id,
+              content: message,
+              messageType: 'SYSTEM',
+              isRead: false,
+            });
+            results.successful++;
+          } catch (err) {
+            results.failed++;
+          }
+        }
+
+        logger.info(`SUPERADMIN (${req.user?.username}) sent broadcast to ${results.successful} users (segment: ${segment})`);
+        logSecurityEvent('admin.message_broadcast', {
+          event: 'ADMIN_MESSAGE_BROADCAST',
+          adminId: req.user!.id,
+          adminUsername: req.user!.username,
+          segment,
+          recipientCount: results.successful,
+          ip: req.ip,
+        });
+
+        return res.json({
+          success: true,
+          message: `Message sent to ${results.successful} users`,
+          results,
+        });
+      }
       
+      // Business-owner-targeted broadcast
       let targetBusinesses;
       if (businessIds && Array.isArray(businessIds) && businessIds.length > 0) {
         // Send to specific businesses
@@ -25899,17 +25951,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       } else {
         // Send to all businesses (optionally filtered by type)
         const allBusinesses = await storage.getBusinesses();
-        if (businessType && typeof businessType === 'string' && businessType !== 'all') {
-          targetBusinesses = allBusinesses.filter((b: any) => b.businessType === businessType);
+        const effectiveType = segment || businessType;
+        if (effectiveType && typeof effectiveType === 'string' && effectiveType !== 'all') {
+          targetBusinesses = allBusinesses.filter((b: any) => b.businessType === effectiveType);
         } else {
           targetBusinesses = allBusinesses;
         }
       }
-      
-      const results = {
-        successful: 0,
-        failed: 0
-      };
       
       for (const business of targetBusinesses) {
         try {

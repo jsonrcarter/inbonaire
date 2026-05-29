@@ -674,6 +674,10 @@ interface FlaggedPhoto {
   reason: string | null;
   status: string;
   createdAt: string;
+  storageKey: string | null;
+  thumbnailKey: string | null;
+  caption: string | null;
+  isHidden: boolean | null;
 }
 
 function FlaggedMediaSection() {
@@ -734,52 +738,86 @@ function FlaggedMediaSection() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Flag ID</TableHead>
-                  <TableHead>Photo ID</TableHead>
+                  <TableHead>Preview</TableHead>
+                  <TableHead>Photo</TableHead>
                   <TableHead>Reason</TableHead>
                   <TableHead>Reported</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map((flag) => (
-                  <TableRow key={flag.id}>
-                    <TableCell className="font-mono text-xs">#{flag.id}</TableCell>
-                    <TableCell className="font-mono text-xs">#{flag.photoId}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-xs capitalize">
-                        {flag.reason || 'No reason given'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {flag.createdAt ? formatDistanceToNow(new Date(flag.createdAt), { addSuffix: true }) : '—'}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-green-600 hover:text-green-700 text-xs h-7"
-                          disabled={actionMutation.isPending}
-                          onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'approve' })}
-                        >
-                          <CheckCircle className="h-3 w-3 mr-1" />
-                          Dismiss
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="text-xs h-7"
-                          disabled={actionMutation.isPending}
-                          onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'remove' })}
-                        >
-                          <Trash2 className="h-3 w-3 mr-1" />
-                          Remove Photo
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {data.map((flag) => {
+                  const thumbUrl = flag.thumbnailKey
+                    ? `/api/objects/${encodeURIComponent(flag.thumbnailKey)}`
+                    : flag.storageKey
+                    ? `/api/objects/${encodeURIComponent(flag.storageKey)}`
+                    : null;
+                  return (
+                    <TableRow key={flag.id}>
+                      <TableCell>
+                        {thumbUrl ? (
+                          <a href={thumbUrl} target="_blank" rel="noopener noreferrer">
+                            <img
+                              src={thumbUrl}
+                              alt="Flagged photo"
+                              className="w-14 h-14 object-cover rounded-md border cursor-pointer hover:opacity-80 transition-opacity"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                            />
+                          </a>
+                        ) : (
+                          <div className="w-14 h-14 rounded-md border bg-muted flex items-center justify-center">
+                            <Image className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <span className="font-mono text-xs text-muted-foreground">Photo #{flag.photoId}</span>
+                          {flag.caption && (
+                            <p className="text-xs text-foreground max-w-[140px] truncate" title={flag.caption}>
+                              "{flag.caption}"
+                            </p>
+                          )}
+                          {flag.isHidden && (
+                            <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">Hidden</Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs capitalize">
+                          {flag.reason || 'No reason given'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {flag.createdAt ? formatDistanceToNow(new Date(flag.createdAt), { addSuffix: true }) : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-green-600 hover:text-green-700 text-xs h-7"
+                            disabled={actionMutation.isPending}
+                            onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'approve' })}
+                          >
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            Dismiss
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="text-xs h-7"
+                            disabled={actionMutation.isPending}
+                            onClick={() => actionMutation.mutate({ flagId: flag.id, action: 'remove' })}
+                          >
+                            <Trash2 className="h-3 w-3 mr-1" />
+                            Remove
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </ScrollArea>
