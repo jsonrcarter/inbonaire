@@ -137,12 +137,16 @@ export function setupAuth(app: Express) {
           return done(null, false, { message: 'Invalid credentials' });
         }
 
+        // Google-only accounts: even if they have a random hashed password,
+        // they should never use password login — direct them to Google sign-in.
+        if (user.authProvider === 'GOOGLE') {
+          logger.warn('Login failed: Google account attempted password login', { userId: user.id, username: user.username });
+          return done(null, false, { message: 'Invalid credentials', code: 'SOCIAL_ACCOUNT_NO_PASSWORD' } as any);
+        }
+
         if (!user.password) {
-          // Distinguish Google-only accounts from other no-password states so the
-          // frontend can show an actionable message instead of a generic error.
-          const code = (user.authProvider === 'GOOGLE') ? 'SOCIAL_ACCOUNT_NO_PASSWORD' : 'NO_PASSWORD_SET';
           logger.warn('Login failed: account has no password', { userId: user.id, username: user.username, authProvider: user.authProvider });
-          return done(null, false, { message: 'Invalid credentials', code } as any);
+          return done(null, false, { message: 'Invalid credentials', code: 'NO_PASSWORD_SET' } as any);
         }
 
         const passwordMatch = await comparePasswords(password, user.password);
@@ -662,12 +666,23 @@ export function setupAuth(app: Express) {
     }
   });
 
-  // POST /api/auth/complete-profile — finalise a new Google user's profile
-  // Called once after the first-time Google sign-in when profileComplete is false.
+  // POST /api/auth/complete-profile — finalise a new Google user's profile.
+  // Restricted to: authenticated Google users whose profileComplete is still false.
   app.post("/api/auth/complete-profile", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Not authenticated" });
 
     try {
+      const currentUser = await storage.getUser(req.user!.id);
+      if (!currentUser) return res.status(401).json({ message: "User not found" });
+
+      // Only Google users who haven't finished their profile can call this endpoint.
+      if (currentUser.authProvider !== 'GOOGLE') {
+        return res.status(403).json({ message: "This endpoint is only for Google sign-in accounts." });
+      }
+      if ((currentUser as any).profileComplete !== false) {
+        return res.status(409).json({ message: "Profile is already complete." });
+      }
+
       const { displayName, accountId, tosAccepted } = req.body;
       const userId = req.user!.id;
 
