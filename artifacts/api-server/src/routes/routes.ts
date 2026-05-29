@@ -538,6 +538,44 @@ async function recordStockChange(
  * stock is only deducted from the inventory table when an order reaches COMPLETED, so
  * there is nothing to undo for PENDING/CONFIRMED/PREPARING/READY cancellations.
  */
+/**
+ * Atomically validates and deducts menu_items.availableQuantity for all menu-item-backed
+ * line items in the order. Must be called inside a db.transaction().
+ * Inventory-item-backed items (item.inventoryItemId set) are skipped — their stock is
+ * deducted at order completion time, not at creation time.
+ * Throws an enriched Error (stockError: true) on first insufficient/out-of-stock item.
+ */
+async function deductMenuStockInTx(tx: any, items: any[]): Promise<void> {
+  for (const item of items) {
+    if (item.inventoryItemId) continue;
+    const menuItemId: number | undefined = item.id ?? item.itemId;
+    if (!menuItemId) continue;
+    const [menuRow] = await tx
+      .select({ availableQuantity: menuItems.availableQuantity, inStock: menuItems.inStock, name: menuItems.name })
+      .from(menuItems)
+      .where(eq(menuItems.id, menuItemId))
+      .for('update');
+    if (!menuRow || menuRow.availableQuantity === null || menuRow.availableQuantity === undefined) continue;
+    if (menuRow.inStock === false) {
+      throw Object.assign(
+        new Error(`"${menuRow.name}" is currently out of stock.`),
+        { stockError: true, code: 'OUT_OF_STOCK', itemId: menuItemId }
+      );
+    }
+    if (menuRow.availableQuantity < item.quantity) {
+      throw Object.assign(
+        new Error(`Insufficient stock for "${menuRow.name}". Only ${menuRow.availableQuantity} available.`),
+        { stockError: true, code: 'INSUFFICIENT_STOCK', itemId: menuItemId, available: menuRow.availableQuantity, requested: item.quantity }
+      );
+    }
+    const newStockQuantity = Math.max(0, menuRow.availableQuantity - item.quantity);
+    await tx
+      .update(menuItems)
+      .set({ availableQuantity: newStockQuantity, inStock: newStockQuantity > 0 })
+      .where(eq(menuItems.id, menuItemId));
+  }
+}
+
 async function restoreMenuStockForOrder(tx: any, order: any): Promise<void> {
   const items: any[] = Array.isArray(order.items) ? order.items : [];
   for (const item of items) {
@@ -14391,6 +14429,10 @@ The image must be print-ready and commercially polished. Do not include any spel
             createdAt: new Date()
           });
 
+          // Validate + deduct menu item stock atomically before committing the order.
+          // Throws a typed stockError if any item is out of stock, rolling back the tx.
+          await deductMenuStockInTx(tx, items);
+
           const [createdOrder] = await tx.insert(newOrders).values({
             userId: req.user!.id,
             businessId,
@@ -14496,6 +14538,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           paymentStatus: 'PENDING',
           idempotencyKey: idempotencyKey || null,
         };
+        // Validate + deduct menu item stock atomically before committing the order.
+        // Throws a typed stockError if any item is out of stock, preventing order creation.
+        await db.transaction(async (tx) => { await deductMenuStockInTx(tx, items); });
+
         order = await storage.createOrder(orderData);
         orderCreated = true;
 
@@ -14532,29 +14578,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Increment the order count for this menu item (for automatic Popular tag calculation)
         await storage.incrementMenuItemOrderCount(item.id, item.quantity);
         
-        // Decrement stock quantity for this item if it has stock tracking.
-        // Re-validate inside a transaction with a row lock to prevent race conditions.
-        try {
-          await db.transaction(async (tx) => {
-            const [menuRow] = await tx
-              .select({ availableQuantity: menuItems.availableQuantity, inStock: menuItems.inStock, name: menuItems.name })
-              .from(menuItems)
-              .where(eq(menuItems.id, item.id))
-              .for('update');
-            if (!menuRow || menuRow.availableQuantity === null || menuRow.availableQuantity === undefined) return;
-            if (menuRow.inStock === false || menuRow.availableQuantity < item.quantity) {
-              logger.warn(`Stock check failed at deduction time for menu item ${item.id} ("${menuRow.name}"): inStock=${menuRow.inStock}, available=${menuRow.availableQuantity}, requested=${item.quantity}`);
-              return;
-            }
-            const newStockQuantity = Math.max(0, menuRow.availableQuantity - item.quantity);
-            await tx
-              .update(menuItems)
-              .set({ availableQuantity: newStockQuantity, inStock: newStockQuantity > 0 })
-              .where(eq(menuItems.id, item.id));
-          });
-        } catch (stockError) {
-          logger.warn(`Failed to update stock for item ${item.id}:`, stockError);
-        }
+        // Stock was already atomically deducted inside deductMenuStockInTx
+        // before the order was committed. No further deduction needed here.
       }
       
       const orderStatus = order.status || 'PENDING';
@@ -14723,6 +14748,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({
           error: 'Insufficient wallet balance',
           currentBalance: parseFloat(balance),
+        });
+      }
+      if (error?.stockError === true) {
+        return res.status(409).json({
+          error: error.message,
+          code: error.code,
+          itemId: error.itemId,
+          ...(error.available !== undefined && { available: error.available }),
+          ...(error.requested !== undefined && { requested: error.requested }),
         });
       }
       logRouteError('Error creating order', error, req);
