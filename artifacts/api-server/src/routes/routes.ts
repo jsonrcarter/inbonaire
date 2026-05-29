@@ -1432,6 +1432,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .set({ walletBalance: finalBalance })
           .where(eq(users.id, order.userId));
 
+        // Restore stock atomically if the order was still COMPLETED when the refund
+        // was approved (e.g. admin set disputeStatus=PENDING directly, bypassing the
+        // customer request-refund path that normally handles the restore).
+        if (order.status === 'COMPLETED') {
+          await restoreCompletedOrderStock(tx, order);
+        }
+
         await tx.update(newOrders)
           .set({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })
           .where(eq(newOrders.id, orderId));
@@ -23240,6 +23247,11 @@ The image must be print-ready and commercially polished. Do not include any spel
               .set({ status, paymentStatus: 'REFUNDED', refundAmount: refundAmount.toFixed(2), updatedAt: new Date() })
               .where(eq(newOrders.id, orderId));
 
+            // Restore stock inside the same transaction if order was COMPLETED
+            if (previousStatus === 'COMPLETED') {
+              await restoreCompletedOrderStock(tx, currentOrder);
+            }
+
             const [lockedUser] = await tx.select().from(users).where(eq(users.id, currentOrder.userId)).for('update');
             if (!lockedUser) throw new Error('User not found for wallet refund');
 
@@ -23289,6 +23301,11 @@ The image must be print-ready and commercially polished. Do not include any spel
                 updatedAt: new Date()
               })
               .where(eq(newOrders.id, orderId));
+
+            // Restore stock inside the same transaction if order was COMPLETED
+            if (previousStatus === 'COMPLETED') {
+              await restoreCompletedOrderStock(tx, currentOrder);
+            }
           });
 
           updatedOrder = await storage.getOrder(orderId);
@@ -23296,17 +23313,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           logger.info(`Non-wallet refund of $${refundAmount.toFixed(2)} recorded for order #${orderId} — manual payout required`);
         }
       } else {
-        updatedOrder = await storage.updateOrder(orderId, { status });
-      }
-
-      // Defensive: restore stock if transitioning FROM COMPLETED to CANCELLED/REJECTED.
-      // validTransitions enforces COMPLETED: [] so this guard never fires in practice,
-      // but it ensures correctness if transition rules are ever relaxed.
-      if ((status === 'CANCELLED' || status === 'REJECTED') && previousStatus === 'COMPLETED' && currentOrder.businessId) {
+        // Non-paid cancellation: wrap in transaction so stock restore and status update are atomic
         await db.transaction(async (tx) => {
-          await restoreCompletedOrderStock(tx, currentOrder);
+          await tx.update(newOrders)
+            .set({ status, updatedAt: new Date() })
+            .where(eq(newOrders.id, orderId));
+          // Defensive: restore stock if somehow transitioning from COMPLETED (blocked by
+          // validTransitions today, but guards correctness if rules are ever relaxed)
+          if ((status === 'CANCELLED' || status === 'REJECTED') && previousStatus === 'COMPLETED') {
+            await restoreCompletedOrderStock(tx, currentOrder);
+          }
         });
-        logger.info(`Stock restored for order ${orderId} on ${status} transition from COMPLETED`);
+        updatedOrder = await storage.getOrder(orderId);
       }
 
       if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
