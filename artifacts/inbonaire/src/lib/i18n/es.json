@@ -4983,6 +4983,9 @@
     "and": "y la",
     "agreeMustAccept": "Debes aceptar los Términos de Servicio y la Política de Privacidad para continuar.",
     "checkoutAcknowledge": "Al realizar este pedido confirmo que he leído y acepto los Términos de Servicio y la Política de Privacidad.",
-    "checkoutRequired": "Por favor, confirma los términos para realizar tu pedido."
+    "checkoutRequired": "Por favor, confirma los términos para realizar tu pedido.",
+    "acceptanceRecord": "Registro de aceptación de términos",
+    "termsAcceptedOn": "Aceptado el",
+    "version": "Versión"
   }
 }

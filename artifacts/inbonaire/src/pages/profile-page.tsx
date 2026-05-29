@@ -4716,6 +4716,18 @@ export default function ProfilePage() {
                   <span>{t('legal.cookieNotice', 'Cookie Notice')}</span>
                   <ExternalLink className="h-3.5 w-3.5 opacity-50" />
                 </Link>
+                {user?.termsAcceptedAt && (
+                  <>
+                    <Separator />
+                    <div className="py-2 text-xs text-muted-foreground space-y-0.5">
+                      <p className="font-medium text-foreground/70">{t('legal.acceptanceRecord', 'Terms Acceptance Record')}</p>
+                      <p>{t('legal.termsAcceptedOn', 'Accepted on')}: {format(new Date(user.termsAcceptedAt), 'PPP')}</p>
+                      {user.termsVersionAccepted && (
+                        <p>{t('legal.version', 'Version')}: {user.termsVersionAccepted}</p>
+                      )}
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

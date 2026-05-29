@@ -447,6 +447,20 @@ export default function EnhancedRegistration({
     try {
       const result = await registerMutation.mutateAsync(registrationData);
       localStorage.removeItem('registrationFormData');
+
+      // Record terms acceptance immediately after registration so the user
+      // record has an acceptance timestamp from the moment of sign-up.
+      const step5Values = step5Form.getValues();
+      if (step5Values.termsAccepted) {
+        fetch('/api/users/me/accept-terms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        }).catch(() => {
+          // Non-fatal — TermsReacceptModal will prompt the user on next session
+        });
+      }
+
       // Auto-login: result now contains the user object. requiresVerification
       // just means the email banner should be shown — the session is active.
       onClose();

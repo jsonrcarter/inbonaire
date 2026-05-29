@@ -4983,6 +4983,9 @@
     "and": "i e",
     "agreeMustAccept": "Mester akordá ku e Kondishonnan di Servisio i Polítika di Privashidad pa kontinuá.",
     "checkoutAcknowledge": "Pa pone e òrdu aki mi konfirmá ku mi a lesa i mi ta akordá ku e Kondishonnan di Servisio i Polítika di Privashidad.",
-    "checkoutRequired": "Por fabor konfirmá e kondishonnan pa pone bo òrdu."
+    "checkoutRequired": "Por fabor konfirmá e kondishonnan pa pone bo òrdu.",
+    "acceptanceRecord": "Rèkòrt di asetashon di kondishonnan",
+    "termsAcceptedOn": "Asetá na",
+    "version": "Versjon"
   }
 }

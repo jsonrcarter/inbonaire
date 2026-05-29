@@ -4983,6 +4983,9 @@
     "and": "en",
     "agreeMustAccept": "U moet de Algemene Voorwaarden en het Privacybeleid accepteren om door te gaan.",
     "checkoutAcknowledge": "Door deze bestelling te plaatsen bevestig ik dat ik de Algemene Voorwaarden en het Privacybeleid heb gelezen en accepteer.",
-    "checkoutRequired": "Bevestig de voorwaarden om uw bestelling te plaatsen."
+    "checkoutRequired": "Bevestig de voorwaarden om uw bestelling te plaatsen.",
+    "acceptanceRecord": "Registratie voorwaardenacceptatie",
+    "termsAcceptedOn": "Geaccepteerd op",
+    "version": "Versie"
   }
 }
