@@ -183,6 +183,21 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const { data: business } = useQuery({
+    queryKey: [`/api/businesses/${businessId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`);
+      if (!res.ok) throw new Error('Failed to fetch business');
+      return res.json();
+    },
+    enabled: !!businessId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const businessTaxRate = (business?.taxRateEnabled && business?.taxRate)
+    ? parseFloat(business.taxRate)
+    : 0;
   const [activeTab, setActiveTab] = useState("active");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -196,7 +211,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   const modifyOrderMutation = useMutation({
     mutationFn: async ({ orderId, items }: { orderId: number; items: OrderItem[] }) => {
       const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-      const tax = subtotal * 0.06; // 6% tax
+      const tax = subtotal * businessTaxRate;
       const total = subtotal + tax;
       
       return apiRequest('PATCH', `/api/orders/${orderId}/items`, {

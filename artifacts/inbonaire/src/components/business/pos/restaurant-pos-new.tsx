@@ -196,7 +196,7 @@ function PaymentDialog({
   orderInfo,
   items,
   subtotal,
-  taxRate = 0.06,
+  taxRate = 0,
   tipSuggestions = [15, 18, 20],
   serviceFee = 0,
   isOnlineOrder = false,

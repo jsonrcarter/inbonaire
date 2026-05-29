@@ -78,6 +78,21 @@ export function FloatingCartSummary({
   const businessSavedCarts = savedCarts.filter(cart => cart.businessId === businessId && Array.isArray(cart.items));
   const hasSavedCarts = businessSavedCarts.length > 0;
 
+  const { data: businessData } = useQuery({
+    queryKey: [`/api/businesses/${businessId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`);
+      if (!res.ok) throw new Error('Failed to fetch business');
+      return res.json();
+    },
+    enabled: !!businessId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const businessTaxRate = (businessData?.taxRateEnabled && businessData?.taxRate)
+    ? parseFloat(businessData.taxRate)
+    : 0;
+
   const defaultPaymentMethod = savedPaymentMethods.find(pm => pm.isDefault) || savedPaymentMethods[0];
   const canUseExpressCheckout = !!user && !!defaultPaymentMethod && !!businessId;
 
@@ -93,9 +108,8 @@ export function FloatingCartSummary({
         unitPrice: item.price
       }));
 
-      const taxRate = 0.06;
       const subtotal = items.reduce((sum, item) => sum + (Number(item.price) * item.quantity), 0);
-      const tax = subtotal * taxRate;
+      const tax = subtotal * businessTaxRate;
       const total = subtotal + tax;
 
       const orderData = {
@@ -181,8 +195,7 @@ export function FloatingCartSummary({
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + (Number(item.price) * item.quantity), 0);
-  const taxRate = 0.06;
-  const tax = subtotal * taxRate;
+  const tax = subtotal * businessTaxRate;
   const total = subtotal + tax;
 
   return (
@@ -296,7 +309,7 @@ export function FloatingCartSummary({
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('cart.tax', 'Tax')} (6%)</span>
+                <span>{t('cart.tax', 'Tax')}</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-semibold">

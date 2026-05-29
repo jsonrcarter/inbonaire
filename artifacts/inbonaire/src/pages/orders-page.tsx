@@ -208,7 +208,7 @@ export default function OrdersPage() {
       ? parseFloat(modifyingItemsOrder.taxRate)
       : modifyingItemsOrder?.business?.taxRate
         ? parseFloat(modifyingItemsOrder.business.taxRate)
-        : 0.06;
+        : 0;
     const tax = subtotal * orderTaxRate;
     const total = subtotal + tax;
     return { subtotal, tax, total };
@@ -1455,7 +1455,7 @@ export default function OrdersPage() {
                   <span>{formatCurrency(calculateModifiedTotals().subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">{t('orders.tax', 'Tax')} (6%)</span>
+                  <span className="text-muted-foreground">{t('orders.tax', 'Tax')}</span>
                   <span>{formatCurrency(calculateModifiedTotals().tax)}</span>
                 </div>
                 <div className="flex justify-between font-semibold text-lg pt-2 border-t">

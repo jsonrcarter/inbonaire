@@ -982,7 +982,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const { broadcast: broadcastCustomerDisplay, openCustomerDisplay } = usePosCustomerDisplaySender(business?.id);
 
-  const taxRateValue = business?.taxRate ? parseFloat(business.taxRate) : 0.06;
+  const taxRateValue = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const tax = subtotal * taxRateValue;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
@@ -1627,7 +1627,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('pos.tax', 'Tax')} (6%)</span>
+                <span>{t('pos.tax', 'Tax')}</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
               <Separator />
@@ -3012,7 +3012,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   })),
                   subtotal: parseFloat(lastOrder.subtotal || '0') || subtotal,
                   tax: parseFloat(lastOrder.tax || '0') || tax,
-                  taxRate: 0.06,
+                  taxRate: taxRateValue,
                   total: parseFloat(lastOrder.totalAmount || '0') || total,
                   paymentMethod: lastOrder.paymentMethod || paymentMethod,
                   customerName: selectedCustomer?.fullName || undefined,

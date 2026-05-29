@@ -199,7 +199,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   };
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const taxRate = 0.06;
+  const taxRate = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
   const tax = subtotal * taxRate;
   const total = subtotal + tax;
   const change = parseFloat(amountReceived) - total;
@@ -494,7 +494,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
               <span>${subtotal.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-sm text-muted-foreground">
-              <span>{t("business.dashboard.pos.tax")} (6%)</span>
+              <span>{t("business.dashboard.pos.tax")}</span>
               <span>${tax.toFixed(2)}</span>
             </div>
             <Separator />

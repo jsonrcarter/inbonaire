@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,17 @@ interface QuickSellDashboardProps {
 export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
   const { isOnline, offlineQueue, syncingOffline, syncOfflineQueue, queueOfflineOrder } = usePosOffline(businessId, 'quicksell');
   const { toast } = useToast();
+
+  const { data: business } = useQuery({
+    queryKey: [`/api/businesses/${businessId}`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}`);
+      if (!res.ok) throw new Error('Failed to fetch business');
+      return res.json();
+    },
+    enabled: !!businessId,
+    staleTime: 5 * 60 * 1000,
+  });
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [cart, setCart] = useState<QuickSellCartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<string>("cash");
@@ -37,7 +48,8 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
   const [lastOrder, setLastOrder] = useState<any>(null);
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = subtotal * 0.08;
+  const taxRate = (business?.taxRateEnabled && business?.taxRate) ? parseFloat(business.taxRate) : 0;
+  const tax = subtotal * taxRate;
   const total = subtotal + tax;
   const change = paymentMethod === "cash" ? Math.max(0, parseFloat(amountReceived || "0") - total) : 0;
 
@@ -237,7 +249,7 @@ export function QuickSellDashboard({ businessId }: QuickSellDashboardProps) {
                   <span>${subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span>Tax (8%)</span>
+                  <span>Tax</span>
                   <span>${tax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between font-semibold">
