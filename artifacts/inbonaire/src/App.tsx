@@ -177,13 +177,13 @@ function BookingReminderWrapper() {
   useEffect(() => {
     if (!bookings || !Array.isArray(bookings)) return;
     const now = Date.now();
-    const in24h = now + 24 * 60 * 60 * 1000;
+    const in2h = now + 2 * 60 * 60 * 1000;
 
     for (const booking of bookings) {
       if (remindedRef.current.has(booking.id)) continue;
       if (booking.status !== 'CONFIRMED' && booking.status !== 'PENDING') continue;
       const startTime = new Date(booking.startTime || booking.date || booking.createdAt).getTime();
-      if (startTime > now && startTime <= in24h) {
+      if (startTime > now && startTime <= in2h) {
         remindedRef.current.add(booking.id);
         apiRequest('POST', `/api/bookings/${booking.id}/reminder`).catch(() => {});
       }

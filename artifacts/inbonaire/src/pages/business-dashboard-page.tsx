@@ -1134,7 +1134,7 @@ export default function BusinessDashboardPage() {
         </div>
       )}
 
-      {business && !business?.latitude && !business?.longitude && (
+      {business && (!business?.latitude || !business?.longitude) && (
         <div className="bg-orange-50 dark:bg-orange-950/40 border-b border-orange-200 dark:border-orange-800">
           <div className="container mx-auto px-4 py-2 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm text-orange-800 dark:text-orange-300">

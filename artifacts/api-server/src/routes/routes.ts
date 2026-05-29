@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -24976,11 +24976,28 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
 
-        // Pool item removal window expired — notify the business owner
+        // Pool item removal window expired — notify the business owner (client hint only; server scheduler is authoritative)
         if (data.type === 'POOL_ITEM_REMOVAL_EXPIRED') {
-          const businessId: number | undefined = data.businessId;
-          if (typeof businessId === 'number') {
+          const businessId: number | undefined = typeof data.businessId === 'number' ? data.businessId : undefined;
+          const poolId: number | undefined = typeof data.poolId === 'number' ? data.poolId : undefined;
+          if (typeof businessId === 'number' && typeof poolId === 'number') {
             try {
+              // Authorization: verify the pool exists with this businessId AND sender is a participant/creator
+              const poolRow = await db
+                .select({ creatorId: poolShares.creatorId, businessId: poolShares.businessId })
+                .from(poolShares)
+                .where(and(eq(poolShares.id, poolId), eq(poolShares.businessId, businessId)))
+                .limit(1);
+              if (!poolRow[0]) return; // Pool not found or businessId mismatch — reject spoofed messages
+
+              const isCreator = poolRow[0].creatorId === authenticatedUserId;
+              const participantRow = await db
+                .select({ id: poolParticipants.id })
+                .from(poolParticipants)
+                .where(and(eq(poolParticipants.poolId, poolId), eq(poolParticipants.userId, authenticatedUserId)))
+                .limit(1);
+              if (!isCreator && !participantRow[0]) return; // Sender is not in this pool
+
               const bizRows = await db
                 .select({ ownerId: businesses.ownerId })
                 .from(businesses)
@@ -24989,20 +25006,13 @@ The image must be print-ready and commercially polished. Do not include any spel
               if (bizRows[0]) {
                 broadcastToUser(bizRows[0].ownerId, {
                   type: 'POOL_ITEM_REMOVAL_EXPIRED',
-                  poolId: data.poolId,
+                  poolId,
                   businessId,
                   data: data.data,
                 });
-                const itemName = data.data?.itemName ?? 'an item';
-                sendNotificationToUser(
-                  bizRows[0].ownerId,
-                  'Pool item removal window expired',
-                  `The 4-minute removal window for "${itemName}" has passed.`,
-                  `/my-business`
-                ).catch(() => {});
               }
             } catch (e) {
-              logger.warn('Failed to relay pool expiry notification:', e);
+              logger.warn('Failed to relay pool expiry hint:', e);
             }
           }
         }
@@ -25100,6 +25110,70 @@ The image must be print-ready and commercially polished. Do not include any spel
   setInterval(runGiftExpirationJob, 10 * 60 * 1000); // Run every 10 minutes
 
   logger.info('[Gift Expiration Job] Background scheduler started');
+
+  // Pool item removal window expiry — server-authoritative scheduler
+  const notifiedPoolItemIds = new Set<number>();
+  const runPoolItemExpiryNotifications = async () => {
+    try {
+      const now = new Date();
+      const fourMinutesAgo = new Date(now.getTime() - 4 * 60 * 1000);
+      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000);
+
+      const expiredItems = await db
+        .select({
+          id: poolItemsTable.id,
+          poolId: poolItemsTable.poolId,
+          itemName: poolItemsTable.itemName,
+        })
+        .from(poolItemsTable)
+        .where(and(
+          lt(poolItemsTable.createdAt, fourMinutesAgo),
+          gt(poolItemsTable.createdAt, thirtyMinutesAgo)
+        ));
+
+      for (const item of expiredItems) {
+        if (notifiedPoolItemIds.has(item.id)) continue;
+        notifiedPoolItemIds.add(item.id);
+
+        const poolRow = await db
+          .select({ businessId: poolShares.businessId, creatorId: poolShares.creatorId })
+          .from(poolShares)
+          .where(eq(poolShares.id, item.poolId))
+          .limit(1);
+        if (!poolRow[0]) continue;
+
+        const bizRow = await db
+          .select({ ownerId: businesses.ownerId })
+          .from(businesses)
+          .where(eq(businesses.id, poolRow[0].businessId))
+          .limit(1);
+        if (!bizRow[0]) continue;
+
+        const ownerId = bizRow[0].ownerId;
+        broadcastToUser(ownerId, {
+          type: 'POOL_ITEM_REMOVAL_EXPIRED',
+          poolId: item.poolId,
+          businessId: poolRow[0].businessId,
+          data: { itemName: item.itemName },
+        });
+        sendNotificationToUser(
+          ownerId,
+          'Pool item removal window expired',
+          `The 4-minute removal window for "${item.itemName}" has passed.`,
+          `/my-business`
+        ).catch(() => {});
+      }
+
+      // Prevent unbounded growth of in-memory set
+      if (notifiedPoolItemIds.size > 50000) notifiedPoolItemIds.clear();
+    } catch (e) {
+      logger.warn('[PoolItemExpiry] Scheduler error:', e);
+    }
+  };
+
+  setTimeout(runPoolItemExpiryNotifications, 10 * 1000);
+  setInterval(runPoolItemExpiryNotifications, 60 * 1000);
+  logger.info('[PoolItemExpiry] Pool item removal window expiry scheduler started');
 
   const runTradingEscrowExpiry = async () => {
     try {
