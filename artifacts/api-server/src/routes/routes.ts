@@ -14060,9 +14060,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (!menuItem) {
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
         }
+        // Reject if the item is explicitly marked out-of-stock
+        if (menuItem.inStock === false) {
+          return res.status(409).json({
+            error: `"${menuItem.name}" is currently out of stock.`,
+            code: 'OUT_OF_STOCK',
+            itemId: item.id,
+          });
+        }
         if (menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
           if (menuItem.availableQuantity < item.quantity) {
-            return res.status(400).json({ 
+            return res.status(409).json({ 
               error: `Insufficient stock for "${menuItem.name}". Only ${menuItem.availableQuantity} available.`,
               code: 'INSUFFICIENT_STOCK',
               itemId: item.id,
@@ -14524,16 +14532,26 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Increment the order count for this menu item (for automatic Popular tag calculation)
         await storage.incrementMenuItemOrderCount(item.id, item.quantity);
         
-        // Decrement stock quantity for this item if it has stock tracking
+        // Decrement stock quantity for this item if it has stock tracking.
+        // Re-validate inside a transaction with a row lock to prevent race conditions.
         try {
-          const menuItem = await storage.getMenuItem(item.id);
-          if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
-            const newStockQuantity = Math.max(0, menuItem.availableQuantity - item.quantity);
-            await storage.updateMenuItem(item.id, { 
-              availableQuantity: newStockQuantity,
-              inStock: newStockQuantity > 0
-            } as any);
-          }
+          await db.transaction(async (tx) => {
+            const [menuRow] = await tx
+              .select({ availableQuantity: menuItems.availableQuantity, inStock: menuItems.inStock, name: menuItems.name })
+              .from(menuItems)
+              .where(eq(menuItems.id, item.id))
+              .for('update');
+            if (!menuRow || menuRow.availableQuantity === null || menuRow.availableQuantity === undefined) return;
+            if (menuRow.inStock === false || menuRow.availableQuantity < item.quantity) {
+              logger.warn(`Stock check failed at deduction time for menu item ${item.id} ("${menuRow.name}"): inStock=${menuRow.inStock}, available=${menuRow.availableQuantity}, requested=${item.quantity}`);
+              return;
+            }
+            const newStockQuantity = Math.max(0, menuRow.availableQuantity - item.quantity);
+            await tx
+              .update(menuItems)
+              .set({ availableQuantity: newStockQuantity, inStock: newStockQuantity > 0 })
+              .where(eq(menuItems.id, item.id));
+          });
         } catch (stockError) {
           logger.warn(`Failed to update stock for item ${item.id}:`, stockError);
         }
