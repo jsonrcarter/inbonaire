@@ -204,9 +204,11 @@ export default function OrdersPage() {
       const qty = item.quantity || 1;
       return sum + (price * qty);
     }, 0);
+    // Use stored order taxRate if present (preserves existing order data).
+    // Otherwise only apply business rate when explicitly enabled.
     const orderTaxRate = modifyingItemsOrder?.taxRate
       ? parseFloat(modifyingItemsOrder.taxRate)
-      : modifyingItemsOrder?.business?.taxRate
+      : (modifyingItemsOrder?.business?.taxRateEnabled && modifyingItemsOrder?.business?.taxRate)
         ? parseFloat(modifyingItemsOrder.business.taxRate)
         : 0;
     const tax = subtotal * orderTaxRate;

@@ -23248,10 +23248,29 @@ The image must be print-ready and commercially polished. Do not include any spel
         modificationNote: modificationNote || null
       };
 
-      // Update totals if provided (map to schema field names)
-      if (subtotal !== undefined) updateData.subtotal = subtotal;
-      if (tax !== undefined) updateData.taxAmount = tax;
-      if (total !== undefined) updateData.totalAmount = total;
+      // Recompute totals server-side from items + business tax config.
+      // Never trust client-provided subtotal/tax/total for order financials.
+      const serverSubtotal = parseFloat(
+        items.reduce((sum: number, item: any) => {
+          const price = parseFloat(item.price) || 0;
+          const qty = parseInt(item.quantity) || 1;
+          return sum + price * qty;
+        }, 0).toFixed(2)
+      );
+      const business = existingOrder.businessId
+        ? await storage.getBusiness(existingOrder.businessId)
+        : null;
+      // Use current business tax configuration; tax is only applied when explicitly enabled.
+      const effectiveTaxRate =
+        business?.taxRateEnabled && business?.taxRate
+          ? parseFloat(business.taxRate as string)
+          : 0;
+      const serverTax = parseFloat((serverSubtotal * effectiveTaxRate).toFixed(2));
+      const serverTotal = parseFloat((serverSubtotal + serverTax).toFixed(2));
+
+      updateData.subtotal = serverSubtotal;
+      updateData.taxAmount = serverTax;
+      updateData.totalAmount = serverTotal;
 
       const updatedOrder = await storage.updateOrder(orderId, updateData);
 
