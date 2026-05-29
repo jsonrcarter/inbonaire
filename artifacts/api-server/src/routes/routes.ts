@@ -547,7 +547,10 @@ async function recordStockChange(
  */
 async function deductMenuStockInTx(tx: any, items: any[]): Promise<void> {
   for (const item of items) {
+    // Skip inventory-backed items (deducted at completion) and product-backed
+    // items (item.itemId without item.id signals a products table ID, not a menu item ID).
     if (item.inventoryItemId) continue;
+    if (item.itemId && !item.id) continue;
     const menuItemId: number | undefined = item.id ?? item.itemId;
     if (!menuItemId) continue;
     const [menuRow] = await tx
