@@ -27825,10 +27825,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Order not found' });
       }
 
+      const currentStatus = (orderToCancel as any).status;
+      if (currentStatus === 'CANCELLED' || currentStatus === 'REJECTED') {
+        return res.status(400).json({ error: `Order is already ${currentStatus.toLowerCase()}` });
+      }
+
       // Atomically restore stock and update status.
       // Errors propagate and roll back both writes together.
       await db.transaction(async (tx) => {
-        if ((orderToCancel as any).status === 'COMPLETED') {
+        if (currentStatus === 'COMPLETED') {
           // Full restore: inventory_items.currentStock + menu_items.availableQuantity
           await restoreCompletedOrderStock(tx, orderToCancel, (req as any).user?.id ?? null);
         } else {
