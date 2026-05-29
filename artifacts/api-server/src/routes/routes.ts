@@ -14538,11 +14538,18 @@ The image must be print-ready and commercially polished. Do not include any spel
           paymentStatus: 'PENDING',
           idempotencyKey: idempotencyKey || null,
         };
-        // Validate + deduct menu item stock atomically before committing the order.
-        // Throws a typed stockError if any item is out of stock, preventing order creation.
-        await db.transaction(async (tx) => { await deductMenuStockInTx(tx, items); });
-
-        order = await storage.createOrder(orderData);
+        // Validate + deduct menu item stock and insert the order in a single transaction
+        // so a stock-check failure rolls back both writes atomically (no order created,
+        // no stock consumed). Throws a typed stockError on insufficient/out-of-stock items.
+        order = await db.transaction(async (tx) => {
+          await deductMenuStockInTx(tx, items);
+          const [createdOrder] = await tx.insert(newOrders).values({
+            ...orderData,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          } as any).returning();
+          return createdOrder;
+        });
         orderCreated = true;
 
         if (validatedGiftCard && giftCardDiscount > 0) {
