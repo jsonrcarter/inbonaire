@@ -1998,9 +1998,12 @@ function SystemMonitoringTab() {
 
   const broadcastMutation = useMutation({
     mutationFn: async ({ message, segment }: { message: string; segment: string }) => {
+      const isUserSegment = segment === 'all_users' || segment === 'consumers';
+      const isBusinessType = !isUserSegment && segment !== 'all';
       const res = await apiRequest('POST', '/api/admin/messages/broadcast', {
         message,
-        businessType: segment !== 'all' ? segment : undefined,
+        segment,
+        ...(isBusinessType ? { businessType: segment } : {}),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -2009,7 +2012,8 @@ function SystemMonitoringTab() {
       return res.json();
     },
     onSuccess: (data) => {
-      toast({ title: t('admin.broadcastSent', 'Broadcast Sent'), description: `Message delivered to ${data.results?.successful || 0} business owners.` });
+      const count = data.results?.successful || 0;
+      toast({ title: t('admin.broadcastSent', 'Broadcast Sent'), description: `Message delivered to ${count} recipient${count !== 1 ? 's' : ''}.` });
       setBroadcastMsg("");
     },
     onError: (err: Error) => {
@@ -2406,18 +2410,43 @@ function DisputeResolutionTab() {
   });
 
   const resolveMutation = useMutation({
-    mutationFn: async ({ disputeId, resolution }: { disputeId: number; resolution: string }) => {
-      return await apiRequest('POST', `/api/admin/disputes/${disputeId}/resolve`, { resolution });
+    mutationFn: async ({ disputeId, resolution, refundAmount }: { disputeId: number; resolution: string; refundAmount?: number }) => {
+      return await apiRequest('POST', `/api/admin/disputes/${disputeId}/resolve`, {
+        resolution,
+        ...(refundAmount && refundAmount > 0 ? { refundAmount } : {}),
+      });
     },
-    onSuccess: () => {
-      toast({ title: t('admin.disputeResolved', 'Dispute resolved successfully') });
+    onSuccess: (_data, vars) => {
+      const withRefund = vars.refundAmount && vars.refundAmount > 0;
+      toast({ title: t('admin.disputeResolved', 'Dispute resolved successfully'), description: withRefund ? `Wallet refund of $${vars.refundAmount?.toFixed(2)} applied.` : undefined });
       setDetailDialogOpen(false);
       setSelectedDispute(null);
       setResolution("");
+      setRefundAmount("");
       refetch();
     },
     onError: () => {
       toast({ title: t('admin.failedResolve', 'Failed to resolve dispute'), variant: "destructive" });
+    },
+  });
+
+  const directRefundMutation = useMutation({
+    mutationFn: async ({ disputeId, refundAmount }: { disputeId: number; refundAmount: number }) => {
+      return await apiRequest('POST', `/api/admin/disputes/${disputeId}/resolve`, {
+        resolution: `Refund of $${refundAmount.toFixed(2)} issued to wallet`,
+        refundAmount,
+      });
+    },
+    onSuccess: (_data, vars) => {
+      toast({ title: 'Refund Applied', description: `$${vars.refundAmount.toFixed(2)} added to customer wallet.` });
+      setDetailDialogOpen(false);
+      setSelectedDispute(null);
+      setResolution("");
+      setRefundAmount("");
+      refetch();
+    },
+    onError: () => {
+      toast({ title: 'Refund Failed', variant: 'destructive' });
     },
   });
 
@@ -2781,7 +2810,7 @@ function DisputeResolutionTab() {
                 )}
               </div>
             )}
-            <DialogFooter>
+            <DialogFooter className="flex-wrap gap-2">
               <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>
                 {t('common.close', 'Close')}
               </Button>
@@ -2796,6 +2825,28 @@ function DisputeResolutionTab() {
                       disabled={assignMutation.isPending}
                     >
                       {t('admin.assignToMe', 'Assign to Me')}
+                    </Button>
+                  )}
+                  {refundAmount && parseFloat(refundAmount) > 0 && (
+                    <Button
+                      variant="outline"
+                      className="border-green-500 text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20"
+                      onClick={() => {
+                        if (selectedDispute) {
+                          directRefundMutation.mutate({
+                            disputeId: selectedDispute.id,
+                            refundAmount: parseFloat(refundAmount),
+                          });
+                        }
+                      }}
+                      disabled={directRefundMutation.isPending}
+                    >
+                      {directRefundMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <CreditCard className="h-4 w-4 mr-2" />
+                      )}
+                      Refund ${parseFloat(refundAmount).toFixed(2)} to Wallet
                     </Button>
                   )}
                   <Button
