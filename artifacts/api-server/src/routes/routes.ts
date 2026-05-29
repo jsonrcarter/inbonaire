@@ -606,6 +606,11 @@ async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: num
           .update(inventoryItems)
           .set({ currentStock: restored })
           .where(eq(inventoryItems.id, item.inventoryItemId));
+        // Propagate restored stock to any menu items linked to this inventory item
+        await tx
+          .update(menuItems)
+          .set({ availableQuantity: restored, inStock: restored > 0, updatedAt: new Date() })
+          .where(eq(menuItems.inventoryItemId, item.inventoryItemId));
         if (businessId) {
           await recordStockChange(tx, {
             itemId: item.inventoryItemId,
@@ -619,9 +624,10 @@ async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: num
         }
       }
     }
-    // menu_items.availableQuantity
+    // menu_items.availableQuantity — skip when inventoryItemId is present because the
+    // inventory sync block above already propagated the correct stock to menu items.
     const menuItemId: number | undefined = item.id ?? item.itemId ?? item.menuItemId;
-    if (menuItemId) {
+    if (menuItemId && !item.inventoryItemId) {
       const [menuRow] = await tx
         .select({ availableQuantity: menuItems.availableQuantity, businessId: menuItems.businessId })
         .from(menuItems)
