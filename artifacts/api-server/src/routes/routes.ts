@@ -19273,9 +19273,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         uploadMime = processed.main.contentType;
       }
 
-      // Use .webp extension for processed raster images, keep original ext otherwise
+      // Use .webp extension only when sharp successfully re-encoded the image.
+      // If processing fell back to the original buffer, keep the original extension
+      // so that file bytes and content-type remain consistent.
       const rawExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const ext = (isRasterImage) ? 'webp' : rawExt;
+      const ext = (isRasterImage && processed?.main.wasProcessed) ? 'webp' : rawExt;
       const ts = Date.now();
       let fileName: string;
 
