@@ -491,6 +491,50 @@ function isBusinessActive(business: any): boolean {
   return business.subscriptionStatus === 'active';
 }
 
+/**
+ * Restores inventory_items.currentStock and menu_items.availableQuantity for
+ * every line item in an order that is being cancelled after COMPLETED status.
+ *
+ * Must be called INSIDE a caller-supplied Drizzle transaction (tx) so the stock
+ * updates and the order status change commit or roll back together.  Errors are
+ * NOT caught here — they propagate and roll back the transaction.
+ *
+ * inStock is derived from the restored quantity (restored > 0), not forced to true.
+ */
+async function restoreCompletedOrderStock(tx: any, order: any): Promise<void> {
+  const items: any[] = Array.isArray(order.items) ? order.items : [];
+  for (const item of items) {
+    // inventory_items.currentStock
+    if (item.inventoryItemId) {
+      const [invRow] = await tx
+        .select({ currentStock: inventoryItems.currentStock })
+        .from(inventoryItems)
+        .where(eq(inventoryItems.id, item.inventoryItemId));
+      if (invRow && invRow.currentStock !== null && invRow.currentStock !== undefined) {
+        const restored = (invRow.currentStock || 0) + (item.quantity || 1);
+        await tx
+          .update(inventoryItems)
+          .set({ currentStock: restored })
+          .where(eq(inventoryItems.id, item.inventoryItemId));
+      }
+    }
+    // menu_items.availableQuantity
+    if (item.id) {
+      const [menuRow] = await tx
+        .select({ availableQuantity: menuItems.availableQuantity })
+        .from(menuItems)
+        .where(eq(menuItems.id, item.id));
+      if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
+        const restored = (menuRow.availableQuantity || 0) + (item.quantity || 1);
+        await tx
+          .update(menuItems)
+          .set({ availableQuantity: restored, inStock: restored > 0 })
+          .where(eq(menuItems.id, item.id));
+      }
+    }
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   await initializeVapid();
   await initializeAdCampaigns();
@@ -1322,52 +1366,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "This order has already been refunded" });
       }
 
-      const payment = await db.select().from(payments).where(eq(payments.orderId, orderId)).then(r => r[0]);
-      if (payment) {
-        await db.update(payments)
-          .set({
-            isDisputed: true,
-            disputeStatus: 'PENDING',
-            disputeReason: reason || 'Customer requested refund'
-          })
-          .where(eq(payments.id, payment.id));
-      }
-
-      // Restore inventory stock — order was COMPLETED so stock was already deducted.
-      // Mirrors the deduction logic in POST /api/orders and PATCH /api/orders/:orderId/status,
-      // but adds back instead of subtracting.
-      const cancelledItems: any[] = Array.isArray((order as any).items) ? (order as any).items : [];
-      const orderBusinessId = (order as any).businessId;
-      for (const item of cancelledItems) {
-        // Restore inventory_items.currentStock for linked inventory items
-        if (item.inventoryItemId && orderBusinessId) {
-          try {
-            const invItem = await storage.getInventoryItem(orderBusinessId, item.inventoryItemId);
-            if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
-              const restored = (invItem.currentStock || 0) + (item.quantity || 1);
-              await storage.updateInventoryItem(item.inventoryItemId, { currentStock: restored });
-            }
-          } catch (invErr) {
-            logger.warn(`Failed to restore inventory stock for item ${item.inventoryItemId} on refund request:`, invErr);
-          }
+      // Atomically: mark payment disputed + restore stock + cancel order.
+      // order.status === 'COMPLETED' is guaranteed by the guard above, so stock
+      // was always deducted before this point.  Any error rolls back all three.
+      await db.transaction(async (tx) => {
+        const payment = await tx.select().from(payments).where(eq(payments.orderId, orderId)).then((r: any[]) => r[0]);
+        if (payment) {
+          await tx.update(payments)
+            .set({
+              isDisputed: true,
+              disputeStatus: 'PENDING',
+              disputeReason: reason || 'Customer requested refund',
+            })
+            .where(eq(payments.id, payment.id));
         }
-        // Restore menu_items.availableQuantity for menu items that track quantity
-        if (item.id) {
-          try {
-            const menuItem = await storage.getMenuItem(item.id);
-            if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
-              const restored = (menuItem.availableQuantity || 0) + (item.quantity || 1);
-              await storage.updateMenuItem(item.id, { availableQuantity: restored, inStock: true } as any);
-            }
-          } catch (menuErr) {
-            logger.warn(`Failed to restore menu item stock for item ${item.id} on refund request:`, menuErr);
-          }
-        }
-      }
-
-      await db.update(newOrders)
-        .set({ status: 'CANCELLED' })
-        .where(eq(newOrders.id, orderId));
+        await restoreCompletedOrderStock(tx, order);
+        await tx.update(newOrders)
+          .set({ status: 'CANCELLED', updatedAt: new Date() })
+          .where(eq(newOrders.id, orderId));
+      });
 
       res.json({ success: true, message: "Refund request submitted for review" });
     } catch (error) {
@@ -23282,6 +23299,16 @@ The image must be print-ready and commercially polished. Do not include any spel
         updatedOrder = await storage.updateOrder(orderId, { status });
       }
 
+      // Defensive: restore stock if transitioning FROM COMPLETED to CANCELLED/REJECTED.
+      // validTransitions enforces COMPLETED: [] so this guard never fires in practice,
+      // but it ensures correctness if transition rules are ever relaxed.
+      if ((status === 'CANCELLED' || status === 'REJECTED') && previousStatus === 'COMPLETED' && currentOrder.businessId) {
+        await db.transaction(async (tx) => {
+          await restoreCompletedOrderStock(tx, currentOrder);
+        });
+        logger.info(`Stock restored for order ${orderId} on ${status} transition from COMPLETED`);
+      }
+
       if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
         const orderItemsJson = (currentOrder as any).items;
         if (Array.isArray(orderItemsJson)) {
@@ -27552,38 +27579,18 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Order not found' });
       }
 
-      // Restore inventory stock only if the order was already COMPLETED
-      // (stock is deducted at the COMPLETED transition; not before)
-      if ((orderToCancel as any).status === 'COMPLETED') {
-        const cancelItems: any[] = Array.isArray((orderToCancel as any).items) ? (orderToCancel as any).items : [];
-        const bizId = (orderToCancel as any).businessId;
-        for (const item of cancelItems) {
-          if (item.inventoryItemId && bizId) {
-            try {
-              const invItem = await storage.getInventoryItem(bizId, item.inventoryItemId);
-              if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
-                const restored = (invItem.currentStock || 0) + (item.quantity || 1);
-                await storage.updateInventoryItem(item.inventoryItemId, { currentStock: restored });
-              }
-            } catch (invErr) {
-              logger.warn(`[support cancel] Failed to restore inventory stock for item ${item.inventoryItemId}:`, invErr);
-            }
-          }
-          if (item.id) {
-            try {
-              const menuItem = await storage.getMenuItem(item.id);
-              if (menuItem && menuItem.availableQuantity !== null && menuItem.availableQuantity !== undefined) {
-                const restored = (menuItem.availableQuantity || 0) + (item.quantity || 1);
-                await storage.updateMenuItem(item.id, { availableQuantity: restored, inStock: true } as any);
-              }
-            } catch (menuErr) {
-              logger.warn(`[support cancel] Failed to restore menu item stock for item ${item.id}:`, menuErr);
-            }
-          }
+      // Atomically restore stock (if COMPLETED) and update status.
+      // Errors propagate and roll back both writes together.
+      await db.transaction(async (tx) => {
+        if ((orderToCancel as any).status === 'COMPLETED') {
+          await restoreCompletedOrderStock(tx, orderToCancel);
         }
-      }
+        await tx.update(newOrders)
+          .set({ status: 'CANCELLED', updatedAt: new Date() })
+          .where(eq(newOrders.id, orderId));
+      });
 
-      const updated = await storage.updateOrder(orderId, { status: 'CANCELLED' });
+      const updated = await storage.getOrder(orderId);
       res.json(updated);
     } catch (error: any) {
       logRouteError('Error cancelling order', error, req);
