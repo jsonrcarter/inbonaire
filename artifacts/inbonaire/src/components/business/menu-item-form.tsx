@@ -71,6 +71,7 @@ const createMenuItemSchema = (t: (key: string, fallback: string) => string) => z
   prepStation: z.string().optional(),
   prepTimeMinutes: z.coerce.number().optional().default(10),
   itemType: z.string().optional().default('MEAL'),
+  taxCategory: z.enum(['TAXABLE', 'EXEMPT']).default('TAXABLE'),
 });
 
 type MenuItemFormValues = z.infer<ReturnType<typeof createMenuItemSchema>>;
@@ -96,6 +97,7 @@ export interface MenuItemEditData {
   prepTimeMinutes?: number;
   price?: number | string;
   itemType?: string;
+  taxCategory?: string;
   [key: string]: unknown;
 }
 
@@ -107,6 +109,7 @@ interface MenuItemFormProps {
   onSuccess: () => void;
   onCancel: () => void;
   showInventoryLink?: boolean;
+  taxEnabled?: boolean;
 }
 
 export function MenuItemForm({
@@ -117,6 +120,7 @@ export function MenuItemForm({
   onSuccess,
   onCancel,
   showInventoryLink = true,
+  taxEnabled = false,
 }: MenuItemFormProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -148,6 +152,7 @@ export function MenuItemForm({
       prepStation: editItem?.prepStation || '',
       prepTimeMinutes: editItem?.prepTimeMinutes || 10,
       itemType: (editItem?.itemType as string) || 'MEAL',
+      taxCategory: (editItem?.taxCategory as 'TAXABLE' | 'EXEMPT') || 'TAXABLE',
     },
   });
 
@@ -799,6 +804,27 @@ export function MenuItemForm({
             )}
           />
         </div>
+
+        {taxEnabled && (
+          <FormField
+            control={form.control}
+            name="taxCategory"
+            render={({ field }) => (
+              <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <FormLabel className="text-sm font-medium">Tax Exempt</FormLabel>
+                  <p className="text-xs text-muted-foreground">Enable if this item is not subject to your configured tax rate</p>
+                </div>
+                <FormControl>
+                  <Switch
+                    checked={field.value === 'EXEMPT'}
+                    onCheckedChange={(checked) => field.onChange(checked ? 'EXEMPT' : 'TAXABLE')}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        )}
 
         <ModifierLinkSection
           businessId={businessId}

@@ -785,6 +785,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
             businessId={businessAccount?.id ?? 0}
             categories={categories || []}
             inventoryItems={inventoryItems}
+            taxEnabled={businessAccount?.taxRateEnabled ?? false}
             onSuccess={() => setShowAddDialog(false)}
             onCancel={() => setShowAddDialog(false)}
           />
@@ -804,6 +805,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               editItem={selectedItemForForm}
               categories={categories || []}
               inventoryItems={inventoryItems}
+              taxEnabled={businessAccount?.taxRateEnabled ?? false}
               onSuccess={() => { setShowEditDialog(false); setSelectedItemForForm(null); }}
               onCancel={() => { setShowEditDialog(false); setSelectedItemForForm(null); }}
             />

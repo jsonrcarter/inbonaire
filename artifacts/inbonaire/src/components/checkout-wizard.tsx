@@ -109,6 +109,8 @@ export interface BusinessCapabilities {
   businessHours?: BusinessHoursData[];
   taxRateEnabled?: boolean;
   taxRate?: string | number | null;
+  taxLabel?: string | null;
+  taxInclusive?: boolean;
 }
 
 export interface CheckoutWizardProps {
@@ -499,15 +501,26 @@ export function CheckoutWizard({
     [promoCodeApplied, loyaltyReward, giftCardApplied]
   );
 
-  const taxRate = useMemo(() =>
-    isBusinessPOS ? 0 : getTaxRate(capabilities.businessType, taxRates),
-    [isBusinessPOS, capabilities.businessType, taxRates]
-  );
+  const taxRate = useMemo(() => {
+    if (isBusinessPOS) return 0;
+    // Business-configured rate takes precedence over platform rate
+    if (capabilities.taxRateEnabled && capabilities.taxRate != null) {
+      return parseFloat(String(capabilities.taxRate));
+    }
+    return getTaxRate(capabilities.businessType, taxRates);
+  }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate, capabilities.businessType, taxRates]);
+
+  // Display label: use business-configured label or fall back to "Tax"
+  const taxDisplayLabel = (capabilities.taxRateEnabled && capabilities.taxLabel) ? capabilities.taxLabel : 'Tax';
   
   const taxAmount = useMemo(() => {
     if (isBusinessPOS) return 0;
+    if (capabilities.taxRateEnabled && capabilities.taxInclusive) {
+      // Inclusive: tax is embedded in subtotal — extract it (informational only, not added to total)
+      return parseFloat((subtotal * taxRate / (1 + taxRate)).toFixed(2));
+    }
     return parseFloat((subtotal * taxRate).toFixed(2));
-  }, [subtotal, taxRate, isBusinessPOS]);
+  }, [subtotal, taxRate, isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxInclusive]);
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
@@ -518,10 +531,11 @@ export function CheckoutWizard({
     return calculateTransactionFee(subtotal);
   }, [subtotal, isBusinessPOS, taxRates]);
   
-  const total = useMemo(() => 
-    Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAmount - discountAmount),
-    [subtotal, tipAmount, bookingFee, deliveryFee, mobileServiceFee, transactionFee, taxAmount, discountAmount]
-  );
+  const total = useMemo(() => {
+    // Inclusive tax is already embedded in item prices — don't add it again to the total
+    const taxAddOn = (capabilities.taxRateEnabled && capabilities.taxInclusive) ? 0 : taxAmount;
+    return Math.max(0, subtotal + tipAmount + bookingFee + deliveryFee + mobileServiceFee + transactionFee + taxAddOn - discountAmount);
+  }, [subtotal, tipAmount, bookingFee, deliveryFee, mobileServiceFee, transactionFee, taxAmount, discountAmount, capabilities.taxRateEnabled, capabilities.taxInclusive]);
   
   const totalPoolContributions = useMemo(() =>
     poolMembers.reduce((sum, m) => sum + m.contribution, 0),
@@ -1350,7 +1364,7 @@ export function CheckoutWizard({
             ${bookingFee > 0 ? `<div><span>Booking Fee</span><span>${formatCurrency(bookingFee)}</span></div>` : ''}
             ${deliveryFee > 0 ? `<div><span>Delivery Fee</span><span>${formatCurrency(deliveryFee)}</span></div>` : ''}
             ${mobileServiceFee > 0 ? `<div><span>Mobile Service Fee</span><span>${formatCurrency(mobileServiceFee)}</span></div>` : ''}
-            ${!isBusinessPOS && taxAmount > 0 ? `<div><span>Tax (${(taxRate * 100).toFixed(0)}%)</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
+            ${!isBusinessPOS && taxAmount > 0 ? `<div><span>${taxDisplayLabel} (${(taxRate * 100).toFixed(1)}%)${capabilities.taxRateEnabled && capabilities.taxInclusive ? ' incl.' : ''}</span><span>${formatCurrency(taxAmount)}</span></div>` : ''}
             ${!isBusinessPOS && transactionFee > 0 ? `<div><span>Service Fee</span><span>${formatCurrency(transactionFee)}</span></div>` : ''}
             <div class="total-row"><span>TOTAL</span><span>${formatCurrency(total)}</span></div>
           </div>
@@ -1909,7 +1923,7 @@ export function CheckoutWizard({
                     )}
                     {!isBusinessPOS && taxAmount > 0 && (
                       <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>{t('checkout.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
+                        <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){capabilities.taxRateEnabled && capabilities.taxInclusive ? ' · incl.' : ''}</span>
                         <span>{formatCurrency(taxAmount)}</span>
                       </div>
                     )}
@@ -3489,7 +3503,7 @@ export function CheckoutWizard({
                         )}
                         {!isBusinessPOS && taxAmount > 0 && (
                           <div className="flex justify-between text-muted-foreground">
-                            <span>{t('checkout.tax', 'Tax')} ({(taxRate * 100).toFixed(0)}%)</span>
+                            <span>{taxDisplayLabel} ({(taxRate * 100).toFixed(1)}%){capabilities.taxRateEnabled && capabilities.taxInclusive ? ' · incl.' : ''}</span>
                             <span>{formatCurrency(taxAmount)}</span>
                           </div>
                         )}

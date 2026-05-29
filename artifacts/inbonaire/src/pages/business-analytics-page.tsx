@@ -625,6 +625,41 @@ export default function BusinessAnalyticsPage() {
           </Card>
         </div>
 
+        {/* Tax Summary — only shown when business has tax enabled */}
+        {(business as any)?.taxRateEnabled && (
+          <Card className="mb-6">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <p className="text-sm font-medium">Tax Collected</p>
+                    {(business as any)?.taxLabel && (
+                      <span className="text-xs px-1.5 py-0.5 bg-muted rounded font-mono">{(business as any).taxLabel}</span>
+                    )}
+                    {(business as any)?.taxInclusive && (
+                      <span className="text-xs text-muted-foreground">(inclusive)</span>
+                    )}
+                  </div>
+                  {analyticsLoading ? (
+                    <div className="h-8 w-28 bg-muted rounded animate-pulse" />
+                  ) : analyticsError ? (
+                    <p className="text-2xl font-bold text-muted-foreground">—</p>
+                  ) : (
+                    <p className="text-2xl font-bold">${(analytics?.totalTaxCollected ?? 0).toFixed(2)}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {(business as any)?.taxRate
+                      ? `${(parseFloat((business as any).taxRate) * 100).toFixed(1)}% rate · ${(business as any)?.taxInclusive ? 'included in prices' : 'added at checkout'}`
+                      : 'Tax configured'}
+                    {isDateRangeActive ? ' · filtered' : ''}
+                  </p>
+                </div>
+                <Percent className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {analyticsError && (
           <Alert variant="destructive" className="mb-4">
             <AlertCircle className="h-4 w-4" />

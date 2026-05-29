@@ -247,6 +247,8 @@ export default function BusinessDetailPage() {
       businessHours: business?.hours || [],
       taxRateEnabled: business?.taxRateEnabled ?? false,
       taxRate: business?.taxRate ?? null,
+      taxLabel: (business as any)?.taxLabel ?? null,
+      taxInclusive: (business as any)?.taxInclusive ?? false,
     };
   };
   

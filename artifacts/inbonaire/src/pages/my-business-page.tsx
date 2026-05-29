@@ -54,6 +54,7 @@ export default function MyBusinessPage() {
   const [taxRateEnabled, setTaxRateEnabled] = useState(false);
   const [taxRateInput, setTaxRateInput] = useState('');
   const [taxLabelInput, setTaxLabelInput] = useState('');
+  const [taxInclusiveInput, setTaxInclusiveInput] = useState(false);
   const [taxSettingsSaved, setTaxSettingsSaved] = useState(false);
 
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
@@ -114,6 +115,7 @@ export default function MyBusinessPage() {
       const rate = (business as any).taxRate;
       setTaxRateInput(rate ? (parseFloat(rate) * 100).toFixed(2) : '');
       setTaxLabelInput((business as any).taxLabel ?? '');
+      setTaxInclusiveInput((business as any).taxInclusive ?? false);
     }
   }, [business?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -124,6 +126,7 @@ export default function MyBusinessPage() {
       payload.taxRate = rateValue;
       if (taxLabelInput.trim()) payload.taxLabel = taxLabelInput.trim();
       else payload.taxLabel = null;
+      payload.taxInclusive = taxInclusiveInput;
       const res = await fetch(`/api/businesses/${business!.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -308,12 +311,26 @@ export default function MyBusinessPage() {
                                 <Input
                                   id="tax-label-input"
                                   type="text"
-                                  placeholder="e.g. VAT, Sales Tax, GST"
+                                  placeholder="e.g. VAT, Sales Tax, GST, ABB"
                                   value={taxLabelInput}
                                   onChange={(e) => setTaxLabelInput(e.target.value)}
                                   className="w-64"
                                 />
                                 <p className="text-xs text-muted-foreground">How this tax appears on receipts and invoices</p>
+                              </div>
+
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <Label htmlFor="tax-inclusive" className="text-sm font-medium">Tax-Inclusive Pricing</Label>
+                                  <p className="text-xs text-muted-foreground mt-0.5">
+                                    Enable if your item prices already include tax (e.g. ABB-inclusive). Tax will be shown as an informational line item only, not added to the total.
+                                  </p>
+                                </div>
+                                <Switch
+                                  id="tax-inclusive"
+                                  checked={taxInclusiveInput}
+                                  onCheckedChange={setTaxInclusiveInput}
+                                />
                               </div>
                             </div>
                           </>

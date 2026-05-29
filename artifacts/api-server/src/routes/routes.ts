@@ -14292,35 +14292,50 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Calculate totals
       let subtotal = 0;
+      let taxableSubtotal = 0; // only items not marked EXEMPT
       for (const item of items) {
         if (item.inventoryItemId) {
-          subtotal += parseFloat(item.price || '0') * item.quantity;
+          const amt = parseFloat(item.price || '0') * item.quantity;
+          subtotal += amt;
+          taxableSubtotal += amt; // inventory items taxable by default
           continue;
         }
         // Retail / product-based orders: item.itemId holds a product ID, not a menu item ID.
         if (item.itemId && !item.id) {
+          let amt: number;
           if (item.price !== undefined && item.price !== null && item.price !== '') {
-            subtotal += parseFloat(item.price) * item.quantity;
+            amt = parseFloat(item.price) * item.quantity;
           } else {
             // No payload price — fetch authoritative price from the product record
             const product = await storage.getProduct(businessId, Number(item.itemId));
             if (!product) {
               return res.status(400).json({ error: `Product ${item.itemId} not found` });
             }
-            subtotal += parseFloat(product.price || '0') * item.quantity;
+            amt = parseFloat(product.price || '0') * item.quantity;
+            // Use authoritative taxCategory from DB for security
+            if ((product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
+            subtotal += amt;
+            continue;
           }
+          subtotal += amt;
+          if ((item.taxCategory || 'TAXABLE') !== 'EXEMPT') taxableSubtotal += amt;
           continue;
         }
         const menuItem = await storage.getMenuItem(item.id);
         if (!menuItem) {
           // Fallback: if item carries its own price (retail POS via item.id path), use it
           if (item.price !== undefined && item.price !== null && item.price !== '') {
-            subtotal += parseFloat(item.price) * item.quantity;
+            const amt = parseFloat(item.price) * item.quantity;
+            subtotal += amt;
+            taxableSubtotal += amt; // unknown items are taxable by default
             continue;
           }
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
         }
-        subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
+        const menuItemAmt = parseFloat(menuItem.price.replace('$', '')) * item.quantity;
+        subtotal += menuItemAmt;
+        // Use authoritative taxCategory from DB for security
+        if ((menuItem as any).taxCategory !== 'EXEMPT') taxableSubtotal += menuItemAmt;
       }
 
       // Enforce minimum order amount
@@ -14365,7 +14380,14 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const taxRateEnabled = (business as any)?.taxRateEnabled === true;
       const businessTaxRate = taxRateEnabled && business?.taxRate ? parseFloat(business.taxRate) : 0;
-      const taxAmount = subtotal * businessTaxRate;
+      const taxInclusive = taxRateEnabled && (business as any)?.taxInclusive === true;
+      const taxSnapshot = taxRateEnabled && businessTaxRate > 0
+        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate }
+        : null;
+      // Exclusive tax: add on top of taxable items; inclusive: extract from embedded price (informational)
+      const taxAmount = taxInclusive
+        ? (businessTaxRate > 0 ? taxableSubtotal * businessTaxRate / (1 + businessTaxRate) : 0)
+        : taxableSubtotal * businessTaxRate;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
       let promoDiscountAmount = 0;
@@ -14454,7 +14476,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ error: 'This gift card is for a different business' });
         }
         const cardBalance = parseFloat(card.balance);
-        const orderOutstanding = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount);
+        const orderOutstanding = Math.max(0, subtotal + (taxInclusive ? 0 : taxAmount) + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount);
         giftCardDiscount = Math.min(cardBalance, orderOutstanding);
         validatedGiftCard = card;
       }
@@ -14487,7 +14509,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const totalAmount = Math.max(0, subtotal + taxAmount + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount - giftCardDiscount - loyaltyDiscount);
+      // For inclusive tax the charge is already embedded in item prices — don't add taxAmount again
+      const taxAddOn = taxInclusive ? 0 : taxAmount;
+      const totalAmount = Math.max(0, subtotal + taxAddOn + deliveryFee + transactionFee + consumerServiceFee - promoDiscountAmount - giftCardDiscount - loyaltyDiscount);
 
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
@@ -14553,6 +14577,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             serviceType: serviceType as any,
             subtotal: subtotal.toFixed(2),
             taxAmount: taxAmount.toFixed(2),
+            taxSnapshot,
             deliveryFee: deliveryFee.toFixed(2),
             transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
             totalAmount: totalAmount.toFixed(2),
@@ -14639,6 +14664,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           serviceType,
           subtotal: subtotal.toFixed(2),
           taxAmount: taxAmount.toFixed(2),
+          taxSnapshot,
           deliveryFee: deliveryFee.toFixed(2),
           transactionFee: (transactionFee + consumerServiceFee).toFixed(2),
           totalAmount: totalAmount.toFixed(2),
@@ -20302,6 +20328,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         else returningCustomers++;
       });
       const totalRevenue = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
+      const totalTaxCollected = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.taxAmount || 0), 0);
       const totalPlatformFees = allOrders.reduce((sum: number, o: any) => {
         const gross = parseFloat(o.subtotal || o.totalAmount || 0);
         return sum + parseFloat((gross * getPlatformFeePercent(gross) / 100).toFixed(2));
@@ -20485,6 +20512,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         revenueTrend: { daily: dailyRevenue, weekly: weeklyRevenue, monthly: monthlyRevenue },
         totalOrders: allOrders.length,
         totalRevenue: Math.round(totalRevenue * 100) / 100,
+        totalTaxCollected: Math.round(totalTaxCollected * 100) / 100,
         totalPlatformFees: Math.round(totalPlatformFees * 100) / 100,
         netEarnings,
         eventFeeMetrics,

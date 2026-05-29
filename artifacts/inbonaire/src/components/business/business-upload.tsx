@@ -256,7 +256,7 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
       case "RESTAURANT":
         return <MenuItemUploadForm businessId={business.id} />;
       case "SHOP":
-        return <ProductUploadForm businessId={business.id} />;
+        return <ProductUploadForm businessId={business.id} taxEnabled={(business as any)?.taxRateEnabled ?? false} />;
       case "SERVICE":
         return <ServiceUploadForm businessId={business.id} />;
       default:

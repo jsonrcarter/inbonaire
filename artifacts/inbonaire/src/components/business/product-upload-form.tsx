@@ -65,6 +65,7 @@ const productSchema = z.object({
   isAgeRestricted: z.boolean().default(false),
   minimumAge: z.coerce.number().int().min(1).max(99).default(18),
   productCategoryId: z.coerce.number().int().nullable().optional().default(null),
+  taxCategory: z.enum(['TAXABLE', 'EXEMPT']).default('TAXABLE'),
   sizeKidsEnabled: z.boolean().default(false),
   sizeSmallEnabled: z.boolean().default(false),
   sizeLargeEnabled: z.boolean().default(false),
@@ -88,9 +89,10 @@ interface ProductUploadFormProps {
   businessId: number;
   initialData?: any;
   onSuccess?: () => void;
+  taxEnabled?: boolean;
 }
 
-export function ProductUploadForm({ businessId, initialData, onSuccess }: ProductUploadFormProps) {
+export function ProductUploadForm({ businessId, initialData, onSuccess, taxEnabled = false }: ProductUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newSpecKey, setNewSpecKey] = useState("");
@@ -187,6 +189,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
       isAgeRestricted: false,
       minimumAge: 18,
       productCategoryId: null,
+      taxCategory: 'TAXABLE' as const,
       sizeKidsEnabled: false,
       sizeSmallEnabled: false,
       sizeLargeEnabled: false,
@@ -888,6 +891,30 @@ export function ProductUploadForm({ businessId, initialData, onSuccess }: Produc
             </FormItem>
           )}
         />
+
+        {/* Tax Exempt Toggle — only when business has tax enabled */}
+        {taxEnabled && (
+          <FormField
+            control={form.control}
+            name="taxCategory"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <FormLabel className="text-base">Tax Exempt</FormLabel>
+                  <div className="text-sm text-muted-foreground">
+                    Enable if this product is not subject to your configured tax rate
+                  </div>
+                </div>
+                <FormControl>
+                  <Switch
+                    checked={field.value === 'EXEMPT'}
+                    onCheckedChange={(checked) => field.onChange(checked ? 'EXEMPT' : 'TAXABLE')}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        )}
 
         {/* Age Restriction Toggle */}
         <FormField

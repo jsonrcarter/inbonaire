@@ -261,6 +261,7 @@ export const businesses = pgTable("businesses", {
   taxRate: decimal("tax_rate", { precision: 5, scale: 4 }),
   taxRateEnabled: boolean("tax_rate_enabled").default(false),
   taxLabel: text("tax_label"),
+  taxInclusive: boolean("tax_inclusive").default(false), // true = tax already included in displayed price
 
   // Video support
   videoEnabled: boolean("video_enabled").default(false), // Toggle for video upload functionality
@@ -1286,6 +1287,7 @@ export const newOrders = pgTable("new_orders", {
   totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
   taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default('0'),
+  taxSnapshot: json("tax_snapshot"), // { name, rate } captured at time of sale
   deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
   transactionFee: decimal("transaction_fee", { precision: 10, scale: 2 }).default('0'),
   tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0'),
@@ -1843,6 +1845,7 @@ export const menuItems = pgTable("menu_items", {
   prepStation: text("prep_station"), // Kitchen station: grill, fry, salad, dessert, drinks, etc.
   prepTimeMinutes: integer("prep_time_minutes").default(10),
   orderCount: integer("order_count").default(0), // Tracks total times this item has been ordered (for automatic Popular tag)
+  taxCategory: text("tax_category").default('TAXABLE'), // 'TAXABLE' | 'EXEMPT'
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1920,6 +1923,7 @@ export const products = pgTable("products", {
   productCategoryId: integer("product_category_id"), // Reference to product_categories table
   isAgeRestricted: boolean("is_age_restricted").default(false),
   minimumAge: integer("minimum_age").default(18),
+  taxCategory: text("tax_category").default('TAXABLE'), // 'TAXABLE' | 'EXEMPT'
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
