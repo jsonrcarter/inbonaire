@@ -156,7 +156,11 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       setWebsite(business.website ?? "");
       setLogoUrl(business.logoUrl ?? "");
       setHours(business.operatingHours ?? DEFAULT_HOURS);
-      setLocalStep(business.onboardingStep ?? 0);
+      const step = business.onboardingStep ?? 0;
+      // Step 4 (payments) is informational — when the wizard reopens at DB step 4,
+      // jump straight to the Go Live review screen (step 5 local) so the user
+      // doesn't have to re-read payments info before seeing the launch gate.
+      setLocalStep(step === 4 ? 5 : step);
     }
   }, [business?.id]);
 
@@ -181,7 +185,12 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
   };
 
   const goToStep = (step: number) => {
-    if (step < localStep || step === localStep) setLocalStep(step);
+    // Allow jumping to any completed step or the current step.
+    // Step 5 (Go Live review) is always reachable as long as DB step >= 4
+    // because the wizard initialises at 5 when DB=4 and "Got it" doesn't
+    // write to DB. Treat localStep===5 as step 4 completed for this check.
+    const effectiveCompleted = localStep === 5 ? 5 : localStep - 1;
+    if (step <= localStep || step <= effectiveCompleted + 1) setLocalStep(step);
   };
 
   const handleLogoUpload = async (file: File) => {
@@ -230,6 +239,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
   };
 
   const dismiss = async () => {
+    // Step 0 (welcome): advance DB to 1 so the banner shows on next visit
     if (localStep === 0) {
       setSaving(true);
       try {
@@ -239,6 +249,8 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
         setSaving(false);
       }
     }
+    // Step 5 (Go Live review): DB is already at 4 (payments done); just close.
+    // The dashboard banner shows for steps 1–4 so the user can always resume.
     onClose();
   };
 
@@ -664,11 +676,10 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                 <div className="flex gap-2">
                   <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
                   <Button
-                    onClick={async () => { await advanceTo(5); }}
-                    disabled={saving}
+                    onClick={() => setLocalStep(5)}
                     className="gap-2"
                   >
-                    {saving ? "Saving..." : "Got it, continue"} {!saving && <ChevronRight className="h-4 w-4" />}
+                    Got it, continue <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
