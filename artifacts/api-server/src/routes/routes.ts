@@ -1426,7 +1426,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             })
             .where(eq(payments.id, payment.id));
         }
-        await restoreCompletedOrderStock(tx, order);
+        await restoreCompletedOrderStock(tx, order, (req as any).user?.id ?? null);
         await tx.update(newOrders)
           .set({ status: 'CANCELLED', updatedAt: new Date() })
           .where(eq(newOrders.id, orderId));
@@ -1482,7 +1482,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // was approved (e.g. admin set disputeStatus=PENDING directly, bypassing the
         // customer request-refund path that normally handles the restore).
         if (order.status === 'COMPLETED') {
-          await restoreCompletedOrderStock(tx, order);
+          await restoreCompletedOrderStock(tx, order, (req as any).user?.id ?? null);
         }
 
         await tx.update(newOrders)
@@ -23424,7 +23424,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
             // Restore stock inside the same transaction if order was COMPLETED
             if (previousStatus === 'COMPLETED') {
-              await restoreCompletedOrderStock(tx, currentOrder);
+              await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
             }
 
             const [lockedUser] = await tx.select().from(users).where(eq(users.id, currentOrder.userId)).for('update');
@@ -23479,7 +23479,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
             // Restore stock inside the same transaction if order was COMPLETED
             if (previousStatus === 'COMPLETED') {
-              await restoreCompletedOrderStock(tx, currentOrder);
+              await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
             }
           });
 
@@ -23496,7 +23496,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           // Defensive: restore stock if somehow transitioning from COMPLETED (blocked by
           // validTransitions today, but guards correctness if rules are ever relaxed)
           if ((status === 'CANCELLED' || status === 'REJECTED') && previousStatus === 'COMPLETED') {
-            await restoreCompletedOrderStock(tx, currentOrder);
+            await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
           }
         });
         updatedOrder = await storage.getOrder(orderId);
@@ -27789,7 +27789,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Errors propagate and roll back both writes together.
       await db.transaction(async (tx) => {
         if ((orderToCancel as any).status === 'COMPLETED') {
-          await restoreCompletedOrderStock(tx, orderToCancel);
+          await restoreCompletedOrderStock(tx, orderToCancel, (req as any).user?.id ?? null);
         }
         await tx.update(newOrders)
           .set({ status: 'CANCELLED', updatedAt: new Date() })

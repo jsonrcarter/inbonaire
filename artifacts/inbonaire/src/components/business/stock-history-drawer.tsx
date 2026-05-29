@@ -39,9 +39,13 @@ interface StockHistoryDrawerProps {
 
 function typeLabel(type: string): string {
   switch (type) {
+    case 'SALE': return 'Sale';
+    case 'CANCEL': return 'Cancellation';
+    case 'ADJUSTMENT': return 'Adjustment';
+    case 'PO_RECEIPT': return 'PO Receipt';
+    // legacy values kept for historical rows
     case 'RESTOCK': return 'Restock';
     case 'CONSUMPTION': return 'Sale / Use';
-    case 'ADJUSTMENT': return 'Adjustment';
     case 'WASTE': return 'Waste';
     default: return type;
   }
@@ -49,9 +53,13 @@ function typeLabel(type: string): string {
 
 function typeBadgeVariant(type: string): 'default' | 'secondary' | 'destructive' | 'outline' {
   switch (type) {
+    case 'SALE': return 'secondary';
+    case 'CANCEL': return 'default';
+    case 'ADJUSTMENT': return 'outline';
+    case 'PO_RECEIPT': return 'default';
+    // legacy values
     case 'RESTOCK': return 'default';
     case 'CONSUMPTION': return 'secondary';
-    case 'ADJUSTMENT': return 'outline';
     case 'WASTE': return 'destructive';
     default: return 'outline';
   }
