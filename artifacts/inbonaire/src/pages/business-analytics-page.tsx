@@ -629,33 +629,50 @@ export default function BusinessAnalyticsPage() {
         {(business as any)?.taxRateEnabled && (
           <Card className="mb-6">
             <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className="text-sm font-medium">Tax Collected</p>
-                    {(business as any)?.taxLabel && (
-                      <span className="text-xs px-1.5 py-0.5 bg-muted rounded font-mono">{(business as any).taxLabel}</span>
-                    )}
-                    {(business as any)?.taxInclusive && (
-                      <span className="text-xs text-muted-foreground">(inclusive)</span>
-                    )}
-                  </div>
-                  {analyticsLoading ? (
-                    <div className="h-8 w-28 bg-muted rounded animate-pulse" />
-                  ) : analyticsError ? (
-                    <p className="text-2xl font-bold text-muted-foreground">—</p>
-                  ) : (
-                    <p className="text-2xl font-bold">${(analytics?.totalTaxCollected ?? 0).toFixed(2)}</p>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Percent className="h-5 w-5 text-muted-foreground" />
+                  <p className="text-sm font-medium">Tax Summary</p>
+                  {(business as any)?.taxLabel && (
+                    <span className="text-xs px-1.5 py-0.5 bg-muted rounded font-mono">{(business as any).taxLabel}</span>
                   )}
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {(business as any)?.taxRate
-                      ? `${(parseFloat((business as any).taxRate) * 100).toFixed(1)}% rate · ${(business as any)?.taxInclusive ? 'included in prices' : 'added at checkout'}`
-                      : 'Tax configured'}
-                    {isDateRangeActive ? ' · filtered' : ''}
-                  </p>
+                  {(business as any)?.taxRate && (
+                    <span className="text-xs text-muted-foreground">
+                      {(parseFloat((business as any).taxRate) * 100).toFixed(1)}% · {(business as any)?.taxInclusive ? 'inclusive' : 'exclusive'}
+                    </span>
+                  )}
+                  {isDateRangeActive && (
+                    <span className="text-xs text-muted-foreground italic">filtered</span>
+                  )}
                 </div>
-                <Percent className="h-8 w-8 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
+              {analyticsLoading ? (
+                <div className="grid grid-cols-3 gap-4">
+                  {[0, 1, 2].map(i => (
+                    <div key={i} className="h-14 bg-muted rounded animate-pulse" />
+                  ))}
+                </div>
+              ) : analyticsError ? (
+                <p className="text-sm text-muted-foreground">Failed to load tax data.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Tax Collected</p>
+                    <p className="text-xl font-bold">${(analytics?.totalTaxCollected ?? 0).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{(business as any)?.taxInclusive ? 'extracted from prices' : 'added at checkout'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Taxable Sales</p>
+                    <p className="text-xl font-bold">${(analytics?.taxableSales ?? 0).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">orders with tax applied</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Exempt Sales</p>
+                    <p className="text-xl font-bold">${(analytics?.exemptSales ?? 0).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">tax-exempt items/orders</p>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

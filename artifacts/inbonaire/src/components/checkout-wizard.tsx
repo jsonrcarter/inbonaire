@@ -503,10 +503,10 @@ export function CheckoutWizard({
 
   const taxRate = useMemo(() => {
     if (isBusinessPOS) return 0;
-    // Business-configured rate takes precedence over platform rate
-    if (capabilities.taxRateEnabled && capabilities.taxRate != null) {
-      return parseFloat(String(capabilities.taxRate));
-    }
+    // Only show tax when business has explicitly enabled it; platform fallback is not applied
+    // (backend only charges tax when taxRateEnabled === true — frontend must match)
+    if (!capabilities.taxRateEnabled) return 0;
+    if (capabilities.taxRate != null) return parseFloat(String(capabilities.taxRate));
     return getTaxRate(capabilities.businessType, taxRates);
   }, [isBusinessPOS, capabilities.taxRateEnabled, capabilities.taxRate, capabilities.businessType, taxRates]);
 

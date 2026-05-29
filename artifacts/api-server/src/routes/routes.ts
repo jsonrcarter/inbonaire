@@ -3363,7 +3363,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         'imageId', 'imageUrl', 'isAvailable', 'isPopular', 'isSeasonal', 'isSpecial',
         'sizeKidsAvailable', 'sizeSmallAvailable', 'sizeLargeAvailable', 'ingredients',
         'availableQuantity', 'quantityMode', 'inventoryItemId', 'teamsSyncOverride',
-        'displayOrder', 'itemType', 'budgetEligible', 'prepStation', 'prepTimeMinutes'
+        'displayOrder', 'itemType', 'budgetEligible', 'prepStation', 'prepTimeMinutes',
+        'taxCategory'
       ];
       for (const field of allowedFields) {
         if (rawData[field] !== undefined) {
@@ -4468,6 +4469,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
         taxRate: z.number().min(0).max(1).nullable().optional(),
         taxRateEnabled: z.boolean().optional(),
         taxLabel: z.string().max(64).nullable().optional(),
+        taxInclusive: z.boolean().optional(),
         videoEnabled: z.boolean().optional(),
         videoUrl: z.string().optional(),
         mainCategory: z.string().optional(),
@@ -14302,23 +14304,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
         // Retail / product-based orders: item.itemId holds a product ID, not a menu item ID.
         if (item.itemId && !item.id) {
-          let amt: number;
-          if (item.price !== undefined && item.price !== null && item.price !== '') {
-            amt = parseFloat(item.price) * item.quantity;
-          } else {
-            // No payload price — fetch authoritative price from the product record
-            const product = await storage.getProduct(businessId, Number(item.itemId));
-            if (!product) {
-              return res.status(400).json({ error: `Product ${item.itemId} not found` });
-            }
-            amt = parseFloat(product.price || '0') * item.quantity;
-            // Use authoritative taxCategory from DB for security
-            if ((product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
-            subtotal += amt;
-            continue;
+          // Always fetch product from DB — price may come from client (POS) but taxCategory must be authoritative
+          const product = await storage.getProduct(businessId, Number(item.itemId));
+          if (!product) {
+            return res.status(400).json({ error: `Product ${item.itemId} not found` });
           }
+          const amt = (item.price !== undefined && item.price !== null && item.price !== '')
+            ? parseFloat(item.price) * item.quantity
+            : parseFloat(product.price || '0') * item.quantity;
           subtotal += amt;
-          if ((item.taxCategory || 'TAXABLE') !== 'EXEMPT') taxableSubtotal += amt;
+          // Always use authoritative taxCategory from DB for security; never trust client payload
+          if ((product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
           continue;
         }
         const menuItem = await storage.getMenuItem(item.id);
@@ -14381,13 +14377,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       const taxRateEnabled = (business as any)?.taxRateEnabled === true;
       const businessTaxRate = taxRateEnabled && business?.taxRate ? parseFloat(business.taxRate) : 0;
       const taxInclusive = taxRateEnabled && (business as any)?.taxInclusive === true;
-      const taxSnapshot = taxRateEnabled && businessTaxRate > 0
-        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate }
-        : null;
-      // Exclusive tax: add on top of taxable items; inclusive: extract from embedded price (informational)
-      const taxAmount = taxInclusive
+      // Compute taxAmount before snapshot so we can capture the actual charged amount
+      const taxAmountRaw = taxInclusive
         ? (businessTaxRate > 0 ? taxableSubtotal * businessTaxRate / (1 + businessTaxRate) : 0)
         : taxableSubtotal * businessTaxRate;
+      const taxAmount = Math.round(taxAmountRaw * 100) / 100;
+      const taxSnapshot = taxRateEnabled && businessTaxRate > 0
+        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate, amount: taxAmount }
+        : null;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
       let promoDiscountAmount = 0;
@@ -20329,6 +20326,11 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
       const totalRevenue = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
       const totalTaxCollected = allOrders.reduce((sum: number, o: any) => sum + parseFloat(o.taxAmount || 0), 0);
+      // taxable sales = orders that had tax charged; exempt = the rest
+      const taxableSales = allOrders
+        .filter((o: any) => parseFloat(o.taxAmount || 0) > 0)
+        .reduce((sum: number, o: any) => sum + parseFloat(o.subtotal || o.totalAmount || 0), 0);
+      const exemptSales = Math.max(0, totalRevenue - taxableSales);
       const totalPlatformFees = allOrders.reduce((sum: number, o: any) => {
         const gross = parseFloat(o.subtotal || o.totalAmount || 0);
         return sum + parseFloat((gross * getPlatformFeePercent(gross) / 100).toFixed(2));
@@ -20513,6 +20515,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         totalOrders: allOrders.length,
         totalRevenue: Math.round(totalRevenue * 100) / 100,
         totalTaxCollected: Math.round(totalTaxCollected * 100) / 100,
+        taxableSales: Math.round(taxableSales * 100) / 100,
+        exemptSales: Math.round(exemptSales * 100) / 100,
         totalPlatformFees: Math.round(totalPlatformFees * 100) / 100,
         netEarnings,
         eventFeeMetrics,
