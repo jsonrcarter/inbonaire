@@ -219,7 +219,11 @@ export function ProductUploadForm({ businessId, initialData, onSuccess, taxEnabl
         price: String(basePrice || 0),
         imageUrl: images?.[0] || null,
         imageUrls: images?.slice(0, 4) || [],
-        thumbnailUrl: (rest as any).thumbnailUrl || null,
+        // Only include thumbnailUrl when it's actually set — omitting it (undefined)
+        // means the API will leave the existing DB value unchanged on updates.
+        ...((rest as any).thumbnailUrl !== undefined && (rest as any).thumbnailUrl !== null
+          ? { thumbnailUrl: (rest as any).thumbnailUrl }
+          : {}),
         availableSizes: combinedSizes,
         enableSizeOptions: combinedSizes.length > 0,
         displayOrder: 0,
@@ -298,6 +302,7 @@ export function ProductUploadForm({ businessId, initialData, onSuccess, taxEnabl
       sizeKidsPrice: kidsSize?.price ?? undefined,
       sizeSmallPrice: smallSize?.price ?? undefined,
       sizeLargePrice: largeSize?.price ?? undefined,
+      thumbnailUrl: product.thumbnailUrl ?? undefined,
     });
   };
 
