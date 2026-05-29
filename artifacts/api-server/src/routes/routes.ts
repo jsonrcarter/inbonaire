@@ -555,9 +555,9 @@ async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: num
             itemId: item.inventoryItemId,
             businessId,
             quantity: qty,
-            transactionType: 'RESTOCK',
+            transactionType: 'CANCEL',
             performedBy: performedBy ?? null,
-            notes: `Cancellation restore`,
+            notes: 'Cancellation restore',
             reference: orderRef,
           });
         }
@@ -12228,12 +12228,19 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ error: 'Item not found or not authorized' });
         }
       }
-      const prevItem = await storage.getInventoryItem(existingItem.businessId, itemId);
+      // Fetch previous stock BEFORE the update so we can compute the delta.
+      // Use a direct DB query here (not storage.getInventoryItem) so we don't
+      // need to know businessId upfront for admin/superadmin callers.
+      const [prevRow] = await db
+        .select({ currentStock: inventoryItems.currentStock, businessId: inventoryItems.businessId })
+        .from(inventoryItems)
+        .where(eq(inventoryItems.id, itemId));
+
       const item = await storage.updateInventoryItem(itemId, req.body);
-      const updatedBusinessId = item.businessId || 0;
-      // Write a stock-history row when currentStock is explicitly changed
-      if (typeof req.body.currentStock === 'number' && updatedBusinessId) {
-        const prevStock = prevItem?.currentStock ?? 0;
+      const updatedBusinessId = item.businessId || prevRow?.businessId || 0;
+      // Atomically write a ADJUSTMENT transaction when currentStock changes
+      if (typeof req.body.currentStock === 'number' && updatedBusinessId && prevRow) {
+        const prevStock = prevRow.currentStock ?? 0;
         const delta = req.body.currentStock - prevStock;
         if (delta !== 0) {
           try {
@@ -14520,7 +14527,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                   itemId: item.inventoryItemId,
                   businessId,
                   quantity: -qty,
-                  transactionType: 'CONSUMPTION',
+                  transactionType: 'SALE',
                   performedBy: posActorId,
                   notes: 'POS sale',
                   reference: posOrderRef,
@@ -19187,6 +19194,17 @@ The image must be print-ready and commercially polished. Do not include any spel
         if (isNaN(businessId) || isNaN(itemId)) {
           return res.status(400).json({ error: 'Invalid parameters' });
         }
+        // Ownership check: admins/superadmins see all; others must own or work for the business
+        const userRole = (req.user as any)?.role;
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+          const userId = req.user!.id;
+          const ownedBiz = await storage.getBusinessByOwnerId(userId);
+          const isOwner = ownedBiz?.id === businessId;
+          const isEmployee = isOwner ? null : await storage.getBusinessEmployeeByUserId(businessId, userId);
+          if (!isOwner && !isEmployee) {
+            return res.status(403).json({ error: 'Not authorized to view this business inventory history' });
+          }
+        }
         const rows = await db
           .select()
           .from(inventoryTransactions)
@@ -19239,7 +19257,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             itemId,
             businessId,
             quantity: -(currentStock - newStock),
-            transactionType: 'CONSUMPTION',
+            transactionType: 'ADJUSTMENT',
             performedBy: req.user!.id ?? null,
             notes: 'Manual decrement',
             reference: null,
@@ -20295,7 +20313,38 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!receivedItems || !Array.isArray(receivedItems)) {
         return res.status(400).json({ error: 'Received items array is required' });
       }
+      // Capture current receivedQuantity for each line item BEFORE the receive
+      // so we can compute deltas and log them to inventory_transactions.
+      const poItemsBefore = await storage.getPurchaseOrderItems(poId);
+      const beforeMap = new Map(poItemsBefore.map((i: any) => [i.id, i]));
+
       const received = await storage.receivePurchaseOrder(poId, receivedItems);
+
+      // Log PO_RECEIPT stock changes (fire-and-forget; don't fail the response)
+      try {
+        const actorId: number | null = req.user?.id ?? null;
+        const poRef = `PO #${po.orderNumber || poId}`;
+        for (const ri of receivedItems) {
+          const before = beforeMap.get(ri.itemId) as any;
+          if (!before) continue;
+          const delta = ri.receivedQty - (before.receivedQuantity || 0);
+          if (delta > 0 && before.inventoryItemId) {
+            await db.insert(inventoryTransactions).values({
+              itemId: before.inventoryItemId,
+              businessId: po.businessId,
+              quantity: delta,
+              transactionType: 'PO_RECEIPT',
+              performedBy: actorId,
+              notes: 'Purchase order received',
+              reference: poRef,
+              transactionDate: new Date(),
+            });
+          }
+        }
+      } catch (txErr) {
+        logger.warn(`Failed to log PO receipt stock transactions for PO ${poId}:`, txErr);
+      }
+
       const items = await storage.getPurchaseOrderItems(poId);
       res.json({ ...received, items });
     } catch (error) {
@@ -23470,7 +23519,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                     itemId: item.inventoryItemId,
                     businessId: currentOrder.businessId,
                     quantity: -qty,
-                    transactionType: 'CONSUMPTION',
+                    transactionType: 'SALE',
                     performedBy: actorId,
                     notes: 'Sale',
                     reference: orderRef,
