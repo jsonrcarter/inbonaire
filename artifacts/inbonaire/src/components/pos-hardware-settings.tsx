@@ -47,7 +47,7 @@ const TEST_RECEIPT_ITEMS = [
   { name: 'Croissant', quantity: 1, price: 2.25 },
 ];
 const TEST_SUBTOTAL = TEST_RECEIPT_ITEMS.reduce((s, i) => s + i.price * i.quantity, 0);
-const TEST_TAX_RATE = 0.06;
+const TEST_TAX_RATE = 0.10;
 const TEST_TAX = parseFloat((TEST_SUBTOTAL * TEST_TAX_RATE).toFixed(2));
 const TEST_TOTAL = parseFloat((TEST_SUBTOTAL + TEST_TAX).toFixed(2));
 

@@ -1626,10 +1626,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <span>{t('pos.subtotal', 'Subtotal')}</span>
                 <span>${subtotal.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('pos.tax', 'Tax')}</span>
-                <span>${tax.toFixed(2)}</span>
-              </div>
+              {tax > 0 && (
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>{t('pos.tax', 'Tax')}</span>
+                  <span>${tax.toFixed(2)}</span>
+                </div>
+              )}
               <Separator />
               <div className="flex justify-between font-bold text-lg">
                 <span>{t('pos.total', 'Total')}</span>

@@ -14748,7 +14748,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         rows.push([escCSV('FINANCIAL SUMMARY')]);
         rows.push([escCSV('Metric'), escCSV('Amount (USD)')]);
         rows.push([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
-        rows.push([escCSV('Tax Collected'), escCSV(taxTotal.toFixed(2))]);
+        rows.push([escCSV('Tax (if applicable)'), escCSV(taxTotal.toFixed(2))]);
         rows.push([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
         rows.push([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
         rows.push([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
@@ -14871,7 +14871,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         doc.fontSize(10).font('Helvetica');
         const summaryRows = [
           ['Total Revenue (Gross Sales)', `$${grossTotal.toFixed(2)}`],
-          ['Tax Collected', `$${taxTotal.toFixed(2)}`],
+          ['Tax (if applicable)', `$${taxTotal.toFixed(2)}`],
           ['Platform Fees', `$${feesTotal.toFixed(2)}`],
           ['Net Earnings', `$${netTotal.toFixed(2)}`],
           ['Total Orders', String(filteredOrders.length)],
@@ -28307,7 +28307,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         rows.push([escCSV('FINANCIAL SUMMARY')]);
         rows.push([escCSV('Metric'), escCSV('Amount (USD)')]);
         rows.push([escCSV('Total Revenue (Gross Sales)'), escCSV(grossTotal.toFixed(2))]);
-        rows.push([escCSV('Tax Collected'), escCSV(taxTotal.toFixed(2))]);
+        rows.push([escCSV('Tax (if applicable)'), escCSV(taxTotal.toFixed(2))]);
         rows.push([escCSV('Platform Fees'), escCSV(feesTotal.toFixed(2))]);
         rows.push([escCSV('Net Earnings'), escCSV(netTotal.toFixed(2))]);
         rows.push([escCSV('Total Orders'), escCSV(filteredOrders.length)]);
