@@ -18,6 +18,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Plus, Sparkles, Pencil, Clock, Wine } from "lucide-react";
+import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { useLanguage } from "@/hooks/use-language";
 import { useCartStore } from "@/lib/cart-store";
 
@@ -126,6 +127,11 @@ function HappyHourCard({ listing, onClick }: { listing: HappyHourListing; onClic
           <p className="text-xs opacity-80 mt-2 line-clamp-2">{listing.drinkSpecials}</p>
         )}
       </div>
+      {listing.validUntil && new Date(listing.validUntil) > new Date() && (
+        <div className="absolute top-3 right-3 z-10">
+          <FlashSaleTimer endTime={listing.validUntil} variant="badge" icon={Clock} hideOnExpire />
+        </div>
+      )}
     </div>
   );
 }

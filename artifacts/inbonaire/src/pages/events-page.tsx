@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { CountdownTimer } from "@/components/countdown-timer";
+import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
@@ -255,6 +255,29 @@ function EventCard({
               </div>
             ) : null;
           })()}
+          {(() => {
+            const startTarget = event.startDate
+              ? new Date(event.startDate)
+              : event.date instanceof Date
+                ? (() => {
+                    const d = new Date(event.date);
+                    if (event.time && event.time !== 'TBD') {
+                      const parsed = new Date(`1970-01-01 ${event.time}`);
+                      if (!isNaN(parsed.getTime())) {
+                        d.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
+                      }
+                    }
+                    return d;
+                  })()
+                : null;
+            return startTarget && startTarget > new Date()
+              ? (
+                <div className="absolute top-2 right-2 z-10">
+                  <FlashSaleTimer endTime={startTarget} variant="badge" icon={Clock} hideOnExpire />
+                </div>
+              )
+              : null;
+          })()}
           {distance !== null && (
             <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
               {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
@@ -302,25 +325,6 @@ function EventCard({
                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                 <span className="truncate">{event.location}</span>
               </div>
-              {(() => {
-                const startTarget = event.startDate
-                  ? new Date(event.startDate)
-                  : event.date instanceof Date
-                    ? (() => {
-                        const d = new Date(event.date);
-                        if (event.time && event.time !== 'TBD') {
-                          const parsed = new Date(`1970-01-01 ${event.time}`);
-                          if (!isNaN(parsed.getTime())) {
-                            d.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
-                          }
-                        }
-                        return d;
-                      })()
-                    : null;
-                return startTarget && startTarget > new Date()
-                  ? <CountdownTimer targetDate={startTarget} />
-                  : null;
-              })()}
             </div>
 
             <div className="text-xs text-muted-foreground">

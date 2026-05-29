@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink, Lock } from "lucide-react";
-import { CountdownTimer } from "@/components/countdown-timer";
+import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { format } from "date-fns";
 import QRCode from "qrcode";
 import { cn } from "@/lib/utils";
@@ -150,13 +150,18 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md p-0 overflow-hidden" data-testid="ticket-details-popup">
           {ticket.event?.imageUrl && (
-            <div className="w-full h-52 overflow-hidden">
+            <div className="relative w-full h-52 overflow-hidden">
               <img
                 src={ticket.event.imageUrl}
                 alt={ticket.event.title || "Event"}
                 className="w-full h-full object-cover"
                 data-testid="event-cover-image"
               />
+              {eventDate && eventDate > new Date() && (
+                <div className="absolute top-3 right-3 z-10">
+                  <FlashSaleTimer endTime={eventDate} variant="badge" icon={Clock} hideOnExpire />
+                </div>
+              )}
             </div>
           )}
 
@@ -223,10 +228,9 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                     </div>
                   )}
 
-                  {eventDate && eventDate > new Date() && (
+                  {!ticket.event?.imageUrl && eventDate && eventDate > new Date() && (
                     <div className="flex items-center gap-1.5 text-sm">
-                      <span className="text-muted-foreground">Starts in</span>
-                      <CountdownTimer targetDate={eventDate} />
+                      <FlashSaleTimer endTime={eventDate} variant="badge" icon={Clock} hideOnExpire />
                     </div>
                   )}
 

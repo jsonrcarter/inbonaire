@@ -8,6 +8,8 @@ interface FlashSaleTimerProps {
   className?: string;
   variant?: 'badge' | 'full' | 'compact';
   onExpire?: () => void;
+  icon?: React.ComponentType<{ className?: string }>;
+  hideOnExpire?: boolean;
 }
 
 function getTimeRemaining(endTime: Date) {
@@ -24,7 +26,7 @@ function getTimeRemaining(endTime: Date) {
   return { total, days, hours, minutes, seconds };
 }
 
-export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire }: FlashSaleTimerProps) {
+export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire, icon: IconComponent, hideOnExpire }: FlashSaleTimerProps) {
   const [timeLeft, setTimeLeft] = useState(() => getTimeRemaining(new Date(endTime)));
   
   useEffect(() => {
@@ -42,6 +44,7 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire 
   }, [endTime, onExpire]);
   
   if (timeLeft.total <= 0) {
+    if (hideOnExpire) return null;
     return (
       <Badge variant="secondary" className={cn("bg-gray-100 text-gray-500", className)}>
         Sale Ended
@@ -52,20 +55,25 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire 
   const pad = (n: number) => n.toString().padStart(2, '0');
   
   if (variant === 'badge') {
+    const isUrgent = timeLeft.total < 60 * 60 * 1000;
     const displayTime = timeLeft.days > 0 
       ? `${timeLeft.days}d ${pad(timeLeft.hours)}h`
       : timeLeft.hours > 0
         ? `${pad(timeLeft.hours)}:${pad(timeLeft.minutes)}:${pad(timeLeft.seconds)}`
         : `${pad(timeLeft.minutes)}:${pad(timeLeft.seconds)}`;
+    const Icon = IconComponent ?? Zap;
     
     return (
       <Badge 
         className={cn(
-          "bg-gradient-to-r from-red-500 to-orange-500 text-white animate-pulse",
+          "text-white animate-pulse",
+          isUrgent
+            ? "bg-gradient-to-r from-red-700 to-red-500 animate-[pulse_0.6s_ease-in-out_infinite]"
+            : "bg-gradient-to-r from-red-500 to-orange-500",
           className
         )}
       >
-        <Zap className="h-3 w-3 mr-1" />
+        <Icon className="h-3 w-3 mr-1" />
         {displayTime}
       </Badge>
     );

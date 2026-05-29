@@ -25,7 +25,7 @@ import {
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
-import { CountdownTimer } from "@/components/countdown-timer";
+import { FlashSaleTimer } from "@/components/flash-sale-timer";
 
 interface Challenge {
   id: number;
@@ -187,6 +187,11 @@ export default function ChallengesGrid({
                       {getTypeLabel(challenge.type)}
                     </Badge>
                   </div>
+                  {challenge.status === 'ACTIVE' && challenge.endDate > new Date() && (
+                    <div className="absolute bottom-2 right-2 z-10">
+                      <FlashSaleTimer endTime={challenge.endDate} variant="badge" icon={Trophy} hideOnExpire />
+                    </div>
+                  )}
                 </div>
 
                 {/* Content Section */}
@@ -223,14 +228,6 @@ export default function ChallengesGrid({
                         <span>{challenge.participants}</span>
                       </div>
                       
-                      {challenge.status === 'ACTIVE' && (
-                        <div className="flex items-center gap-1 text-orange-600">
-                          <Clock className="h-3 w-3" />
-                          <span className="font-medium">
-                            <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
-                          </span>
-                        </div>
-                      )}
                     </div>
 
                     {/* Prize */}
@@ -311,9 +308,7 @@ export default function ChallengesGrid({
                           <span className="text-primary font-medium">
                             {challenge.businessName}
                           </span>
-                          <span className="text-orange-600 font-medium">
-                            <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
-                          </span>
+                          <FlashSaleTimer endTime={challenge.endDate} variant="badge" icon={Trophy} hideOnExpire />
                         </div>
                         
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">

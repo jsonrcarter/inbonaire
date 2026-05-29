@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { CountdownTimer } from "@/components/countdown-timer";
+import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadToServer } from "@/lib/upload";
 import { AppHeader } from "@/components/app-header";
@@ -2977,7 +2978,7 @@ export default function ProfilePage() {
                                   </span>
                                 )}
                                 {challenge.endDate && !isCompleted && (
-                                  <CountdownTimer targetDate={challenge.endDate} prefix="Ends in" />
+                                  <FlashSaleTimer endTime={challenge.endDate} variant="badge" icon={Trophy} hideOnExpire />
                                 )}
                                 {(challenge.currentParticipants ?? 0) > 0 && (
                                   <span className="flex items-center gap-1">
@@ -3167,7 +3168,7 @@ export default function ProfilePage() {
                             )}
                             <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                               {!isPast && event.startDate && (
-                                <CountdownTimer targetDate={event.startDate} className="text-red-500" />
+                                <FlashSaleTimer endTime={event.startDate} variant="badge" icon={Calendar} hideOnExpire />
                               )}
                               {attendeeCount != null && attendeeCount > 0 && (
                                 <span className="text-xs text-red-500 flex items-center gap-1">
@@ -4099,6 +4100,11 @@ export default function ProfilePage() {
                               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                 <MapPin className="h-3 w-3" />
                                 <span>{event.location}</span>
+                              </div>
+                            )}
+                            {event.startDate && new Date(event.startDate) > new Date() && (
+                              <div className="mt-1">
+                                <FlashSaleTimer endTime={event.startDate} variant="badge" icon={Calendar} hideOnExpire />
                               </div>
                             )}
                           </div>
@@ -5047,12 +5053,10 @@ export default function ProfilePage() {
                       </div>
                     )}
                     {selectedChallenge.endDate && !isCompleted && (
-                      <div className="p-2.5 bg-muted/50 rounded-lg flex items-start gap-2">
-                        <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Time left</p>
-                          <CountdownTimer targetDate={selectedChallenge.endDate} className="font-medium text-xs" />
-                        </div>
+                      <div className="p-2.5 bg-muted/50 rounded-lg flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <p className="text-xs text-muted-foreground">Time left</p>
+                        <FlashSaleTimer endTime={selectedChallenge.endDate} variant="badge" icon={Trophy} hideOnExpire />
                       </div>
                     )}
                   </div>
@@ -5781,6 +5785,9 @@ export default function ProfilePage() {
                         <span>{event.location}</span>
                       </div>
                     )}
+                    {event?.startDate && new Date(event.startDate) > new Date() && (
+                      <FlashSaleTimer endTime={event.startDate} variant="badge" icon={Calendar} hideOnExpire />
+                    )}
                     <Button 
                       variant="outline" 
                       size="sm" 
@@ -6238,6 +6245,11 @@ export default function ProfilePage() {
                         {ticket.event?.startDate && (
                           <p className="text-xs text-muted-foreground">{format(new Date(ticket.event.startDate), 'PPP')}</p>
                         )}
+                        {ticket.event?.startDate && new Date(ticket.event.startDate) > new Date() && ticket.status === 'ACTIVE' && (
+                          <div className="mt-1">
+                            <FlashSaleTimer endTime={ticket.event.startDate} variant="badge" icon={Clock} hideOnExpire />
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
@@ -6521,8 +6533,7 @@ export default function ProfilePage() {
                       )}
                       {selectedTicket.event?.startDate && new Date(selectedTicket.event.startDate) > new Date() && (
                         <div className="flex items-center gap-1.5 text-sm">
-                          <span className="text-muted-foreground">Starts in</span>
-                          <CountdownTimer targetDate={selectedTicket.event.startDate} />
+                          <FlashSaleTimer endTime={selectedTicket.event.startDate} variant="badge" icon={Clock} hideOnExpire />
                         </div>
                       )}
                       {selectedTicket.event?.location && (
