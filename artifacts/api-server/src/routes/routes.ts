@@ -12406,7 +12406,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           }
         }
       }
-      // Sync linked product stock based on inventory quantity
+      // Sync linked product and menu item stock based on inventory quantity
       if (typeof req.body.currentStock === 'number') {
         try {
           await storage.syncProductStockFromInventory(itemId, req.body.currentStock);
@@ -12417,6 +12417,11 @@ The image must be print-ready and commercially polished. Do not include any spel
             item,
             syncError: syncError instanceof Error ? syncError.message : String(syncError)
           });
+        }
+        try {
+          await storage.syncMenuItemsFromInventory(itemId, req.body.currentStock);
+        } catch (syncError) {
+          logger.warn(`Menu item stock sync failed during inventory update for item ${itemId}:`, syncError);
         }
       }
       // Broadcast real-time sync update (authoritative businessId from persisted item)
@@ -19441,6 +19446,12 @@ The image must be print-ready and commercially polished. Do not include any spel
         } catch (txErr) {
           logger.warn(`Failed to record decrement transaction for item ${itemId}:`, txErr);
         }
+        // Sync linked menu item stock
+        try {
+          await storage.syncMenuItemsFromInventory(itemId, newStock);
+        } catch (syncError) {
+          logger.warn(`Menu item stock sync failed during decrement for item ${itemId}:`, syncError);
+        }
         // Broadcast real-time sync update
         syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
         res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
@@ -20518,6 +20529,23 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       } catch (txErr) {
         logger.warn(`Failed to log PO receipt stock transactions for PO ${poId}:`, txErr);
+      }
+
+      // Sync linked menu item stock for each received inventory item (fire-and-forget)
+      try {
+        for (const ri of receivedItems) {
+          const before = beforeMap.get(ri.itemId) as any;
+          if (!before?.inventoryItemId) continue;
+          const delta = ri.receivedQty - (before.receivedQuantity || 0);
+          if (delta > 0) {
+            const invItem = await storage.getInventoryItem(po.businessId, before.inventoryItemId);
+            if (invItem) {
+              await storage.syncMenuItemsFromInventory(before.inventoryItemId, invItem.currentStock || 0);
+            }
+          }
+        }
+      } catch (syncErr) {
+        logger.warn(`Menu item stock sync failed during PO receive for PO ${poId}:`, syncErr);
       }
 
       const items = await storage.getPurchaseOrderItems(poId);

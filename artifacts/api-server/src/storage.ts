@@ -730,7 +730,7 @@ export interface IStorage {
   getMenuItemsByInventoryItem(inventoryItemId: number): Promise<MenuItem[]>;
   linkMenuItemToInventory(menuItemId: number, inventoryItemId: number): Promise<MenuItem>;
   unlinkMenuItemFromInventory(menuItemId: number): Promise<MenuItem>;
-  syncMenuItemsFromInventory(inventoryItemId: number): Promise<void>;
+  syncMenuItemsFromInventory(inventoryItemId: number, newStock: number): Promise<void>;
   
   // Product-Inventory Sync methods
   syncProductStockFromInventory(inventoryItemId: number, newStock: number): Promise<void>;
@@ -5612,6 +5612,20 @@ export class MemStorage {
     }
   }
 
+  // Menu-Inventory Sync method (MemStorage)
+  async syncMenuItemsFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
+    for (const [itemId, item] of this.menuItems.entries()) {
+      if ((item as any).inventoryItemId === inventoryItemId) {
+        this.menuItems.set(itemId, {
+          ...item,
+          availableQuantity: newStock,
+          inStock: newStock > 0,
+          updatedAt: new Date()
+        });
+      }
+    }
+  }
+
   // Vibes Feature methods (Event Photo Albums)
   async getEventAlbums(limit: number = 10): Promise<EventAlbum[]> {
     return Array.from(this.eventAlbumsMap.values())
@@ -10176,7 +10190,6 @@ export class DatabaseStorage {
     
     for (const product of linkedProducts) {
       const inStock = newStock > 0;
-      const lowStockThreshold = product.lowStockThreshold || 5;
       
       await db.update(products).set({
         stockQuantity: newStock,
@@ -10184,6 +10197,12 @@ export class DatabaseStorage {
         updatedAt: new Date()
       }).where(eq(products.id, product.id));
     }
+  }
+
+  async syncMenuItemsFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
+    await db.update(menuItems)
+      .set({ availableQuantity: newStock, inStock: newStock > 0, updatedAt: new Date() })
+      .where(eq(menuItems.inventoryItemId, inventoryItemId));
   }
 
   // Review enhancements

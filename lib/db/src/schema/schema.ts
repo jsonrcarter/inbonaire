@@ -1830,6 +1830,7 @@ export const menuItems = pgTable("menu_items", {
   sizeLargeAvailable: boolean("size_large_available").default(true),
   ingredients: text("ingredients"), // Comma-separated list of ingredients
   availableQuantity: integer("available_quantity"),
+  inStock: boolean("in_stock").default(true), // Kept in sync with inventory_items.currentStock > 0 when inventoryItemId is set
   quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
   inventoryItemId: integer("inventory_item_id"), // Link to inventory item for auto-sync
   teamsSyncOverride: boolean("teams_sync_override").default(false),
