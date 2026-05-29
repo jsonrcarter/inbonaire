@@ -66,7 +66,8 @@ import {
   Trash2,
   ImagePlus,
   ShoppingBag,
-  RotateCcw
+  RotateCcw,
+  History
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
@@ -75,6 +76,7 @@ import { CSVColumnMapper, type MappedRow, type ImportResult, type TargetField } 
 import { SupplierManagementSection } from './supplier-management-section';
 import { PurchaseOrdersSection } from './purchase-orders-section';
 import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
+import { StockHistoryDrawer } from './stock-history-drawer';
 
 
 // Item form schema factory
@@ -118,6 +120,7 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
   const [itemToDelete, setItemToDelete] = useState<any | null>(null);
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [historyItem, setHistoryItem] = useState<{ id: number; name: string; businessId: number } | null>(null);
   const [showBulkUploadDialog, setShowBulkUploadDialog] = useState(false);
   const [scannerPendingForAdd, setScannerPendingForAdd] = useState(false);
   const [parsedInventoryItems, setParsedInventoryItems] = useState<Array<{
@@ -1017,6 +1020,15 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
+                            title={t('business.inventory.stockHistory', 'Stock History')}
+                            onClick={() => setHistoryItem({ id: item.id, name: item.name, businessId })}
+                          >
+                            <History className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
                             onClick={() => setItemToDelete(item)}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -1782,6 +1794,12 @@ export function InventoryTabContent({ businessAccount, skipPasscode = false }: I
         onSuccess={handlePasscodeSuccess}
         title={t('business.inventory.enterAdminPasscode', 'Enter Admin Passcode')}
         description={t('business.inventory.passcodeDescription', 'Please enter the passcode to add or modify inventory items')}
+      />
+
+      <StockHistoryDrawer
+        item={historyItem}
+        open={!!historyItem}
+        onOpenChange={(open) => { if (!open) setHistoryItem(null); }}
       />
 
       <AlertDialog open={!!itemToDelete} onOpenChange={(open) => !open && setItemToDelete(null)}>

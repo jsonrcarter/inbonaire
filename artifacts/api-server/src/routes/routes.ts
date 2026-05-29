@@ -115,7 +115,7 @@ declare global {
   }
 }
 
-import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
+import { users, BusinessCategory, InsertBusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema, userNotifications, communityChallenges, challengeParticipations, challengeSteps, userChallengeProgress, challengePrizeClaims, employeeClockSessions, employeeSchedules, insertPhotoFlagSchema, photoFlags, posterGenerationUsage, newOrders, advertisements, deals, menuItemDietaryTags, businessCredits, businessCreditTransactions, bookings, eventAttendees, platformConfig, walletTransactions, payments, walletHolds, moderationLogs, businessEmployees, inventoryItems, inventoryTransactions, posReturns, storeCredits, type InsertPromoCode, businessLocations, insertBusinessLocationSchema, loyaltyPrograms, customerLoyalty, rewardRedemptions, tickets, qrTokens, eventTicketTypes, events, eventRatings, eventWaitlist, businessVacationMode, menuCategories, tourListings, friendGifts, giftOrders, giftCards, giftCardRedemptions, promoCodes, reviews, friendships, tipAllocations as tipAllocationsTable, businessStaffSettings, teamChatMessages, timeOffRequests, challengeComments, challengeLikes, challengeLeaderboards, conversations, messages, tradingItems, posShifts, drivers, orderDeliveries, platformFeeTransactions, securityAuditLogs, reviewEditHistory, commentEditHistory, photoLikes, poolInvites, poolShares, poolParticipants, poolItems as poolItemsTable } from "@workspace/db";
 import { db } from "../db";
 import { eq, and, count, sum, inArray, lt, gt, gte, or, ilike, desc, sql, ne, isNull } from "drizzle-orm";
 import { deleteObjectStorageFile } from '../cloud-storage';
@@ -492,6 +492,36 @@ function isBusinessActive(business: any): boolean {
 }
 
 /**
+ * Inserts a single row into inventory_transactions inside the caller-supplied
+ * Drizzle transaction.  quantity is positive for restock/adjustment-up and
+ * negative for consumption/deduction.
+ * transactionType: RESTOCK | CONSUMPTION | ADJUSTMENT | WASTE
+ */
+async function recordStockChange(
+  tx: any,
+  params: {
+    itemId: number;
+    businessId: number;
+    quantity: number;
+    transactionType: string;
+    performedBy?: number | null;
+    notes?: string;
+    reference?: string;
+  },
+): Promise<void> {
+  await tx.insert(inventoryTransactions).values({
+    itemId: params.itemId,
+    businessId: params.businessId,
+    quantity: params.quantity,
+    transactionType: params.transactionType,
+    performedBy: params.performedBy ?? null,
+    notes: params.notes ?? null,
+    reference: params.reference ?? null,
+    transactionDate: new Date(),
+  });
+}
+
+/**
  * Restores inventory_items.currentStock and menu_items.availableQuantity for
  * every line item in an order that is being cancelled after COMPLETED status.
  *
@@ -500,9 +530,12 @@ function isBusinessActive(business: any): boolean {
  * NOT caught here — they propagate and roll back the transaction.
  *
  * inStock is derived from the restored quantity (restored > 0), not forced to true.
+ * Also writes an inventory_transactions row (RESTOCK) for each inventory-tracked item.
  */
-async function restoreCompletedOrderStock(tx: any, order: any): Promise<void> {
+async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: number | null): Promise<void> {
   const items: any[] = Array.isArray(order.items) ? order.items : [];
+  const businessId: number = (order as any).businessId;
+  const orderRef = `Order #${(order as any).orderNumber || (order as any).id}`;
   for (const item of items) {
     // inventory_items.currentStock
     if (item.inventoryItemId) {
@@ -511,21 +544,34 @@ async function restoreCompletedOrderStock(tx: any, order: any): Promise<void> {
         .from(inventoryItems)
         .where(eq(inventoryItems.id, item.inventoryItemId));
       if (invRow && invRow.currentStock !== null && invRow.currentStock !== undefined) {
-        const restored = (invRow.currentStock || 0) + (item.quantity || 1);
+        const qty = item.quantity || 1;
+        const restored = (invRow.currentStock || 0) + qty;
         await tx
           .update(inventoryItems)
           .set({ currentStock: restored })
           .where(eq(inventoryItems.id, item.inventoryItemId));
+        if (businessId) {
+          await recordStockChange(tx, {
+            itemId: item.inventoryItemId,
+            businessId,
+            quantity: qty,
+            transactionType: 'RESTOCK',
+            performedBy: performedBy ?? null,
+            notes: `Cancellation restore`,
+            reference: orderRef,
+          });
+        }
       }
     }
     // menu_items.availableQuantity
     if (item.id) {
       const [menuRow] = await tx
-        .select({ availableQuantity: menuItems.availableQuantity })
+        .select({ availableQuantity: menuItems.availableQuantity, businessId: menuItems.businessId })
         .from(menuItems)
         .where(eq(menuItems.id, item.id));
       if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
-        const restored = (menuRow.availableQuantity || 0) + (item.quantity || 1);
+        const qty = item.quantity || 1;
+        const restored = (menuRow.availableQuantity || 0) + qty;
         await tx
           .update(menuItems)
           .set({ availableQuantity: restored, inStock: restored > 0 })
@@ -12182,8 +12228,30 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(403).json({ error: 'Item not found or not authorized' });
         }
       }
+      const prevItem = await storage.getInventoryItem(existingItem.businessId, itemId);
       const item = await storage.updateInventoryItem(itemId, req.body);
       const updatedBusinessId = item.businessId || 0;
+      // Write a stock-history row when currentStock is explicitly changed
+      if (typeof req.body.currentStock === 'number' && updatedBusinessId) {
+        const prevStock = prevItem?.currentStock ?? 0;
+        const delta = req.body.currentStock - prevStock;
+        if (delta !== 0) {
+          try {
+            await db.insert(inventoryTransactions).values({
+              itemId,
+              businessId: updatedBusinessId,
+              quantity: delta,
+              transactionType: 'ADJUSTMENT',
+              performedBy: (req as any).user?.id ?? null,
+              notes: delta > 0 ? 'Manual stock increase' : 'Manual stock decrease',
+              reference: null,
+              transactionDate: new Date(),
+            });
+          } catch (txErr) {
+            logger.warn(`Failed to record stock adjustment transaction for item ${itemId}:`, txErr);
+          }
+        }
+      }
       // Sync linked product stock based on inventory quantity
       if (typeof req.body.currentStock === 'number') {
         try {
@@ -14437,14 +14505,27 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const orderStatus = order.status || 'PENDING';
+      const posActorId: number | null = (req as any).user?.id ?? null;
+      const posOrderRef = `Order #${order.orderNumber || order.id}`;
       if (orderStatus === 'COMPLETED') {
         for (const item of items) {
           if (item.inventoryItemId) {
             try {
               const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
               if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
-                const newStock = Math.max(0, (invItem.currentStock || 0) - (item.quantity || 1));
+                const qty = item.quantity || 1;
+                const newStock = Math.max(0, (invItem.currentStock || 0) - qty);
                 await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+                await db.insert(inventoryTransactions).values({
+                  itemId: item.inventoryItemId,
+                  businessId,
+                  quantity: -qty,
+                  transactionType: 'CONSUMPTION',
+                  performedBy: posActorId,
+                  notes: 'POS sale',
+                  reference: posOrderRef,
+                  transactionDate: new Date(),
+                });
               }
             } catch (invError) {
               logger.warn(`Failed to decrement inventory stock for item ${item.inventoryItemId}:`, invError);
@@ -19093,6 +19174,36 @@ The image must be print-ready and commercially polished. Do not include any spel
     inventoryController.getInventoryTransactions
   );
 
+  // Stock history for a single inventory item — available to all business roles,
+  // no subscription tier gate, ordered newest-first with a configurable limit.
+  app.get('/api/business/:businessId/inventory/:itemId/stock-history',
+    authMiddleware,
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']),
+    async (req: any, res: any) => {
+      try {
+        const businessId = Number(req.params.businessId);
+        const itemId = Number(req.params.itemId);
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+        if (isNaN(businessId) || isNaN(itemId)) {
+          return res.status(400).json({ error: 'Invalid parameters' });
+        }
+        const rows = await db
+          .select()
+          .from(inventoryTransactions)
+          .where(and(
+            eq(inventoryTransactions.businessId, businessId),
+            eq(inventoryTransactions.itemId, itemId),
+          ))
+          .orderBy(desc(inventoryTransactions.transactionDate))
+          .limit(limit);
+        res.json(rows);
+      } catch (error) {
+        logRouteError('Error fetching stock history', error, req);
+        res.status(500).json({ error: 'Failed to fetch stock history' });
+      }
+    }
+  );
+
   // Upload inventory item photo
   app.post('/api/business/:businessId/inventory/:itemId/decrement-stock',
     authMiddleware,
@@ -19122,6 +19233,21 @@ The image must be print-ready and commercially polished. Do not include any spel
         const currentStock = item.currentStock || 0;
         const newStock = Math.max(0, currentStock - quantity);
         const updatedItem = await storage.updateInventoryItem(itemId, { currentStock: newStock });
+        // Record in stock history
+        try {
+          await db.insert(inventoryTransactions).values({
+            itemId,
+            businessId,
+            quantity: -(currentStock - newStock),
+            transactionType: 'CONSUMPTION',
+            performedBy: req.user!.id ?? null,
+            notes: 'Manual decrement',
+            reference: null,
+            transactionDate: new Date(),
+          });
+        } catch (txErr) {
+          logger.warn(`Failed to record decrement transaction for item ${itemId}:`, txErr);
+        }
         // Broadcast real-time sync update
         syncManager.syncInventoryUpdated(businessId, { action: 'updated', item: updatedItem });
         res.json({ id: itemId, previousStock: currentStock, newStock, decremented: currentStock - newStock });
@@ -23329,14 +23455,27 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
         const orderItemsJson = (currentOrder as any).items;
+        const actorId: number | null = (req as any).user?.id ?? null;
+        const orderRef = `Order #${currentOrder.orderNumber || orderId}`;
         if (Array.isArray(orderItemsJson)) {
           for (const item of orderItemsJson) {
             if (item.inventoryItemId) {
               try {
                 const invItem = await storage.getInventoryItem(currentOrder.businessId, item.inventoryItemId);
                 if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
-                  const newStock = Math.max(0, (invItem.currentStock || 0) - (item.quantity || 1));
+                  const qty = item.quantity || 1;
+                  const newStock = Math.max(0, (invItem.currentStock || 0) - qty);
                   await storage.updateInventoryItem(item.inventoryItemId, { currentStock: newStock });
+                  await db.insert(inventoryTransactions).values({
+                    itemId: item.inventoryItemId,
+                    businessId: currentOrder.businessId,
+                    quantity: -qty,
+                    transactionType: 'CONSUMPTION',
+                    performedBy: actorId,
+                    notes: 'Sale',
+                    reference: orderRef,
+                    transactionDate: new Date(),
+                  });
                 }
               } catch (invError) {
                 logger.warn(`Failed to decrement inventory stock for item ${item.inventoryItemId} on completion:`, invError);
