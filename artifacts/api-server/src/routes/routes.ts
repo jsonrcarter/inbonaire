@@ -1612,6 +1612,146 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/support/orders/:id/partial-refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
+    const lockKey = `refund-${req.params.id}`;
+    if (!acquirePaymentLock(lockKey)) {
+      return res.status(429).json({ message: "Refund already in progress for this order" });
+    }
+    try {
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ message: "Invalid order ID" });
+
+      const { items, customAmount, reason } = req.body as {
+        items?: Array<{ itemIndex: number; name: string; qty: number; amount: number }>;
+        customAmount?: number;
+        reason?: string;
+      };
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      if (order.paymentStatus === 'REFUNDED') {
+        return res.status(400).json({ message: "This order has already been fully refunded" });
+      }
+      if (order.paymentStatus !== 'PAID' && order.paymentStatus !== 'PARTIAL') {
+        return res.status(400).json({ message: "Only paid orders can be partially refunded" });
+      }
+
+      const originalTotal = parseFloat(order.totalAmount || "0");
+      const alreadyRefunded = parseFloat((order as any).refundAmount || "0");
+      const maxRefundable = originalTotal - alreadyRefunded;
+
+      // Determine refund amount: either from selected items or custom override
+      let refundAmt = 0;
+      let refundLineItems: Array<{ itemIndex: number; name: string; qty: number; amount: number }> = [];
+
+      if (customAmount != null && customAmount > 0) {
+        refundAmt = parseFloat(customAmount.toFixed(2));
+        refundLineItems = items || [];
+      } else if (items && items.length > 0) {
+        refundAmt = items.reduce((s, it) => s + (it.amount || 0), 0);
+        refundLineItems = items;
+      }
+
+      if (refundAmt <= 0) {
+        return res.status(400).json({ message: "Refund amount must be greater than zero" });
+      }
+      if (refundAmt > maxRefundable + 0.005) {
+        return res.status(400).json({
+          message: `Refund amount $${refundAmt.toFixed(2)} exceeds remaining refundable amount $${maxRefundable.toFixed(2)}`
+        });
+      }
+
+      // Accumulate refund_items history
+      const existingRefundItems: any[] = Array.isArray((order as any).refundItems) ? (order as any).refundItems : [];
+      const newRefundEntry = {
+        processedAt: new Date().toISOString(),
+        processedBy: (req as any).user?.id,
+        amount: refundAmt,
+        reason: reason || null,
+        items: refundLineItems,
+      };
+      const updatedRefundItems = [...existingRefundItems, newRefundEntry];
+
+      const newRefundTotal = alreadyRefunded + refundAmt;
+      const isFullyRefunded = newRefundTotal >= originalTotal - 0.005;
+
+      let finalBalance = '0';
+      await db.transaction(async (tx) => {
+        const [lockedUser] = await tx.select().from(users).where(eq(users.id, order.userId)).for('update');
+        if (!lockedUser) throw new Error('User not found');
+
+        const currentBalance = parseFloat(lockedUser.walletBalance || "0");
+        const newBalance = currentBalance + refundAmt;
+        finalBalance = newBalance.toFixed(2);
+
+        await tx.update(users)
+          .set({ walletBalance: finalBalance })
+          .where(eq(users.id, order.userId));
+
+        // Restore stock for refunded items only (scoped to their menu item IDs)
+        if (refundLineItems.length > 0) {
+          const orderItems: any[] = Array.isArray(order.items) ? order.items : [];
+          for (const refundItem of refundLineItems) {
+            const orderItem = orderItems[refundItem.itemIndex];
+            if (!orderItem) continue;
+            const menuItemId: number | undefined = orderItem.id ?? orderItem.itemId ?? orderItem.menuItemId;
+            if (!menuItemId) continue;
+            const [menuRow] = await tx
+              .select({ availableQuantity: menuItems.availableQuantity })
+              .from(menuItems)
+              .where(eq(menuItems.id, menuItemId));
+            if (menuRow && menuRow.availableQuantity !== null && menuRow.availableQuantity !== undefined) {
+              const qty = refundItem.qty || 1;
+              const restored = (menuRow.availableQuantity || 0) + qty;
+              await tx.update(menuItems)
+                .set({ availableQuantity: restored, inStock: restored > 0 })
+                .where(eq(menuItems.id, menuItemId));
+            }
+          }
+        }
+
+        await tx.update(newOrders)
+          .set({
+            refundAmount: newRefundTotal.toFixed(2),
+            refundItems: updatedRefundItems as any,
+            paymentStatus: isFullyRefunded ? 'REFUNDED' : 'PARTIAL',
+            ...(isFullyRefunded ? { status: 'CANCELLED' } : {}),
+          })
+          .where(eq(newOrders.id, orderId));
+
+        await tx.insert(walletTransactions).values({
+          userId: order.userId,
+          type: 'CREDIT',
+          amount: refundAmt.toFixed(2),
+          balanceBefore: currentBalance.toFixed(2),
+          balanceAfter: finalBalance,
+          description: `Partial refund for order #${order.orderNumber || orderId}${reason ? `: ${reason}` : ''}`,
+          createdAt: new Date()
+        });
+      });
+
+      sendRefundCompletionNotification(
+        order.userId,
+        order.orderNumber || `ORD-${orderId}`,
+        refundAmt.toFixed(2)
+      ).catch(err => logger.error('Failed to send partial refund push notification:', err));
+
+      res.json({
+        success: true,
+        refundedAmount: refundAmt,
+        totalRefunded: newRefundTotal,
+        newBalance: finalBalance,
+        paymentStatus: isFullyRefunded ? 'REFUNDED' : 'PARTIAL',
+      });
+    } catch (error) {
+      logRouteError('Error processing partial refund', error, req);
+      res.status(500).json({ message: "Failed to process partial refund" });
+    } finally {
+      releasePaymentLock(lockKey);
+    }
+  });
+
   app.post("/api/support/orders/:id/reject-refund", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN', 'SUPPORT']), async (req, res) => {
     try {
       const orderId = parseInt(req.params.id);

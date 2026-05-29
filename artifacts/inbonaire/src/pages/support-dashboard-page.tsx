@@ -477,6 +477,265 @@ function ProcessReturnPanel({ onDone }: { onDone: () => void }) {
   );
 }
 
+function PartialRefundPanel({ onDone }: { onDone: () => void }) {
+  const { toast } = useToast();
+  const [orderSearch, setOrderSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedItems, setSelectedItems] = useState<Record<number, { checked: boolean; qty: number }>>({});
+  const [useCustomAmount, setUseCustomAmount] = useState(false);
+  const [customAmount, setCustomAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: orderResults, isFetching } = useQuery<any[]>({
+    queryKey: ['/api/admin/orders/lookup', debouncedSearch],
+    queryFn: async () => {
+      if (!debouncedSearch || debouncedSearch.length < 2) return [];
+      const res = await apiRequest("GET", `/api/admin/orders/lookup?q=${encodeURIComponent(debouncedSearch)}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: debouncedSearch.length >= 2,
+  });
+
+  const handleSearchChange = (val: string) => {
+    setOrderSearch(val);
+    const trimmed = val.trim();
+    if (trimmed.length >= 2) {
+      const t = setTimeout(() => setDebouncedSearch(trimmed), 400);
+      return () => clearTimeout(t);
+    } else {
+      setDebouncedSearch('');
+      return undefined;
+    }
+  };
+
+  const selectOrder = (order: any) => {
+    setSelectedOrder(order);
+    const init: Record<number, { checked: boolean; qty: number }> = {};
+    const items: any[] = Array.isArray(order.items) ? order.items : [];
+    items.forEach((_it: any, idx: number) => {
+      init[idx] = { checked: false, qty: 1 };
+    });
+    setSelectedItems(init);
+    setUseCustomAmount(false);
+    setCustomAmount("");
+    setReason("");
+  };
+
+  const orderItems: any[] = selectedOrder ? (Array.isArray(selectedOrder.items) ? selectedOrder.items : []) : [];
+  const alreadyRefunded = parseFloat(selectedOrder?.refundAmount || '0');
+  const originalTotal = parseFloat(selectedOrder?.totalAmount || '0');
+  const maxRefundable = Math.max(0, originalTotal - alreadyRefunded);
+
+  const itemTotal = orderItems.reduce((sum, it, idx) => {
+    const sel = selectedItems[idx];
+    if (!sel?.checked) return sum;
+    const unitPrice = parseFloat(it.price || it.unitPrice || '0');
+    return sum + unitPrice * (sel.qty || 1);
+  }, 0);
+
+  const effectiveTotal = useCustomAmount ? parseFloat(customAmount || '0') : itemTotal;
+  const exceedsMax = effectiveTotal > maxRefundable + 0.005;
+
+  const handleSubmit = async () => {
+    if (!selectedOrder) return;
+    if (effectiveTotal <= 0) {
+      toast({ title: 'Enter a refund amount', variant: 'destructive' });
+      return;
+    }
+    if (exceedsMax) {
+      toast({ title: `Refund exceeds remaining refundable amount ($${maxRefundable.toFixed(2)})`, variant: 'destructive' });
+      return;
+    }
+
+    const items = useCustomAmount ? [] : orderItems
+      .map((it: any, idx: number) => {
+        const sel = selectedItems[idx];
+        if (!sel?.checked) return null;
+        const unitPrice = parseFloat(it.price || it.unitPrice || '0');
+        return { itemIndex: idx, name: it.name || `Item ${idx + 1}`, qty: sel.qty, amount: unitPrice * sel.qty };
+      })
+      .filter(Boolean) as any[];
+
+    setIsSubmitting(true);
+    try {
+      const payload: any = { items, reason };
+      if (useCustomAmount) payload.customAmount = parseFloat(customAmount);
+      const res = await apiRequest("POST", `/api/support/orders/${selectedOrder.id}/partial-refund`, payload);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to process partial refund');
+      }
+      const data = await res.json();
+      toast({ title: `Partial refund of $${data.refundedAmount?.toFixed(2)} processed successfully` });
+      onDone();
+      setSelectedOrder(null);
+      setOrderSearch('');
+      setDebouncedSearch('');
+    } catch (e: any) {
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <DollarSign className="w-4 h-4" />
+          Process Partial Refund
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!selectedOrder ? (
+          <>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <Input
+                className="pl-9"
+                placeholder="Search by order #, customer name, or email..."
+                value={orderSearch}
+                onChange={(e) => handleSearchChange(e.target.value)}
+              />
+            </div>
+            {isFetching && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Searching...</div>}
+            {orderResults && orderResults.length > 0 && (
+              <div className="border rounded divide-y max-h-64 overflow-y-auto">
+                {orderResults
+                  .filter((o: any) => o.paymentStatus === 'PAID' || o.paymentStatus === 'PARTIAL')
+                  .map((o: any) => (
+                    <div key={o.id} className="p-3 hover:bg-muted/50 cursor-pointer" onClick={() => selectOrder(o)}>
+                      <div className="flex justify-between">
+                        <span className="font-medium text-sm">{o.orderNumber}</span>
+                        <span className="text-sm text-muted-foreground">${parseFloat(o.totalAmount || '0').toFixed(2)}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {o.businessName && <span>{o.businessName} · </span>}
+                        {o.customerName && <span>{o.customerName}</span>}
+                        {parseFloat(o.refundAmount || '0') > 0 && (
+                          <span className="ml-2 text-orange-600">${parseFloat(o.refundAmount).toFixed(2)} already refunded</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+            {debouncedSearch.length >= 2 && orderResults && orderResults.filter((o: any) => o.paymentStatus === 'PAID' || o.paymentStatus === 'PARTIAL').length === 0 && !isFetching && (
+              <p className="text-sm text-muted-foreground text-center py-4">No eligible paid orders found</p>
+            )}
+          </>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">{selectedOrder.orderNumber}</p>
+                <p className="text-sm text-muted-foreground">{selectedOrder.businessName} · {selectedOrder.customerName}</p>
+                <p className="text-xs text-muted-foreground">
+                  Total: ${originalTotal.toFixed(2)}
+                  {alreadyRefunded > 0 && <span className="ml-2 text-orange-600">· Already refunded: ${alreadyRefunded.toFixed(2)}</span>}
+                  <span className="ml-2 font-medium text-foreground">· Refundable: ${maxRefundable.toFixed(2)}</span>
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedOrder(null)}>Change order</Button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="useCustom"
+                checked={useCustomAmount}
+                onChange={(e) => setUseCustomAmount(e.target.checked)}
+                className="w-4 h-4"
+              />
+              <label htmlFor="useCustom" className="text-sm cursor-pointer">Use custom amount instead of item selection</label>
+            </div>
+
+            {useCustomAmount ? (
+              <div>
+                <label className="text-xs font-medium mb-1 block">Custom Refund Amount ($)</label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={maxRefundable}
+                  placeholder={`Max $${maxRefundable.toFixed(2)}`}
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Select items to refund:</p>
+                {orderItems.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No line items on this order — use custom amount</p>
+                ) : orderItems.map((it: any, idx: number) => {
+                  const sel = selectedItems[idx] || { checked: false, qty: 1 };
+                  const unitPrice = parseFloat(it.price || it.unitPrice || '0');
+                  const maxQty = it.quantity || 1;
+                  return (
+                    <div key={idx} className="border rounded p-3">
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={sel.checked}
+                          onChange={(e) => setSelectedItems(prev => ({ ...prev, [idx]: { ...sel, checked: e.target.checked } }))}
+                          className="w-4 h-4"
+                        />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{it.name || `Item ${idx + 1}`}</p>
+                          <p className="text-xs text-muted-foreground">${unitPrice.toFixed(2)} ea · qty {maxQty}</p>
+                        </div>
+                        {sel.checked && (
+                          <Input
+                            type="number"
+                            className="w-16 h-8 text-sm"
+                            value={sel.qty}
+                            min={1}
+                            max={maxQty}
+                            onChange={(e) => setSelectedItems(prev => ({ ...prev, [idx]: { ...sel, qty: Math.min(maxQty, Math.max(1, parseInt(e.target.value) || 1)) } }))}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-medium mb-1 block">Reason (optional)</label>
+              <Input placeholder="e.g. Missing item, wrong item..." value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+
+            {effectiveTotal > 0 && (
+              <div className={`rounded p-3 text-sm ${exceedsMax ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400' : 'bg-muted/50'}`}>
+                {exceedsMax
+                  ? `⚠ Refund $${effectiveTotal.toFixed(2)} exceeds remaining refundable amount $${maxRefundable.toFixed(2)}`
+                  : <>Refund amount: <span className="font-semibold">${effectiveTotal.toFixed(2)}</span> · credited to customer's inWallet</>
+                }
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setSelectedOrder(null)}>Cancel</Button>
+              <Button
+                onClick={handleSubmit}
+                disabled={effectiveTotal <= 0 || exceedsMax || isSubmitting}
+              >
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <DollarSign className="w-4 h-4 mr-2" />}
+                Process Partial Refund
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ReturnsSection() {
   const { t } = useLanguage();
   const [returnSearch, setReturnSearch] = useState("");
@@ -661,6 +920,7 @@ export default function SupportDashboardPage() {
   const [editingArticle, setEditingArticle] = useState<KnowledgeBaseArticle | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [isOrderDetailOpen, setIsOrderDetailOpen] = useState(false);
+  const [showPartialRefundPanel, setShowPartialRefundPanel] = useState(false);
 
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const [debouncedUserSearch, setDebouncedUserSearch] = useState("");
@@ -1938,10 +2198,28 @@ export default function SupportDashboardPage() {
               </TabsContent>
 
               <TabsContent value="refunds" className="flex-1 p-6 overflow-auto">
-                <div className="flex items-center gap-2 mb-6">
-                  <DollarSign className="w-5 h-5" />
-                  <h2 className="text-xl font-semibold">{t('support.refundReview', 'Refund Review')}</h2>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="w-5 h-5" />
+                    <h2 className="text-xl font-semibold">{t('support.refundReview', 'Refund Review')}</h2>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={showPartialRefundPanel ? "secondary" : "default"}
+                    onClick={() => setShowPartialRefundPanel(p => !p)}
+                  >
+                    <DollarSign className="w-4 h-4 mr-2" />
+                    {showPartialRefundPanel ? 'Hide' : 'Partial Refund'}
+                  </Button>
                 </div>
+                {showPartialRefundPanel && (
+                  <div className="mb-6">
+                    <PartialRefundPanel onDone={() => {
+                      setShowPartialRefundPanel(false);
+                      queryClient.invalidateQueries({ queryKey: ['/api/support/orders'] });
+                    }} />
+                  </div>
+                )}
 
                 {refundsError ? (
                   <LoadingFallback type="error" title="Failed to load refund data" description="Please try again." />
@@ -1951,7 +2229,7 @@ export default function SupportDashboardPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-3">
@@ -1968,11 +2246,24 @@ export default function SupportDashboardPage() {
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                              <ArrowLeftRight className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Partially Refunded</p>
+                              <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.paymentStatus === 'PARTIAL').length}</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
                               <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
                             </div>
                             <div>
-                              <p className="text-sm text-muted-foreground">Approved (Refunded)</p>
+                              <p className="text-sm text-muted-foreground">Fully Refunded</p>
                               <p className="text-2xl font-bold">{allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length}</p>
                             </div>
                           </div>
@@ -2000,7 +2291,10 @@ export default function SupportDashboardPage() {
                             <div>
                               <p className="text-sm text-muted-foreground">Total Refunded</p>
                               <p className="text-2xl font-bold">
-                                ${allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').reduce((sum: number, o: any) => sum + parseFloat(o.totalAmount || '0'), 0).toFixed(2)}
+                                ${allOrdersForRefunds
+                                  .filter(o => o.paymentStatus === 'REFUNDED' || o.paymentStatus === 'PARTIAL')
+                                  .reduce((sum: number, o: any) => sum + parseFloat(o.refundAmount || o.totalAmount || '0'), 0)
+                                  .toFixed(2)}
                               </p>
                             </div>
                           </div>
@@ -2148,11 +2442,11 @@ export default function SupportDashboardPage() {
                           Processed Refunds
                         </CardTitle>
                         <CardDescription>
-                          History of all refunds issued. Amounts have been credited back to customers' wallets.
+                          History of all full and partial refunds issued. Amounts have been credited back to customers' wallets.
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        {allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED').length === 0 ? (
+                        {allOrdersForRefunds.filter(o => o.paymentStatus === 'REFUNDED' || o.paymentStatus === 'PARTIAL').length === 0 ? (
                           <div className="text-center py-8 text-muted-foreground">
                             <DollarSign className="w-12 h-12 mx-auto mb-3 opacity-20" />
                             <p>No refunds have been processed yet</p>
@@ -2164,23 +2458,35 @@ export default function SupportDashboardPage() {
                                 <tr className="border-b text-sm text-muted-foreground">
                                   <th className="p-3 text-left">Order #</th>
                                   <th className="p-3 text-left">Customer</th>
-                                  <th className="p-3 text-left">Refund Amount</th>
+                                  <th className="p-3 text-left">Refunded</th>
+                                  <th className="p-3 text-left">Order Total</th>
                                   <th className="p-3 text-left">Original Date</th>
                                   <th className="p-3 text-left">Status</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {allOrdersForRefunds
-                                  .filter(o => o.paymentStatus === 'REFUNDED')
+                                  .filter(o => o.paymentStatus === 'REFUNDED' || o.paymentStatus === 'PARTIAL')
                                   .sort((a: any, b: any) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime())
                                   .map((order: any) => (
                                     <tr key={order.id} className="border-b hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedOrder(order); setIsOrderDetailOpen(true); }}>
                                       <td className="p-3 font-medium">#{order.orderNumber || order.id}</td>
                                       <td className="p-3 text-sm">{order.customerName || `User #${order.userId}`}</td>
-                                      <td className="p-3 font-semibold text-orange-600">${parseFloat(order.totalAmount || '0').toFixed(2)}</td>
+                                      <td className="p-3 font-semibold text-orange-600">
+                                        ${parseFloat(order.refundAmount || order.totalAmount || '0').toFixed(2)}
+                                      </td>
+                                      <td className="p-3 text-sm text-muted-foreground">
+                                        ${parseFloat(order.totalAmount || '0').toFixed(2)}
+                                      </td>
                                       <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
                                       <td className="p-3">
-                                        <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300">Refunded</Badge>
+                                        {order.paymentStatus === 'PARTIAL' ? (
+                                          <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                                            Partial — ${parseFloat(order.refundAmount || '0').toFixed(2)}
+                                          </Badge>
+                                        ) : (
+                                          <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300">Refunded</Badge>
+                                        )}
                                       </td>
                                     </tr>
                                   ))}

@@ -1310,7 +1310,8 @@ export const newOrders = pgTable("new_orders", {
   ratingComment: text("rating_comment"), // Customer feedback comment
   items: json("items").notNull().default([]), // Array of items in the order
   idempotencyKey: text("idempotency_key"),
-  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).default('0'),
+  refundItems: json("refund_items"), // Array of { itemIndex, name, qty, amount } for partial refunds
   manualPayoutRequired: boolean("manual_payout_required").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

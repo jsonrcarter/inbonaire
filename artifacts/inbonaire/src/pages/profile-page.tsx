@@ -2784,6 +2784,16 @@ export default function ProfilePage() {
                           </div>
                           <div className="flex flex-col items-end gap-2">
                             <Badge variant="outline">{order.status}</Badge>
+                            {order.paymentStatus === 'PARTIAL' && (
+                              <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 text-xs">
+                                Partially refunded — ${parseFloat(order.refundAmount || '0').toFixed(2)}
+                              </Badge>
+                            )}
+                            {order.paymentStatus === 'REFUNDED' && (
+                              <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300 text-xs">
+                                Refunded
+                              </Badge>
+                            )}
                             <Button 
                               size="sm" 
                               variant="ghost" 
