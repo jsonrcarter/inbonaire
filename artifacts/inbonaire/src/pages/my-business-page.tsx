@@ -528,7 +528,7 @@ export default function MyBusinessPage() {
                         <CardDescription>Manage your account security</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        <Link href="/profile?section=security">
+                        <Link href="/profile?tab=settings&section=button-change-password">
                           <Button variant="outline" className="w-full justify-start">
                             <Lock className="h-4 w-4 mr-2" />
                             Change Password

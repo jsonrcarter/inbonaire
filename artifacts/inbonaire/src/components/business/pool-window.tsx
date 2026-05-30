@@ -369,6 +369,7 @@ export function PoolWindow({
                         size="sm" 
                         variant="outline"
                         disabled
+                        title={t('common.comingSoon', 'Coming soon')}
                         className="flex-1 opacity-50"
                       >
                         <Split className="h-3 w-3 mr-1" />

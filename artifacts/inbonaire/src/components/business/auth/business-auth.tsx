@@ -239,7 +239,7 @@ export function BusinessAuthForm() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">{t('business.auth.password')}</Label>
-                  <Button variant="link" size="sm" className="p-0 h-auto text-xs">
+                  <Button type="button" variant="link" size="sm" className="p-0 h-auto text-xs" onClick={() => setLocation('/forgot-password')}>
                     {t('business.auth.forgotPassword')}
                   </Button>
                 </div>

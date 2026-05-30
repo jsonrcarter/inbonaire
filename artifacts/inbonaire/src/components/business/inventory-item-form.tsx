@@ -43,6 +43,7 @@ interface InventoryItemFormProps {
   initialData?: InventoryItem | null;
   onSubmit: (data: z.infer<typeof formSchema>) => void;
   onScanBarcode: () => void;
+  onCancel?: () => void;
   isSubmitting: boolean;
 }
 
@@ -50,6 +51,7 @@ export const InventoryItemForm = ({
   initialData,
   onSubmit,
   onScanBarcode,
+  onCancel,
   isSubmitting
 }: InventoryItemFormProps) => {
   const { t } = useLanguage();
@@ -260,7 +262,7 @@ export const InventoryItemForm = ({
         />
 
         <div className="flex justify-end space-x-2 pt-4">
-          <Button type="button" variant="outline" disabled={isSubmitting}>
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}>
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button type="submit" disabled={isSubmitting}>
