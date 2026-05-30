@@ -60,6 +60,31 @@ inBonaire is a local marketplace and community platform for the island of Bonair
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
 
+## Google Sign-In (Firebase OAuth) — Setup Checklist
+
+For "Continue with Google" to work end-to-end, two things must be configured:
+
+### 1. Required Replit Secrets
+
+| Secret | Required | Notes |
+|---|---|---|
+| `VITE_FIREBASE_API_KEY` | Yes | Firebase project Web API key |
+| `VITE_FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
+| `VITE_FIREBASE_APP_ID` | Yes | Firebase Web app ID |
+| `VITE_FIREBASE_AUTH_DOMAIN` | No | Defaults to `{projectId}.firebaseapp.com`. Set only if you use a custom auth domain. |
+| `GOOGLE_APPLICATION_CREDENTIALS_JSON` | Yes (backend) | Service account JSON for Firebase Admin SDK (token verification) |
+
+If any of the first three secrets are missing, `googleProvider` will be `null` and the Google button will be disabled automatically with a tooltip.
+
+### 2. Firebase Console — Authorized Domains
+
+In the [Firebase Console](https://console.firebase.google.com) → your project → **Authentication → Settings → Authorized domains**, add:
+- `localhost` (dev, usually pre-added)
+- Your Replit preview domain — find it in `$REPLIT_DEV_DOMAIN` (e.g. `6ed56e1b-...riker.replit.dev`)
+- Your production domain (e.g. `inbonaire.replit.app` or custom domain)
+
+Without this step, `signInWithPopup` will throw `auth/unauthorized-domain` even when all secrets are set correctly.
+
 ## Gotchas
 
 - The API routes file (`routes/routes.ts`) is ~28k lines — avoid editing it wholesale

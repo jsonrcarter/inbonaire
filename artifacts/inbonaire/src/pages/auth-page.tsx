@@ -32,7 +32,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { SocialLoginButton } from "@/components/ui/social-login-button";
-import { auth, resetPassword, googleProvider, isFirebaseConfigured } from "@/lib/firebase";
+import { auth, resetPassword, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -234,7 +234,14 @@ export default function AuthPage() {
 
   // Handle Google login
   const handleGoogleLogin = async () => {
-    if (!googleProvider) return;
+    if (!googleProvider) {
+      toast({
+        title: 'Google sign-in unavailable',
+        description: 'Google sign-in is not configured for this app. Please contact support.',
+        variant: 'destructive',
+      });
+      return;
+    }
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const idToken = await result.user.getIdToken();
@@ -535,7 +542,7 @@ export default function AuthPage() {
                 <SocialLoginButton
                   provider="google"
                   onClick={handleGoogleLogin}
-                  disabled={!isFirebaseConfigured}
+                  disabled={!googleProvider}
                   disabledReason="Google sign-in is not configured. Contact the site administrator."
                 >
                   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
