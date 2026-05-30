@@ -1,0 +1,2 @@
+- [Drizzle lib type cache](drizzle-lib-cache.md) — schema changes need `pnpm run typecheck:libs` to rebuild declaration files before api-server picks them up.
+- [routes.ts as-any patterns](routes-as-any-patterns.md) — remaining as-any categories and why they can't be removed without schema changes.

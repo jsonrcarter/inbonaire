@@ -177,7 +177,15 @@ export const PRICING = {
         "Completely free"
       ]
     }
-  }
+  },
+  // Default tax rates for Bonaire (used as fallback when DB rates not configured)
+  TAX_RATES: {
+    GOODS: 0.06,     // 6% ABB tax on goods
+    SERVICES: 0.06,  // 6% ABB tax on services
+  },
+
+  // Consumer service fee (platform fee charged to consumer on checkout)
+  CONSUMER_SERVICE_FEE: 0.025, // 2.5%
 } as const;
 
 export const TRANSACTION_FEES = PRICING.TRANSACTION_FEES;

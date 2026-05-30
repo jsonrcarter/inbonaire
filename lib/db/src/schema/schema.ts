@@ -313,6 +313,9 @@ export const businesses = pgTable("businesses", {
   // Vacation mode (isActive=false means on vacation)
   isActive: boolean("is_active").default(true),
 
+  // Admin-controlled status (ACTIVE, SUSPENDED, FLAGGED)
+  status: text("status").default('ACTIVE'),
+
   // Quick messages for customer communication
   quickMessages: json("quick_messages"),
 
@@ -981,6 +984,13 @@ export const businessServices = pgTable("business_services", {
   description: text("description"),
   duration: integer("duration").notNull(), // Duration in minutes
   price: decimal("price", { precision: 10, scale: 2 }),
+  priceRangeMin: decimal("price_range_min", { precision: 10, scale: 2 }), // Minimum price for variable-price services
+  priceRangeMax: decimal("price_range_max", { precision: 10, scale: 2 }), // Maximum price for variable-price services
+  priceRange: text("price_range"), // Human-readable price range label e.g. '$50–$200'
+  categories: text("categories").array(), // Service categories (multiple allowed)
+  avgRating: decimal("avg_rating", { precision: 3, scale: 2 }), // Cached average rating (updated on review)
+  reviewCount: integer("review_count").default(0), // Cached review count
+  isOpen: boolean("is_open").default(true), // Whether this service is currently accepting bookings
   isActive: boolean("is_active").default(true),
   requiresPayment: boolean("requires_payment").default(false),
   isVirtual: boolean("is_virtual").default(false),
@@ -2533,6 +2543,7 @@ export const userChallengeProgress = pgTable("user_challenge_progress", {
   userId: integer("user_id").notNull(),
   stepId: integer("step_id").notNull(),
   completedAt: timestamp("completed_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
   scannedQrData: text("scanned_qr_data"), // Store scanned data for verification
 }, (table) => {
   return {
@@ -2863,6 +2874,7 @@ export const walletTransactions = pgTable("wallet_transactions", {
   balanceBefore: decimal("balance_before", { precision: 10, scale: 2 }).notNull(),
   balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
   description: text("description"),
+  status: text("status").default('COMPLETED'), // 'COMPLETED' | 'PENDING' | 'FAILED' | 'REVERSED'
   giftId: integer("gift_id"), // Links to gift_orders if related
   holdId: integer("hold_id"), // Links to wallet_holds if related
   orderId: integer("order_id"), // Links to new_orders.id when related to an order
@@ -3209,7 +3221,7 @@ export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
 export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
 
 // Pool Shares - for group/shared orders
-export const poolShareStatusEnum = pgEnum('pool_share_status', ['OPEN', 'COLLECTING', 'PAID', 'COMPLETED', 'CANCELLED', 'SETTLED', 'CLOSED', 'ORDERING']);
+export const poolShareStatusEnum = pgEnum('pool_share_status', ['OPEN', 'COLLECTING', 'PAID', 'COMPLETED', 'CANCELLED', 'SETTLED', 'CLOSED', 'ORDERING', 'SYNCED']);
 
 export const poolShares = pgTable("pool_shares", {
   id: serial("id").primaryKey(),
@@ -3482,7 +3494,7 @@ export type BusinessEmployee = typeof businessEmployees.$inferSelect;
 export type InsertBusinessEmployee = z.infer<typeof insertBusinessEmployeeSchema>;
 
 // Time Record Type Enum
-export const timeRecordTypeEnum = pgEnum('time_record_type', ['CLOCK_IN', 'CLOCK_OUT']);
+export const timeRecordTypeEnum = pgEnum('time_record_type', ['CLOCK_IN', 'CLOCK_OUT', 'BREAK_START', 'BREAK_END']);
 
 // Employee Time Records - clock in/out timestamps
 export const employeeTimeRecords = pgTable("employee_time_records", {

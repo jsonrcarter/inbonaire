@@ -1649,14 +1649,14 @@ export class MemStorage {
   async setResetPasswordToken(userId: number, token: string, expiry: Date): Promise<void> {
     const user = this.users.get(userId);
     if (!user) throw new Error(`User not found: ${userId}`);
-    (user as any).resetPasswordToken = token;
-    (user as any).resetPasswordExpiry = expiry;
+    user.resetPasswordToken = token;
+    user.resetPasswordExpiry = expiry;
     this.users.set(userId, user);
   }
 
   async getUserByResetToken(token: string): Promise<User | undefined> {
     for (const user of this.users.values()) {
-      if ((user as any).resetPasswordToken === token) {
+      if (user.resetPasswordToken === token) {
         return user;
       }
     }
@@ -1666,8 +1666,8 @@ export class MemStorage {
   async clearResetPasswordToken(userId: number): Promise<void> {
     const user = this.users.get(userId);
     if (!user) throw new Error(`User not found: ${userId}`);
-    (user as any).resetPasswordToken = null;
-    (user as any).resetPasswordExpiry = null;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpiry = null;
     this.users.set(userId, user);
   }
 
@@ -2712,7 +2712,7 @@ export class MemStorage {
     // If this is the first payment method for the user, make it default
     const existingMethods = await this.getPaymentMethodsByUser(paymentMethod.userId);
     if (existingMethods.length === 0) {
-      (newPaymentMethod as any).isDefault = true;
+      newPaymentMethod.isDefault = true;
     }
 
     this.paymentMethods.set(id, newPaymentMethod);
@@ -2797,7 +2797,7 @@ export class MemStorage {
     // If this is the first address for the user, make it default
     const existingAddresses = await this.getAddressesByUser(address.userId);
     if (existingAddresses.length === 0) {
-      (newAddress as any).isDefault = true;
+      newAddress.isDefault = true;
     }
 
     this.addresses.set(id, newAddress);
@@ -3565,14 +3565,14 @@ export class MemStorage {
 
   async getOrdersByCustomer(customerId: number, limit: number = 20): Promise<Order[]> {
     return Array.from(this.orders.values())
-      .filter(order => (order as any).customerId === customerId || order.userId === customerId)
+      .filter(order => order.userId === customerId || order.userId === customerId)
       .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
       .slice(0, limit);
   }
 
   async getOrdersByUserId(userId: number): Promise<Order[]> {
     return Array.from(this.orders.values())
-      .filter(order => (order as any).customerId === userId || order.userId === userId)
+      .filter(order => order.userId === userId || order.userId === userId)
       .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
@@ -4774,7 +4774,7 @@ export class MemStorage {
 
     const updatedMenu = {
       ...menu,
-      downloads: ((menu as any).downloads || 0) + 1,
+      downloads: ((menu as any).downloadCount || 0) + 1,
       updatedAt: new Date()
     } as any;
 
@@ -5608,7 +5608,7 @@ export class MemStorage {
   async syncProductStockFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
     // Find products linked to this inventory item and update their inStock status
     for (const [productId, product] of this.products.entries()) {
-      if ((product as any).inventoryItemId === inventoryItemId) {
+      if (product.inventoryItemId === inventoryItemId) {
         const inStock = newStock > 0;
         this.products.set(productId, {
           ...product,
@@ -5623,7 +5623,7 @@ export class MemStorage {
   // Menu-Inventory Sync method (MemStorage)
   async syncMenuItemsFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
     for (const [itemId, item] of this.menuItems.entries()) {
-      if ((item as any).inventoryItemId === inventoryItemId) {
+      if (item.inventoryItemId === inventoryItemId) {
         this.menuItems.set(itemId, {
           ...item,
           availableQuantity: newStock,
@@ -5935,7 +5935,7 @@ export class MemStorage {
   async incrementTradingItemViews(id: number): Promise<void> {
     const item = this.tradingItemsMap.get(id);
     if (item) {
-      (item as any).viewCount = ((item as any).viewCount || 0) + 1;
+      item.viewCount = (item.viewCount || 0) + 1;
       this.tradingItemsMap.set(id, item);
     }
   }
@@ -5943,7 +5943,7 @@ export class MemStorage {
   async incrementTradingItemInterest(id: number): Promise<void> {
     const item = this.tradingItemsMap.get(id);
     if (item) {
-      (item as any).interestedParties = ((item as any).interestedParties || 0) + 1;
+      item.interestedParties = (item.interestedParties || 0) + 1;
       this.tradingItemsMap.set(id, item);
     }
   }
@@ -5956,7 +5956,7 @@ export class MemStorage {
     // Increment unique viewer count (not total viewCount)
     const item = this.tradingItemsMap.get(itemId);
     if (item) {
-      (item as any).uniqueViewerCount = ((item as any).uniqueViewerCount || 0) + 1;
+      item.uniqueViewerCount = (item.uniqueViewerCount || 0) + 1;
       this.tradingItemsMap.set(itemId, item);
     }
     return true;
@@ -5965,7 +5965,7 @@ export class MemStorage {
   async getExpiredSoldTradingItems(cutoff: Date): Promise<TradingItem[]> {
     return Array.from(this.tradingItemsMap.values()).filter(item => {
       if (item.status !== 'SOLD') return false;
-      const ref = (item as any).soldAt || item.updatedAt;
+      const ref = item.soldAt || item.updatedAt;
       return ref && new Date(ref) < cutoff;
     });
   }
@@ -6044,7 +6044,7 @@ export class MemStorage {
   }
 
   async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
-    return Array.from(this.orderDeliveriesMap.values()).filter(d => (d as any).driverId === driverId);
+    return Array.from(this.orderDeliveriesMap.values()).filter(d => d.driverId === driverId);
   }
 
   async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
@@ -6052,7 +6052,7 @@ export class MemStorage {
     const newDelivery: OrderDelivery = {
       ...delivery,
       id,
-      deliveryStatus: (delivery as any).deliveryStatus || 'PENDING',
+      deliveryStatus: delivery.deliveryStatus || 'PENDING',
       createdAt: new Date(),
       updatedAt: new Date(),
     } as any;
@@ -6122,7 +6122,7 @@ export class MemStorage {
 
   async getUsersWithAutoTopUpDue(dayOfMonth: number): Promise<any[]> {
     return Array.from(this.users.values()).filter(
-      u => (u as any).autoTopUpEnabled === true && (u as any).autoTopUpDay === dayOfMonth
+      u => u.autoTopUpEnabled === true && u.autoTopUpDay === dayOfMonth
     );
   }
 
@@ -6196,11 +6196,11 @@ export class MemStorage {
   }
 
   async getPosReturnsByBusiness(businessId: number): Promise<PosReturn[]> {
-    return Array.from(this.posReturnsMap.values()).filter(r => (r as any).businessId === businessId);
+    return Array.from(this.posReturnsMap.values()).filter(r => r.businessId === businessId);
   }
 
   async getPosReturnsByOrderId(originalOrderId: number): Promise<PosReturn[]> {
-    return Array.from(this.posReturnsMap.values()).filter(r => (r as any).originalOrderId === originalOrderId);
+    return Array.from(this.posReturnsMap.values()).filter(r => r.originalOrderId === originalOrderId);
   }
 
   async getPosReturn(id: number): Promise<PosReturn | undefined> {
@@ -6216,7 +6216,7 @@ export class MemStorage {
 
   async getStoreCreditsByUser(businessId: number, userId: number): Promise<StoreCredit[]> {
     return Array.from(this.storeCreditsMap.values()).filter(
-      c => (c as any).businessId === businessId && (c as any).userId === userId
+      c => (c as any).businessId === businessId && c.userId === userId
     );
   }
 
@@ -6236,7 +6236,7 @@ export class MemStorage {
   }
 
   async getPurchaseOrdersByBusiness(businessId: number): Promise<PurchaseOrder[]> {
-    return Array.from(this.purchaseOrdersMap.values()).filter(po => (po as any).businessId === businessId);
+    return Array.from(this.purchaseOrdersMap.values()).filter(po => po.businessId === businessId);
   }
 
   async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
@@ -6259,7 +6259,7 @@ export class MemStorage {
   }
 
   async getPurchaseOrderItems(poId: number): Promise<PurchaseOrderItem[]> {
-    return Array.from(this.purchaseOrderItemsMap.values()).filter(item => (item as any).purchaseOrderId === poId);
+    return Array.from(this.purchaseOrderItemsMap.values()).filter(item => item.purchaseOrderId === poId);
   }
 
   async updatePurchaseOrderItem(id: number, data: Partial<InsertPurchaseOrderItem>): Promise<PurchaseOrderItem> {
@@ -6274,7 +6274,7 @@ export class MemStorage {
     const po = this.purchaseOrdersMap.get(poId);
     if (!po) throw new Error("Purchase order not found");
     const poItems = Array.from(this.purchaseOrderItemsMap.values()).filter(
-      item => (item as any).purchaseOrderId === poId
+      item => item.purchaseOrderId === poId
     );
     for (const ri of receivedItems) {
       const item = poItems.find(i => i.id === ri.itemId);
@@ -6284,10 +6284,10 @@ export class MemStorage {
       }
     }
     const updatedPoItems = Array.from(this.purchaseOrderItemsMap.values()).filter(
-      item => (item as any).purchaseOrderId === poId
+      item => item.purchaseOrderId === poId
     );
     const allFullyReceived = updatedPoItems.every(
-      item => ((item as any).receivedQuantity || 0) >= ((item as any).quantity || 0)
+      item => (item.receivedQuantity || 0) >= (item.quantity || 0)
     );
     const newStatus = allFullyReceived ? 'RECEIVED' : 'PARTIAL';
     const updatedPO = { ...po, status: newStatus, receivedAt: new Date(), updatedAt: new Date() } as any;
@@ -7673,7 +7673,7 @@ export class DatabaseStorage {
   async getSecurityAuditLogs(userId: number, limit: number = 50): Promise<SecurityAuditLog[]> {
     return await db.select().from(securityAuditLogs)
       .where(eq(securityAuditLogs.userId, userId))
-      .orderBy(desc((securityAuditLogs as any).timestamp))
+      .orderBy(desc(securityAuditLogs.timestamp))
       .limit(limit);
   }
 
@@ -7688,7 +7688,7 @@ export class DatabaseStorage {
   async getUserFiles(userId: number): Promise<UserFile[]> {
     return await db.select().from(userFiles)
       .where(eq(userFiles.userId, userId))
-      .orderBy(desc((userFiles as any).uploadedAt));
+      .orderBy(desc(userFiles.uploadedAt));
   }
 
   async getUserFile(id: number): Promise<UserFile | undefined> {
@@ -8059,7 +8059,7 @@ export class DatabaseStorage {
   async getExpiredSoldTradingItems(cutoff: Date): Promise<TradingItem[]> {
     const items = await db.select().from(tradingItems).where(eq(tradingItems.status, 'SOLD' as any));
     return items.filter(item => {
-      const ref = (item as any).soldAt ?? item.updatedAt;
+      const ref = item.soldAt ?? item.updatedAt;
       return ref && new Date(ref) < cutoff;
     });
   }
@@ -8097,7 +8097,7 @@ export class DatabaseStorage {
   }
 
   async createQrToken(tokenData: InsertQrToken): Promise<QrToken> {
-    const secureToken = (tokenData as any).token || this.generateSecureToken();
+    const secureToken = tokenData.token || this.generateSecureToken();
     const [newToken] = await db.insert(qrTokens).values({
       ...tokenData,
       token: secureToken,
@@ -8398,7 +8398,7 @@ export class DatabaseStorage {
       .where(eq(eventPhotos.id, flag.photoId))
       .returning();
 
-    if (photo.flaggedCount >= 10) {
+    if ((photo as any).flaggedCount >= 10) {
       await db
         .update(eventPhotos)
         .set({ 
@@ -11405,7 +11405,7 @@ export class DatabaseStorage {
       if (!order) return;
       if (order.status !== 'COMPLETED') return;
 
-      const tipTotal = parseFloat(String((order as any).tipAmount || '0'));
+      const tipTotal = parseFloat(String(order.tipAmount || '0'));
       if (!(tipTotal > 0)) return;
       if (!order.businessId) return;
 
@@ -11416,8 +11416,8 @@ export class DatabaseStorage {
       if (existing.length > 0) return;
 
       const periodStart = order.createdAt ? new Date(order.createdAt) : new Date();
-      const periodEnd = (order as any).updatedAt ? new Date((order as any).updatedAt) : new Date();
-      const serverId = (order as any).serverId as number | null | undefined;
+      const periodEnd = order.updatedAt ? new Date(order.updatedAt) : new Date();
+      const serverId = order.serverId as number | null | undefined;
 
       if (serverId) {
         const [emp] = await tx.select().from(businessEmployees)
@@ -11435,7 +11435,7 @@ export class DatabaseStorage {
             method: 'INDIVIDUAL',
             periodStart,
             periodEnd,
-            notes: `Auto-attributed from order #${(order as any).orderNumber || order.id}`,
+            notes: `Auto-attributed from order #${order.orderNumber || order.id}`,
             allocatedBy: null,
           });
           return;
@@ -11465,7 +11465,7 @@ export class DatabaseStorage {
           method: 'POOL_EQUAL',
           periodStart,
           periodEnd,
-          notes: `Auto pool-split from order #${(order as any).orderNumber || order.id}`,
+          notes: `Auto pool-split from order #${order.orderNumber || order.id}`,
           allocatedBy: null,
         });
       }
@@ -12542,12 +12542,12 @@ export class DatabaseStorage {
   }
 
   async createPlatformAnalytics(analytics: InsertPlatformAnalytic): Promise<PlatformAnalytic> {
-    const [created] = await db.insert(platformAnalytics).values(analytics as any).returning();
+    const [created] = await db.insert(platformAnalytics).values(analytics).returning();
     return created as any;
   }
 
   async createPaymentAnalytics(analytics: InsertPaymentAnalytic): Promise<PaymentAnalytic> {
-    const [created] = await db.insert(paymentAnalytics).values(analytics as any).returning();
+    const [created] = await db.insert(paymentAnalytics).values(analytics).returning();
     return created as any;
   }
 

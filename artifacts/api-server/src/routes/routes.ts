@@ -97,7 +97,7 @@ function logRouteError(context: string, error: unknown, req?: Request): void {
     if (req) {
       meta.method = req.method;
       meta.path = req.originalUrl || req.path;
-      meta.userId = (req as any).user?.id ?? (req as any).session?.userId;
+      meta.userId = req.user?.id ?? req.session?.userId;
     }
     if (error instanceof Error) {
       meta.errorMessage = error.message;
@@ -268,7 +268,7 @@ async function seedDatabase() {
       password: jsonPassword,
       role: "SUPERADMIN",
       emailVerified: true,
-    } as any);
+    });
 
     const platformPassword = await hashPassword("Bonaireishome1134");
     await storage.createUserWithId(1, {
@@ -277,7 +277,7 @@ async function seedDatabase() {
       password: platformPassword,
       role: "SUPERADMIN",
       emailVerified: true,
-    } as any);
+    });
 
     const supportPassword = await hashPassword("IloveBonaire123");
     await storage.createUserWithId(2, {
@@ -286,7 +286,7 @@ async function seedDatabase() {
       password: supportPassword,
       role: "SUPPORT",
       emailVerified: true,
-    } as any);
+    });
 
     await storage.resetUserIdSequence(3);
 
@@ -415,8 +415,8 @@ function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS'
         return next();
       }
 
-      if ((business as any).isFreeSubscription) {
-        const freeUntil = (business as any).freeSubscriptionUntil;
+      if (business.isFreeSubscription) {
+        const freeUntil = business.freeSubscriptionUntil;
         if (!freeUntil || new Date() < new Date(freeUntil)) {
           // Free grant is valid — still enforce minimum tier level
           const freeCurrentTier = (business.subscriptionType as string) || 'NONE';
@@ -604,8 +604,8 @@ async function restoreMenuStockForOrder(tx: any, order: any): Promise<void> {
 
 async function restoreCompletedOrderStock(tx: any, order: any, performedBy?: number | null): Promise<void> {
   const items: any[] = Array.isArray(order.items) ? order.items : [];
-  const businessId: number = (order as any).businessId;
-  const orderRef = `Order #${(order as any).orderNumber || (order as any).id}`;
+  const businessId: number = order.businessId;
+  const orderRef = `Order #${order.orderNumber || order.id}`;
   for (const item of items) {
     // inventory_items.currentStock
     if (item.inventoryItemId) {
@@ -694,7 +694,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // View-mode middleware — reads X-View-Mode header sent by superadmin in consumer mode
   app.use((req, _res, next) => {
     const viewModeHeader = req.headers['x-view-mode'];
-    (req as any).viewMode = viewModeHeader === 'consumer' ? 'consumer' : 'admin';
+    (req as Express.Request & { viewMode?: string }).viewMode = viewModeHeader === 'consumer' ? 'consumer' : 'admin';
     return next();
   });
 
@@ -761,43 +761,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
           username: profile.username,
           email: profile.email,
           fullName: profile.fullName,
-          phone: (profile as any).phone,
+          phone: profile.phoneNumber,
           role: profile.role,
           createdAt: profile.createdAt,
           termsAcceptedAt: profile.termsAcceptedAt,
           termsVersionAccepted: profile.termsVersionAccepted,
         } : null,
-        orders: (orders as any[]).map((o: any) => ({
+        orders: orders.map((o) => ({
           id: o.id,
           orderNumber: o.orderNumber,
           status: o.status,
           totalAmount: o.totalAmount,
           createdAt: o.createdAt,
         })),
-        bookings: (bookings as any[]).map((b: any) => ({
+        bookings: bookings.map((b) => ({
           id: b.id,
-          serviceType: b.serviceType,
+          serviceType: (b as any).serviceType,
           status: b.status,
-          scheduledDate: b.scheduledDate,
+          scheduledDate: (b as any).scheduledDate,
           createdAt: b.createdAt,
         })),
-        messages: (messages as any[]).map((m: any) => ({
+        messages: messages.map((m) => ({
           id: m.id,
           senderId: m.senderId,
-          message: m.message ? m.message.slice(0, 200) : null,
+          message: (m as any).message ? (m as any).message.slice(0, 200) : null,
           timestamp: m.createdAt || m.timestamp,
         })),
-        walletTransactions: (walletTxs as any[]).map((w: any) => ({
+        walletTransactions: walletTxs.map((w) => ({
           id: w.id,
           type: w.type,
           amount: w.amount,
           description: w.description,
           createdAt: w.createdAt,
         })),
-        wishlists: (wishlists as any[]).map((w: any) => ({ id: w.id, productId: w.productId, createdAt: w.createdAt })),
-        reviews: (reviews as any[]).map((r: any) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt })),
-        notifications: (notifications as any[]).map((n: any) => ({ id: n.id, message: n.message, createdAt: n.createdAt })),
-        poolShares: (poolShares as any[]).map((p: any) => ({ id: p.id, status: p.status, createdAt: p.createdAt })),
+        wishlists: wishlists.map((w) => ({ id: w.id, productId: (w as any).productId, createdAt: w.createdAt })),
+        reviews: reviews.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt })),
+        notifications: notifications.map((n) => ({ id: n.id, message: (n as any).message, createdAt: n.createdAt })),
+        poolShares: poolShares.map((p) => ({ id: p.id, status: p.status, createdAt: p.createdAt })),
       };
 
       logSecurityEvent('gdpr.data_export', {
@@ -854,16 +854,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         db.select().from(platformConfig).where(eq(platformConfig.key, 'consumer_service_fee_pct')).limit(1),
       ]);
       return res.json({
-        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : (PRICING as any).TAX_RATES.GOODS,
-        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : (PRICING as any).TAX_RATES.SERVICES,
-        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : (PRICING as any).CONSUMER_SERVICE_FEE,
+        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : PRICING.TAX_RATES.GOODS,
+        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : PRICING.TAX_RATES.SERVICES,
+        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : PRICING.CONSUMER_SERVICE_FEE,
       });
     } catch {
       // Always return something usable
       return res.json({
-        goods: (PRICING as any).TAX_RATES.GOODS,
-        services: (PRICING as any).TAX_RATES.SERVICES,
-        consumerServiceFee: (PRICING as any).CONSUMER_SERVICE_FEE,
+        goods: PRICING.TAX_RATES.GOODS,
+        services: PRICING.TAX_RATES.SERVICES,
+        consumerServiceFee: PRICING.CONSUMER_SERVICE_FEE,
       });
     }
   });
@@ -1254,7 +1254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // --- No staffId: fall back to business operating hours + table capacity ---
-      const opHours = business.operatingHours as any;
+      const opHours = business.operatingHours as Record<string, unknown>;
       if (!opHours) return res.json([]);
 
       let openHour = 0, openMin = 0, closeHour = 0, closeMin = 0;
@@ -1276,9 +1276,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             openStr = parts[0]?.trim();
             closeStr = parts[1]?.trim();
           } else if (typeof dayEntry === 'object') {
-            if (dayEntry.closed || dayEntry.isClosed) return res.json([]);
-            openStr = dayEntry.open || dayEntry.openTime;
-            closeStr = dayEntry.close || dayEntry.closeTime;
+            const dayObj = dayEntry as Record<string, unknown>;
+            if (dayObj.closed || dayObj.isClosed) return res.json([]);
+            openStr = dayObj.open as string | undefined || dayObj.openTime as string | undefined;
+            closeStr = dayObj.close as string | undefined || dayObj.closeTime as string | undefined;
           }
         }
 
@@ -1487,7 +1488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      if (order.userId !== (req as any).user.id) {
+      if (order.userId !== req.user!.id) {
         return res.status(403).json({ message: "You can only request refunds for your own orders" });
       }
 
@@ -1521,7 +1522,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             })
             .where(eq(payments.id, payment.id));
         }
-        await restoreCompletedOrderStock(tx, order, (req as any).user?.id ?? null);
+        await restoreCompletedOrderStock(tx, order, req.user?.id ?? null);
         await tx.update(newOrders)
           .set({ status: 'CANCELLED', updatedAt: new Date() })
           .where(eq(newOrders.id, orderId));
@@ -1577,7 +1578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // was approved (e.g. admin set disputeStatus=PENDING directly, bypassing the
         // customer request-refund path that normally handles the restore).
         if (order.status === 'COMPLETED') {
-          await restoreCompletedOrderStock(tx, order, (req as any).user?.id ?? null);
+          await restoreCompletedOrderStock(tx, order, req.user?.id ?? null);
         }
 
         await tx.update(newOrders)
@@ -1643,7 +1644,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const originalTotal = parseFloat(order.totalAmount || "0");
-      const alreadyRefunded = parseFloat((order as any).refundAmount || "0");
+      const alreadyRefunded = parseFloat(order.refundAmount || "0");
       const maxRefundable = originalTotal - alreadyRefunded;
 
       // Determine refund amount: either from selected items or custom override
@@ -1668,10 +1669,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Accumulate refund_items history
-      const existingRefundItems: any[] = Array.isArray((order as any).refundItems) ? (order as any).refundItems : [];
+      const existingRefundItems: any[] = Array.isArray(order.refundItems) ? order.refundItems : [];
       const newRefundEntry = {
         processedAt: new Date().toISOString(),
-        processedBy: (req as any).user?.id,
+        processedBy: req.user?.id,
         amount: refundAmt,
         reason: reason || null,
         items: refundLineItems,
@@ -2130,7 +2131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({
           isSelf: true,
           userId: targetUserId,
-          displayName: (targetUser as any).displayName || targetUser.fullName || targetUser.username,
+          displayName: targetUser.displayName || targetUser.fullName || targetUser.username,
           username: targetUser.username,
           avatar: targetUser.profilePicture || null,
           friendStatus: null,
@@ -2139,7 +2140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Enforce existing profile visibility rules before exposing any identity data
-      const visibility = (targetUser as any).profileVisibility as string | undefined;
+      const visibility = targetUser.profileVisibility as string | undefined;
       if (visibility === 'PRIVATE') {
         return res.status(403).json({ error: "This profile is private" });
       }
@@ -2154,7 +2155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json({
         isSelf: false,
         userId: targetUserId,
-        displayName: (targetUser as any).displayName || targetUser.fullName || targetUser.username,
+        displayName: targetUser.displayName || targetUser.fullName || targetUser.username,
         username: targetUser.username,
         avatar: targetUser.profilePicture || null,
         friendStatus: friendship?.status || null,
@@ -2314,9 +2315,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pricing = await getAdPricing();
       const rentalAccessRevenue = (rentalAccessCount[0]?.count ?? 0) * pricing.rentalAccess;
 
-      const bannerTotal = parseFloat(bannerRevenue[0]?.total ?? '0');
-      const dealTotal = parseFloat(dealRevenue[0]?.total ?? '0');
-      const tourTotal = parseFloat((tourListingRevenue as any).rows?.[0]?.total ?? '0');
+      const bannerTotal = parseFloat(String(bannerRevenue[0]?.total ?? '0'));
+      const dealTotal = parseFloat(String(dealRevenue[0]?.total ?? '0'));
+      const tourTotal = parseFloat(String(tourListingRevenue.rows?.[0]?.total ?? '0'));
       const totalAdRevenue = bannerTotal + dealTotal + rentalAccessRevenue + tourTotal;
 
       return res.json({
@@ -2813,7 +2814,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Hash and update password
       const hashedPassword = await hashPassword(newPassword);
-      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: false } as any);
+      await storage.updateUser(userId, { password: hashedPassword, passwordResetRequired: false });
 
       // Clear the verification code
       verificationCodes.delete(userId);
@@ -3292,7 +3293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               };
             })
         );
-        joinedChallenges = enrichedJoined.filter(Boolean) as any[];
+        joinedChallenges = enrichedJoined.filter(Boolean) as unknown[];
       }
 
       const shareBirthday = (profile as any).shareBirthday !== false;
@@ -3304,7 +3305,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         bannerImage: profile.bannerImage,
         bio: profile.bio,
         profileVisibility: profile.profileVisibility,
-        role: (profile as any).role,
+        role: profile.role,
         isOwner,
         favorites: favorites,
         wishlist: wishlist,
@@ -3524,7 +3525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(menuItemId)) return res.status(400).json({ message: "Invalid menu item ID" });
 
       // Verify the user owns the business that this menu item belongs to
-      const userRole = (req.user as any)?.role;
+      const userRole = req.user?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
         const itemToCheck = await storage.getMenuItem(menuItemId);
         if (!itemToCheck) return res.status(404).json({ message: "Menu item not found" });
@@ -3634,7 +3635,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const businessId = menuItemForSync?.businessId;
 
       // Verify the user owns the business that this menu item belongs to
-      const userRole = (req.user as any)?.role;
+      const userRole = req.user?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
         const businessForItem = await storage.getBusiness(menuItemForSync.businessId);
         const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -4513,14 +4514,14 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       }
 
       // Subscription / suspension visibility enforcement for non-admin users (shared helper — includes isActive check)
-      const isAdminUser = req.isAuthenticated() && ['ADMIN', 'SUPERADMIN'].includes((req.user as any)?.role || '');
+      const isAdminUser = req.isAuthenticated() && ['ADMIN', 'SUPERADMIN'].includes(req.user?.role || '');
       if (!isAdminUser && !isBusinessActive(business)) {
         return res.json({
           id: business.id,
           name: business.name,
           businessType: business.businessType,
-          logoUrl: (business as any).logoUrl || null,
-          imageUrl: (business as any).imageUrl || null,
+          logoUrl: business.logoUrl || null,
+          imageUrl: business.imageUrl || null,
           inactive: true,
         });
       }
@@ -4698,7 +4699,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
         logSuperadminBusinessEdit(req, id, business.name, 'SUPERADMIN_BUSINESS_EDIT', {
           changedFields: Object.keys(updateData),
-          before: Object.fromEntries(Object.keys(updateData).map(k => [k, (business as any)[k]])),
+          before: Object.fromEntries(Object.keys(updateData).map(k => [k, (business as Record<string, unknown>)[k]])),
           after: updateData,
         }).catch(() => {});
       }
@@ -4955,7 +4956,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
         logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_LOCATION_CREATE', {
           locationId: location.id,
-          locationName: (location as any).name,
+          locationName: location.name,
         }).catch(() => {});
       }
 
@@ -5022,7 +5023,7 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
       if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
         logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BUSINESS_LOCATION_DELETE', {
           locationId,
-          locationName: (existing as any).name,
+          locationName: existing.name,
         }).catch(() => {});
       }
 
@@ -5472,7 +5473,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         filePath: url,
         sizeInBytes: file.size,
         isActive: true,
-        title: (req.body as any)?.title || file.name,
+        title: (req.body as { title?: string })?.title || file.name,
       });
 
       if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
@@ -5671,15 +5672,15 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Also grant premium for active subscription (paid or free Pro tier)
         const biz = await storage.getBusiness(businessId);
         if (biz) {
-          const isFreeGrant = Boolean((biz as any).isFreeSubscription);
-          const proTier = (biz as any).subscriptionType === 'INBONAIRE_TEAMS';
+          const isFreeGrant = Boolean(biz.isFreeSubscription);
+          const proTier = biz.subscriptionType === 'INBONAIRE_TEAMS';
           const anyQualifyingTier = proTier ||
-            (biz as any).subscriptionType === 'BUSINESS_ACCOUNT' ||
-            (biz as any).subscriptionType === 'HAPPY_HOUR_CLUB';
+            biz.subscriptionType === 'BUSINESS_ACCOUNT' ||
+            biz.subscriptionType === 'HAPPY_HOUR_CLUB';
           // Paid active: qualifying tier, truly active (not a free-grant override)
-          const paidActive = !isFreeGrant && (biz as any).subscriptionStatus === 'active' && anyQualifyingTier;
+          const paidActive = !isFreeGrant && biz.subscriptionStatus === 'active' && anyQualifyingTier;
           // Free grant: only Pro tier qualifies — free Business does not
-          const freeUntil = (biz as any).freeSubscriptionUntil;
+          const freeUntil = biz.freeSubscriptionUntil;
           const freeActive = isFreeGrant && proTier &&
             (!freeUntil || new Date() < new Date(freeUntil));
           isPremium = paidActive || freeActive;
@@ -6714,7 +6715,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         filteredEvents = filteredEvents.filter(event => event.createdBy === createdByParam);
       }
 
-      const userId = (req as any).user?.id ?? (req as any).session?.userId;
+      const userId = req.user?.id ?? req.session?.userId;
       if (userId != null) {
         const attendeeRows = await db.select().from(eventAttendees).where(eq(eventAttendees.userId, userId));
         const attendingIds = new Set(attendeeRows.map(a => a.eventId));
@@ -8123,7 +8124,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const buyer = await storage.getUser(ticket.userId);
       const holderName = buyer
-        ? [(buyer as any).firstName, (buyer as any).lastName].filter(Boolean).join(' ') || buyer.username
+        ? buyer.fullName || buyer.username
         : 'Unknown';
 
       return res.json({
@@ -8380,7 +8381,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const enhanced = await Promise.all(refundRequests.map(async (t) => {
         const user = await storage.getUser(t.userId);
-        return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: (user as any).firstName || user.fullName?.split(' ')[0], lastName: (user as any).lastName || user.fullName?.split(' ').slice(1).join(' '), profileImageUrl: user.profilePicture } : null };
+        return { ...t, buyer: user ? { id: user.id, username: user.username, firstName: user.fullName?.split(' ')[0], lastName: user.fullName?.split(' ').slice(1).join(' '), profileImageUrl: user.profilePicture } : null };
       }));
 
       return res.json(enhanced);
@@ -9427,8 +9428,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Create a support ticket for admin review
       const ticketData = insertSupportTicketSchema.parse({
         userId: req.user!.id,
-        userName: (req.user as any).fullName || (req.user as any).username,
-        userEmail: (req.user as any).email || '',
+        userName: req.user?.fullName || req.user?.username,
+        userEmail: req.user?.email || '',
         subject: `Business Report: ${business.name} (${reason})`,
         category: 'GENERAL',
         message: `Business ID: ${businessId}\nBusiness Name: ${business.name}\nReason: ${reason}\n\nDetails: ${description || 'None provided'}`.slice(0, 490),
@@ -9803,7 +9804,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       return res.json({
         id: consumer.id,
-        displayName: (consumer as any).displayName || consumer.fullName || consumer.username,
+        displayName: consumer.displayName || consumer.fullName || consumer.username,
         profilePhoto: consumer.profilePicture || null,
         hasWallet: parseFloat(consumer.walletBalance?.toString() || '0') > 0
       });
@@ -9834,7 +9835,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           const user = await storage.getUser(p.userId);
           return {
             ...p,
-            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            displayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
             profilePhoto: user?.profilePicture || null
           };
         }));
@@ -9842,7 +9843,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         // Enrich items with who added them and item images
         const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
           const user = await storage.getUser(item.addedByUserId);
-          let itemImageUrl = (item as any).itemImageUrl || null;
+          let itemImageUrl = item.itemImageUrl || null;
           if (!itemImageUrl && item.menuItemId) {
             const menuItem = await storage.getMenuItem(item.menuItemId);
             itemImageUrl = menuItem?.imageUrl || null;
@@ -9850,10 +9851,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           return {
             ...item,
             addedAt: item.createdAt,
-            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            addedByDisplayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
             addedByProfilePhoto: user?.profilePicture || null,
             itemImageUrl,
-            size: (item as any).size || null,
+            size: item.size || null,
             specialInstructions: item.specialInstructions || null
           };
         }));
@@ -9893,14 +9894,14 @@ The image must be print-ready and commercially polished. Do not include any spel
           const user = await storage.getUser(p.userId);
           return {
             ...p,
-            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            displayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
             profilePhoto: user?.profilePicture || null
           };
         }));
 
         const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
           const user = await storage.getUser(item.addedByUserId);
-          let itemImageUrl = (item as any).itemImageUrl || null;
+          let itemImageUrl = item.itemImageUrl || null;
           if (!itemImageUrl && item.menuItemId) {
             const menuItem = await storage.getMenuItem(item.menuItemId);
             itemImageUrl = menuItem?.imageUrl || null;
@@ -9908,10 +9909,10 @@ The image must be print-ready and commercially polished. Do not include any spel
           return {
             ...item,
             addedAt: item.createdAt,
-            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            addedByDisplayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
             addedByProfilePhoto: user?.profilePicture || null,
             itemImageUrl,
-            size: (item as any).size || null,
+            size: item.size || null,
             specialInstructions: item.specialInstructions || null
           };
         }));
@@ -9956,7 +9957,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
         const user = await storage.getUser(item.addedByUserId);
-        let itemImageUrl = (item as any).itemImageUrl || null;
+        let itemImageUrl = item.itemImageUrl || null;
         if (!itemImageUrl && item.menuItemId) {
           const menuItem = await storage.getMenuItem(item.menuItemId);
           itemImageUrl = menuItem?.imageUrl || null;
@@ -9964,10 +9965,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return {
           ...item,
           addedAt: item.createdAt,
-          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          addedByDisplayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
           addedByProfilePhoto: user?.profilePicture || null,
           itemImageUrl,
-          size: (item as any).size || null,
+          size: item.size || null,
           specialInstructions: item.specialInstructions || null
         };
       }));
@@ -10027,7 +10028,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.updatePoolShare(poolId, {
-        status: 'SETTLED' as any,
+        status: 'SETTLED',
       });
 
       broadcastPoolUpdate(poolId, pool.poolCode, 'SETTLED', {
@@ -10066,7 +10067,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       const trimmed = customName.trim().slice(0, 100);
 
-      await storage.updatePoolShare(poolId, { customName: trimmed || null } as any);
+      await storage.updatePoolShare(poolId, { customName: trimmed || null });
 
       broadcastPoolUpdate(poolId, pool.poolCode, 'NAME_CHANGED', { customName: trimmed || null });
 
@@ -10137,7 +10138,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.updatePoolShare(poolId, {
-        status: 'ORDERING' as any,
+        status: 'ORDERING',
       });
 
       broadcastPoolUpdate(poolId, pool.poolCode, 'ORDERING', {
@@ -10212,7 +10213,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       await storage.updatePoolShare(poolId, {
-        status: 'CANCELLED' as any,
+        status: 'CANCELLED',
       });
 
       broadcastPoolUpdate(poolId, pool.poolCode, 'CANCELLED', {
@@ -10273,7 +10274,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const user = await storage.getUser(p.userId);
         return {
           ...p,
-          displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          displayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
           profilePhoto: user?.profilePicture || null
         };
       }));
@@ -10281,7 +10282,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
         const user = await storage.getUser(item.addedByUserId);
-        let itemImageUrl = (item as any).itemImageUrl || null;
+        let itemImageUrl = item.itemImageUrl || null;
         if (!itemImageUrl && item.menuItemId) {
           const menuItem = await storage.getMenuItem(item.menuItemId);
           itemImageUrl = menuItem?.imageUrl || null;
@@ -10289,10 +10290,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         return {
           ...item,
           addedAt: item.createdAt,
-          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          addedByDisplayName: user?.displayName || user?.fullName || user?.username || 'Unknown',
           addedByProfilePhoto: user?.profilePicture || null,
           itemImageUrl,
-          size: (item as any).size || null,
+          size: item.size || null,
           specialInstructions: item.specialInstructions || null
         };
       }));
@@ -10540,7 +10541,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       await storage.updatePoolShare(poolId, {
         collectedAmount: newCollected.toFixed(2),
-        ...(isFullyPaid ? { status: 'SETTLED' as any } : {})
+        ...(isFullyPaid ? { status: 'SETTLED' } : {})
       } as any);
 
       // Broadcast pool update to connected clients
@@ -10895,7 +10896,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             return res.status(400).json({ error: "This user is already in the pool" });
           }
           userId = consumer.id;
-          displayName = (consumer as any).displayName || consumer.fullName || consumer.username || displayName;
+          displayName = consumer.displayName || consumer.fullName || consumer.username || displayName;
         }
       }
 
@@ -10942,7 +10943,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           ...invite,
           pool,
           business,
-          inviterName: (inviter as any)?.displayName || inviter?.fullName || inviter?.username
+          inviterName: inviter?.displayName || inviter?.fullName || inviter?.username
         };
       }));
       
@@ -11057,7 +11058,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return {
           ...invite,
           event,
-          inviterName: (inviter as any)?.displayName || inviter?.fullName || inviter?.username,
+          inviterName: inviter?.displayName || inviter?.fullName || inviter?.username,
         };
       }));
 
@@ -11082,7 +11083,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         storage.getEvent(invite.eventId),
         storage.getUser(req.user!.id),
       ]);
-      const responderName = (responder as any)?.displayName || responder?.fullName || responder?.username || 'Someone';
+      const responderName = responder?.displayName || responder?.fullName || responder?.username || 'Someone';
       const eventTitle = event?.title || 'an event';
 
       if (accept) {
@@ -11107,7 +11108,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.createUserNotification({
           userId: invite.inviterId,
           senderName: responderName,
-          senderPhoto: (responder as any)?.profilePicture || null,
+          senderPhoto: responder?.profilePicture || null,
           type: 'event_invite_accepted',
           details: `${responderName} is coming to ${eventTitle}!`,
           icon: 'calendar-check',
@@ -11121,7 +11122,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         await storage.createUserNotification({
           userId: invite.inviterId,
           senderName: responderName,
-          senderPhoto: (responder as any)?.profilePicture || null,
+          senderPhoto: responder?.profilePicture || null,
           type: 'event_invite_declined',
           details: `${responderName} declined your invite to ${eventTitle}.`,
           icon: 'calendar-x',
@@ -11879,7 +11880,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (user.role === 'BUSINESS') {
         try {
           const userBiz = await storage.getBusinessByOwner(user.id);
-          if (userBiz && (userBiz as any).freeTourListingsUntil && new Date((userBiz as any).freeTourListingsUntil) > new Date()) {
+          if (userBiz && userBiz.freeTourListingsUntil && new Date(userBiz.freeTourListingsUntil) > new Date()) {
             return res.json({ skipPayment: true });
           }
         } catch {}
@@ -12323,7 +12324,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           username: decodedToken.name || decodedToken.email?.split('@')[0] || `user-${decodedToken.uid}`,
           fullName: decodedToken.name || null,
           profilePicture: decodedToken.picture || null,
-          authProvider: 'GOOGLE' as any,
+          authProvider: 'GOOGLE',
           authProviderId: decodedToken.uid,
           role: "CUSTOMER"
         });
@@ -12612,7 +12613,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!requestedBusinessId || isNaN(requestedBusinessId)) {
         return res.status(400).json({ error: 'businessId is required' });
       }
-      const userRole = (req.user as any)?.role;
+      const userRole = req.user?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
         const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
         const business = await storage.getBusiness(requestedBusinessId);
@@ -12647,7 +12648,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(itemId)) {
         return res.status(400).json({ error: 'Invalid item ID' });
       }
-      const userRole = (req.user as any)?.role;
+      const userRole = req.user?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
         let businessId: number | undefined;
         const businessAccount = await storage.getBusinessAccountByUserId(req.user!.id);
@@ -12687,7 +12688,7 @@ The image must be print-ready and commercially polished. Do not include any spel
               businessId: updatedBusinessId,
               quantity: delta,
               transactionType: 'ADJUSTMENT',
-              performedBy: (req as any).user?.id ?? null,
+              performedBy: req.user?.id ?? null,
               notes: delta > 0 ? 'Manual stock increase' : 'Manual stock decrease',
               reference: null,
               transactionDate: new Date(),
@@ -12844,7 +12845,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
+      const userRole = req.user?.role;
       if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
         const userBusinesses = await storage.getBusinessesByOwner(userId);
         const ownsBookingBusiness = userBusinesses.some((b: any) => b.id === booking.businessId);
@@ -12916,7 +12917,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ message: "Not authorized" });
       }
 
-      const startTime = booking.startTime || (booking as any).date;
+      const startTime = booking.startTime;
       if (!startTime) return res.status(400).json({ message: "Booking has no scheduled time" });
 
       const startMs = new Date(startTime).getTime();
@@ -13202,7 +13203,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       // Only business staff (owner, employee) or admins may update table status
-      const userRole = (req.user as any)?.role;
+      const userRole = req.user?.role;
       if (!['ADMIN', 'SUPERADMIN'].includes(userRole || '')) {
         const table = await storage.getFloorPlanTable(id);
         if (!table) return res.status(404).json({ message: "Table not found" });
@@ -13632,9 +13633,10 @@ The image must be print-ready and commercially polished. Do not include any spel
       await storage.deleteBusinessService(id);
       return res.status(204).send();
       // Clean up associated image from cloud storage (best-effort, after response)
-      if ((existing as any)?.imageUrl) {
-        deleteFirebaseStorageFile((existing as any).imageUrl).catch(() => {});
-        deleteObjectStorageFile((existing as any).imageUrl).catch(() => {});
+      if (existing?.imageUrl) {
+        const imgUrl = existing!.imageUrl!;
+        deleteFirebaseStorageFile(imgUrl).catch(() => {});
+        deleteObjectStorageFile(imgUrl).catch(() => {});
       }
     } catch (error) {
       logRouteError('Error deleting service', error, req);
@@ -13929,7 +13931,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const updated = await storage.updateBooking(bookingId, { status: 'CONFIRMED' as any });
+      const updated = await storage.updateBooking(bookingId, { status: 'CONFIRMED' });
       return res.json(updated);
     } catch (error) {
       logRouteError('Error confirming arrival', error, req);
@@ -13995,8 +13997,8 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const { status, priority, assignedTo } = req.query;
       let tickets;
-      if (typeof (storage as any).getAllSupportTickets === 'function') {
-        tickets = await (storage as any).getAllSupportTickets({
+      if (typeof storage.getAllSupportTickets === 'function') {
+        tickets = await storage.getAllSupportTickets({
           status: status as string,
           priority: priority as string,
           assignedTo: assignedTo ? parseInt(assignedTo as string) : undefined
@@ -14440,7 +14442,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const stockErrors: Array<{ name: string; itemId: any; code: string; available?: number; requested?: number }> = [];
       for (const item of items) {
         if (item.inventoryItemId) {
-          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId!);
           if (!invItem) {
             return res.status(400).json({ error: `Inventory item ${item.inventoryItemId} not found` });
           }
@@ -14519,7 +14521,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       for (const item of items) {
         if (item.inventoryItemId) {
-          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+          const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId!);
           if (invItem && invItem.ageRestricted) {
             if (!item.ageVerified) {
               return res.status(400).json({
@@ -14587,7 +14589,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             : parseFloat(product.price || '0') * item.quantity;
           subtotal += amt;
           // Always use authoritative taxCategory from DB for security; never trust client payload
-          if ((product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
+          if (product.taxCategory !== 'EXEMPT') taxableSubtotal += amt;
           continue;
         }
         const menuItem = await storage.getMenuItem(item.id);
@@ -14599,7 +14601,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             const amt = parseFloat(item.price) * item.quantity;
             subtotal += amt;
             // Use DB taxCategory if product found; default to TAXABLE for unknown/POS items
-            if (!product || (product as any).taxCategory !== 'EXEMPT') taxableSubtotal += amt;
+            if (!product || product.taxCategory !== 'EXEMPT') taxableSubtotal += amt;
             continue;
           }
           return res.status(400).json({ error: `Menu item ${item.id} not found` });
@@ -14607,7 +14609,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const menuItemAmt = parseFloat(menuItem.price.replace('$', '')) * item.quantity;
         subtotal += menuItemAmt;
         // Use authoritative taxCategory from DB for security
-        if ((menuItem as any).taxCategory !== 'EXEMPT') taxableSubtotal += menuItemAmt;
+        if (menuItem.taxCategory !== 'EXEMPT') taxableSubtotal += menuItemAmt;
       }
 
       // Enforce minimum order amount
@@ -14650,9 +14652,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const taxRateEnabled = (business as any)?.taxRateEnabled === true;
+      const taxRateEnabled = business?.taxRateEnabled === true;
       const businessTaxRate = taxRateEnabled && business?.taxRate ? parseFloat(business.taxRate) : 0;
-      const taxInclusive = taxRateEnabled && (business as any)?.taxInclusive === true;
+      const taxInclusive = taxRateEnabled && business?.taxInclusive === true;
       // Compute taxAmount before snapshot so we can capture the actual charged amount
       const taxAmountRaw = taxInclusive
         ? (businessTaxRate > 0 ? taxableSubtotal * businessTaxRate / (1 + businessTaxRate) : 0)
@@ -14661,7 +14663,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Include taxable/exempt subtotals in snapshot for accurate per-item analytics (not order-level approximation)
       const exemptSubtotal = Math.max(0, subtotal - taxableSubtotal);
       const taxSnapshot = taxRateEnabled && businessTaxRate > 0
-        ? { name: (business as any)?.taxLabel || 'Tax', rate: businessTaxRate, amount: taxAmount, taxableSubtotal: Math.round(taxableSubtotal * 100) / 100, exemptSubtotal: Math.round(exemptSubtotal * 100) / 100 }
+        ? { name: business?.taxLabel || 'Tax', rate: businessTaxRate, amount: taxAmount, taxableSubtotal: Math.round(taxableSubtotal * 100) / 100, exemptSubtotal: Math.round(exemptSubtotal * 100) / 100 }
         : null;
       const deliveryFee = serviceType === 'DELIVERY' ? (parseFloat(business?.deliveryFee || '0')) : 0;
 
@@ -14799,8 +14801,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (paymentMethod === 'wallet' && posCustomerId && orderType === 'SERVICE') {
         const customerIdNum = parseInt(posCustomerId as string);
         if (!isNaN(customerIdNum)) {
-          const actorRole = (req.user as any)?.role;
-          const isPrivilegedActor = ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(actorRole);
+          const actorRole = req.user?.role;
+          const isPrivilegedActor = actorRole ? ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(actorRole) : false;
           if (isPrivilegedActor) {
             // SUPERADMIN may debit any customer; others must be staff/owner of the specific business
             if (actorRole === 'SUPERADMIN') {
@@ -14868,7 +14870,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             status: (() => {
               if (!requestedStatus) return 'PENDING';
               if (requestedStatus === 'COMPLETED') {
-                const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any).role));
+                const isBusinessActor = !!(req.user && req.user?.role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user?.role));
                 return isBusinessActor ? 'COMPLETED' : 'PENDING';
               }
               return requestedStatus;
@@ -14958,7 +14960,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           status: (() => {
             if (!requestedStatus) return 'PENDING';
             if (requestedStatus === 'COMPLETED') {
-              const isBusinessActor = !!(req.user && (req.user as any).role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes((req.user as any).role));
+              const isBusinessActor = !!(req.user && req.user?.role && ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user?.role));
               return isBusinessActor ? 'COMPLETED' : 'PENDING';
             }
             return requestedStatus;
@@ -15018,13 +15020,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
       
       const orderStatus = order.status || 'PENDING';
-      const posActorId: number | null = (req as any).user?.id ?? null;
+      const posActorId: number | null = req.user?.id ?? null;
       const posOrderRef = `Order #${order.orderNumber || order.id}`;
       if (orderStatus === 'COMPLETED') {
         for (const item of items) {
           if (item.inventoryItemId) {
             try {
-              const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+              const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId!);
               if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
                 const qty = item.quantity || 1;
                 const newStock = Math.max(0, (invItem.currentStock || 0) - qty);
@@ -15362,7 +15364,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const groupBusiness = await storage.getBusiness(mainOrder.businessId);
-      const groupTaxRateEnabled = (groupBusiness as any)?.taxRateEnabled === true;
+      const groupTaxRateEnabled = groupBusiness?.taxRateEnabled === true;
       const groupTaxRate = groupTaxRateEnabled && groupBusiness?.taxRate ? parseFloat(groupBusiness.taxRate) : 0;
       const taxAmount = subtotal * groupTaxRate;
       const groupServiceFee = calculateConsumerServiceFee(subtotal);
@@ -15501,12 +15503,12 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!order) return res.status(404).json({ error: 'Order not found' });
 
       const isOwner = order.userId === req.user!.id;
-      const isSuperAdmin = (req.user as any)?.role === 'SUPERADMIN';
+      const isSuperAdmin = req.user?.role === 'SUPERADMIN';
       if (!isOwner && !isSuperAdmin) return res.status(403).json({ error: 'Access denied' });
 
-      const business = await storage.getBusiness((order as any).businessId);
+      const business = await storage.getBusiness(order.businessId);
 
-      const items = ((order as any).items || []).map((item: any) => ({
+      const items = (order.items as unknown[] || []).map((item: any) => ({
         name: item.name || 'Item',
         quantity: item.quantity || 1,
         price: parseFloat(item.price || '0'),
@@ -15515,40 +15517,40 @@ The image must be print-ready and commercially polished. Do not include any spel
         modifiers: item.modifiers || [],
       }));
 
-      const subtotal    = parseFloat((order as any).subtotal || '0');
-      const taxAmount   = parseFloat((order as any).taxAmount || '0');
-      const deliveryFee = parseFloat((order as any).deliveryFee || '0');
-      const transactionFee = parseFloat((order as any).transactionFee || '0');
-      const tipAmount   = parseFloat((order as any).tipAmount || '0');
-      const totalAmount = parseFloat((order as any).totalAmount || '0');
-      const refundAmount = parseFloat((order as any).refundAmount || '0');
+      const subtotal    = parseFloat(order.subtotal || '0');
+      const taxAmount   = parseFloat(order.taxAmount || '0');
+      const deliveryFee = parseFloat(order.deliveryFee || '0');
+      const transactionFee = parseFloat(order.transactionFee || '0');
+      const tipAmount   = parseFloat(order.tipAmount || '0');
+      const totalAmount = parseFloat(order.totalAmount || '0');
+      const refundAmount = parseFloat(order.refundAmount || '0');
 
       // Derive discount: any positive gap between item subtotal + fees and the charged total
       const expectedTotal = subtotal + taxAmount + deliveryFee + transactionFee + tipAmount;
       const discountAmount = Math.max(0, parseFloat((expectedTotal - totalAmount).toFixed(2)));
-      const promoCode: string | null = (order as any).promoCode || null;
+      const promoCode: string | null = null; // promoCode not in newOrders schema
 
       return res.json({
         orderId: order.id,
-        orderNumber: (order as any).orderNumber || `#${orderId}`,
-        status: (order as any).status,
-        serviceType: (order as any).serviceType,
-        paymentMethod: (order as any).paymentMethod || 'inwallet',
-        paymentStatus: (order as any).paymentStatus,
-        createdAt: (order as any).createdAt,
-        specialInstructions: (order as any).specialInstructions || null,
-        deliveryAddress: (order as any).deliveryAddress || null,
+        orderNumber: order.orderNumber || `#${orderId}`,
+        status: order.status,
+        serviceType: order.serviceType,
+        paymentMethod: order.paymentMethod || 'inwallet',
+        paymentStatus: order.paymentStatus,
+        createdAt: order.createdAt,
+        specialInstructions: order.specialInstructions || null,
+        deliveryAddress: order.deliveryAddress || null,
         business: {
           id: business?.id,
           name: business?.name || 'Business',
-          logoUrl: (business as any)?.logoUrl || null,
-          address: (business as any)?.address || null,
-          phone: (business as any)?.phone || null,
+          logoUrl: business?.logoUrl || null,
+          address: business?.address || null,
+          phone: business?.phone || null,
         },
         items,
         subtotal,
         taxAmount,
-        taxSnapshot: (order as any).taxSnapshot || null,
+        taxSnapshot: order.taxSnapshot || null,
         deliveryFee,
         transactionFee,
         tipAmount,
@@ -16056,7 +16058,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     const sellerMap = new Map(sellers.map(s => [s.id, s]));
     return items.map(item => ({
       ...item,
-      seller: sellerMap.get((item as any).userId) || null,
+      seller: sellerMap.get(item.userId as number) || null,
     }));
   }
 
@@ -16087,9 +16089,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       const expirePromises: Promise<any>[] = [];
       for (const item of items) {
         if (item.status === 'SOLD') {
-          const soldAt = (item as any).soldAt ? new Date((item as any).soldAt).getTime() : (item.updatedAt ? new Date(item.updatedAt).getTime() : 0);
+          const soldAt = item.soldAt ? new Date(item.soldAt).getTime() : (item.updatedAt ? new Date(item.updatedAt).getTime() : 0);
           if (now - soldAt >= FIVE_DAYS_MS) {
-            expirePromises.push(storage.updateTradingItem(item.id, { status: 'EXPIRED' } as any).catch(() => null));
+            expirePromises.push(storage.updateTradingItem(Number((item as any).id), { status: 'EXPIRED' }).catch(() => null));
           }
         }
       }
@@ -16310,7 +16312,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!item) {
         return res.status(404).json({ error: 'Trading item not found' });
       }
-      if ((item as any).userId === buyerUserId) {
+      if (item.userId === buyerUserId) {
         return res.status(400).json({ error: 'Cannot express interest in your own listing' });
       }
       if (item.status !== 'ACTIVE') {
@@ -16328,17 +16330,17 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const newMessage = await storage.createMessage({
         senderId: buyerUserId,
-        recipientId: (item as any).userId,
+        recipientId: item.userId,
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
         metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_INTEREST' }
       });
 
-      await ensureTradingConversation(buyerUserId, (item as any).userId, newMessage.id);
+      await ensureTradingConversation(buyerUserId, item.userId, newMessage.id);
 
       await storage.createUserNotification({
-        userId: (item as any).userId,
+        userId: item.userId,
         senderName: buyerName,
         type: 'social',
         details: `${buyerName} is interested in "${item.title}"`,
@@ -16348,7 +16350,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       sendNewMessageNotification(
-        (item as any).userId,
+        item.userId,
         buyerName,
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
@@ -16367,7 +16369,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       } catch { /* Firestore optional */ }
 
-      return res.json({ success: true, conversationStarted: true, recipientId: (item as any).userId });
+      return res.json({ success: true, conversationStarted: true, recipientId: item.userId });
     } catch (error) {
       logRouteError('Error expressing interest', error, req);
       return res.status(500).json({ error: 'Failed to express interest' });
@@ -16382,7 +16384,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const item = await storage.getTradingItem(id);
 
       if (!item) return res.status(404).json({ error: 'Trading item not found' });
-      if ((item as any).userId === buyerUserId) return res.status(400).json({ error: 'Cannot buy your own listing' });
+      if (item.userId === buyerUserId) return res.status(400).json({ error: 'Cannot buy your own listing' });
       if (item.status !== 'ACTIVE') return res.status(400).json({ error: 'Item is not available for purchase' });
       if (item.isFree) return res.status(400).json({ error: 'Free items cannot be purchased with wallet — use interest instead' });
 
@@ -16450,17 +16452,17 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const buyMsg = await storage.createMessage({
         senderId: buyerUserId,
-        recipientId: (item as any).userId,
+        recipientId: item.userId,
         content: autoMessage,
         messageType: 'TEXT',
         isRead: false,
         metadata: { tradingItemId: id, tradingItemTitle: item.title, tradingItemPrice: priceText, tradingItemImage: listingImage, type: 'TRADING_BUY' }
       });
 
-      await ensureTradingConversation(buyerUserId, (item as any).userId, buyMsg.id);
+      await ensureTradingConversation(buyerUserId, item.userId, buyMsg.id);
 
       await storage.createUserNotification({
-        userId: (item as any).userId,
+        userId: item.userId,
         senderName: result.buyerName,
         type: 'payment',
         details: `${result.buyerName} committed to buy "${item.title}" for ${priceText}. Funds are in escrow.`,
@@ -16470,13 +16472,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       sendNewMessageNotification(
-        (item as any).userId,
+        item.userId,
         result.buyerName,
         autoMessage.substring(0, 100),
         `/chat?userId=${buyerUserId}`
       ).catch(err => logger.error('Failed to send trading purchase push:', err));
 
-      return res.json({ success: true, holdId: result.holdId, status: 'RESERVED', sellerId: (item as any).userId });
+      return res.json({ success: true, holdId: result.holdId, status: 'RESERVED', sellerId: item.userId });
     } catch (error: unknown) {
       if (error instanceof Error) {
         if (error.message === 'ITEM_NOT_AVAILABLE') return res.status(409).json({ error: 'Item was already reserved by another buyer' });
@@ -16713,7 +16715,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const item = await storage.getTradingItem(id);
       if (!item) return res.status(404).json({ error: 'Trading item not found' });
 
-      const seller = await storage.getUser((item as any).userId);
+      const seller = await storage.getUser(item.userId);
       if (!seller) return res.status(404).json({ error: 'Seller not found' });
 
       return res.json({
@@ -17271,8 +17273,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           return {
             ...booking,
             serviceName: service?.name || 'Unknown Service',
-            customerName: (booking as any).customerName || 'Walk-in',
-            customerPhone: (booking as any).customerPhone || '',
+            customerName: booking.fullName || 'Walk-in',
+            customerPhone: booking.phone || '',
             date: format(new Date(booking.startTime), 'yyyy-MM-dd'),
             time: format(new Date(booking.startTime), 'HH:mm'),
           };
@@ -17493,7 +17495,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             participationId: p.id,
             title: challenge.title,
             description: challenge.description,
-            rules: (challenge as any).rules ?? null,
+            rules: challenge.rules ?? null,
             imageUrl: challenge.imageUrl ?? null,
             type: challenge.type,
             challengeStatus: challenge.status,
@@ -17510,7 +17512,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             completedSteps: completedCount,
             totalSteps,
             joinedAt: p.createdAt,
-            completedAt: (p as any).completedAt ?? null,
+            completedAt: p.completedAt ?? null,
           };
         }));
 
@@ -17994,8 +17996,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       );
 
       for (const msg of conversationMessages) {
-        const existingMeta = (msg.metadata as any) || {};
-        const deletedBy: number[] = existingMeta.deletedBy || [];
+        const existingMeta = (msg.metadata as Record<string, unknown>) || {};
+        const deletedBy: number[] = (existingMeta.deletedBy as number[]) || [];
         if (!deletedBy.includes(userId)) {
           deletedBy.push(userId);
         }
@@ -18997,7 +18999,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const file = (req.files as any).profilePicture as any;
+      const file = (req.files as any).profilePicture;
       
       // Validate file type
       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -19738,7 +19740,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ error: 'Invalid business ID' });
         }
         const userId = req.user!.id;
-        const userRole = (req.user as any).role;
+        const userRole = req.user?.role;
         if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
           const biz = await storage.getBusinessByOwnerId(userId);
           const isOwner = biz && biz.id === businessId;
@@ -19839,7 +19841,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ error: 'Invalid parameters' });
         }
         // Ownership check: admins/superadmins see all; others must own or work for the business
-        const userRole = (req.user as any)?.role;
+        const userRole = req.user?.role;
         if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
           const userId = req.user!.id;
           const ownedBiz = await storage.getBusinessByOwnerId(userId);
@@ -19879,7 +19881,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           return res.status(400).json({ error: 'Invalid parameters' });
         }
         const userId = req.user!.id;
-        const userRole = (req.user as any).role;
+        const userRole = req.user?.role;
         if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
           const biz = await storage.getBusinessByOwnerId(userId);
           const isOwner = biz && biz.id === businessId;
@@ -20794,16 +20796,16 @@ The image must be print-ready and commercially polished. Do not include any spel
       const perEventMap: Record<number, { eventId: number; eventTitle: string; eventDate: string; ticketsSold: number; totalFees: number }> = {};
       allFeeTransactions.forEach(ft => {
         if (!perEventMap[ft.eventId]) {
-          const ev = eventMap.get(ft.eventId) as any;
+          const ev = eventMap.get(ft.eventId) as Record<string, unknown> | undefined;
           perEventMap[ft.eventId] = {
             eventId: ft.eventId,
-            eventTitle: ev?.title || `Event #${ft.eventId}`,
-            eventDate: ev?.startDate ? new Date(ev.startDate).toISOString().split('T')[0] : '',
+            eventTitle: (ev?.title as string) || `Event #${ft.eventId}`,
+            eventDate: ev?.startDate ? new Date(ev.startDate as string).toISOString().split('T')[0] : '',
             ticketsSold: 0,
             totalFees: 0,
           };
         }
-        perEventMap[ft.eventId].ticketsSold += ft.quantity;
+        perEventMap[ft.eventId].ticketsSold += Number(ft.quantity);
         perEventMap[ft.eventId].totalFees += parseFloat(String(ft.feeTotal));
       });
 
@@ -20945,7 +20947,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (po.businessId !== businessId) return res.status(403).json({ error: 'Access denied' });
       const items = await storage.getPurchaseOrderItems(poId);
       const enrichedItems = await Promise.all(items.map(async (item: any) => {
-        const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId);
+        const invItem = await storage.getInventoryItem(businessId, item.inventoryItemId!);
         return { ...item, itemName: invItem?.name || `Item #${item.inventoryItemId}` };
       }));
       return res.json({ ...po, items: enrichedItems });
@@ -20996,14 +20998,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Log PO_RECEIPT stock changes (fire-and-forget; don't fail the response)
       try {
         const actorId: number | null = req.user?.id ?? null;
-        const poRef = `PO #${(po as any).orderNumber || poId}`;
+        const poRef = `PO #${po.poNumber || poId}`;
         for (const ri of receivedItems) {
-          const before = beforeMap.get(ri.itemId) as any;
+          const before = beforeMap.get(ri.itemId) as Record<string, unknown> | undefined;
           if (!before) continue;
-          const delta = ri.receivedQty - (before.receivedQuantity || 0);
+          const delta = ri.receivedQty - Number(before.receivedQuantity || 0);
           if (delta > 0 && before.inventoryItemId) {
             await db.insert(inventoryTransactions).values({
-              itemId: before.inventoryItemId,
+              itemId: before.inventoryItemId as number,
               businessId: po.businessId,
               quantity: delta,
               transactionType: 'PO_RECEIPT',
@@ -21021,13 +21023,13 @@ The image must be print-ready and commercially polished. Do not include any spel
       // Sync linked menu item stock for each received inventory item (fire-and-forget)
       try {
         for (const ri of receivedItems) {
-          const before = beforeMap.get(ri.itemId) as any;
+          const before = beforeMap.get(ri.itemId) as Record<string, unknown> | undefined;
           if (!before?.inventoryItemId) continue;
-          const delta = ri.receivedQty - (before.receivedQuantity || 0);
+          const delta = ri.receivedQty - Number(before.receivedQuantity || 0);
           if (delta > 0) {
-            const invItem = await storage.getInventoryItem(po.businessId, before.inventoryItemId);
+            const invItem = await storage.getInventoryItem(po.businessId, Number(before.inventoryItemId));
             if (invItem) {
-              await storage.syncMenuItemsFromInventory(before.inventoryItemId, invItem.currentStock || 0);
+              await storage.syncMenuItemsFromInventory(Number(before.inventoryItemId), invItem.currentStock || 0);
             }
           }
         }
@@ -21076,7 +21078,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
+      const userRole = req.user?.role;
       if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
         return res.json({ posRole: 'OWNER', isOwner: true });
       }
@@ -21125,7 +21127,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       for (const s of staffMembers) {
         const alreadyMerged = s.linkedEmployeeId
           ? merged.some(m => m.id === s.linkedEmployeeId)
-          : merged.some(m => m.user?.id === (s as any).userId || m.user?.id === (s as any).user_id);
+          : merged.some(m => m.user?.id === (s as Record<string, unknown>).userId || m.user?.id === (s as Record<string, unknown>).user_id);
         if (!alreadyMerged) {
           merged.push({
             ...s,
@@ -21177,7 +21179,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             linkedEmployeeId: employee.id,
             name: user.fullName || user.displayName || user.username || position || 'Team Member',
             email: user.email || null,
-            phone: (user as any).phoneNumber || (user as any).phone || null,
+            phone: user.phoneNumber || user.phoneNumber || null,
             profilePhoto: user.profilePicture || null,
             services: null,
             isActive: true,
@@ -21247,7 +21249,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
+      const userRole = req.user?.role;
       let hasAccess = false;
       if (['ADMIN', 'SUPERADMIN'].includes(userRole)) {
         hasAccess = true;
@@ -21385,7 +21387,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Verify requester is owner, admin, or active employee of this business
       const requesterId = req.user!.id;
-      const requesterRole = (req.user as any).role;
+      const requesterRole = req.user?.role;
       const isAdminReq = ['ADMIN', 'SUPERADMIN'].includes(requesterRole);
       if (!isAdminReq) {
         const bizAcct = await storage.getBusinessAccountByBusinessId(businessId);
@@ -21442,7 +21444,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
       const bizAccount = await storage.getBusinessAccountByBusinessId(businessId);
       const isOwner = bizAccount?.userId === userId;
-      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes((req.user as any).role);
+      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(req.user?.role);
       if (!isOwner && !isAdmin) {
         const [requestorEmp] = await db.select().from(businessEmployees)
           .where(and(eq(businessEmployees.businessId, businessId), eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
@@ -21480,7 +21482,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
-      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      const denied = await assertBusinessAccess(businessId, userId, req.user?.role);
       if (denied) return res.status(403).json({ error: denied });
       // Close any stale open shifts for this user first
       await db.update(posShifts)
@@ -21505,7 +21507,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
-      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      const denied = await assertBusinessAccess(businessId, userId, req.user?.role);
       if (denied) return res.status(403).json({ error: denied });
       const { shiftId } = req.body;
       const whereClause = shiftId
@@ -21529,7 +21531,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     try {
       const businessId = Number(req.params.businessId as string);
       const userId = req.user!.id;
-      const denied = await assertBusinessAccess(businessId, userId, (req.user as any).role);
+      const denied = await assertBusinessAccess(businessId, userId, req.user?.role);
       if (denied) return res.status(403).json({ error: denied });
       const [shift] = await db.select().from(posShifts)
         .where(and(eq(posShifts.businessId, businessId), eq(posShifts.openedByUserId, userId), eq(posShifts.status, 'OPEN')))
@@ -21769,7 +21771,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
+      const userRole = req.user?.role;
       if (userRole !== 'ADMIN' && userRole !== 'SUPERADMIN') {
         const userBusinesses = await storage.getBusinessesByOwner(userId);
         const ownsBookingBusiness = userBusinesses.some((b: any) => b.id === existingBooking.businessId);
@@ -21810,7 +21812,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             // Use itemType field if available, otherwise fallback to category name check
             // Only MEAL and APPETIZER types are budget eligible (exclude DRINK, DESSERT, SIDE)
             let isMeal = true;
-            const itemType = (item as any).itemType;
+            const itemType = item.itemType;
             if (itemType) {
               isMeal = itemType === 'MEAL' || itemType === 'APPETIZER';
             } else {
@@ -21832,7 +21834,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const mealItems = budgetItems.filter(item => {
         if (!item.isMeal || !item.business || item.business.businessType !== 'RESTAURANT') return false;
         if (priceFloor > 0) {
-          const itemPrice = parseFloat(String((item as any).price)) || 0;
+          const itemPrice = parseFloat(String(item.price)) || 0;
           if (itemPrice < priceFloor) return false;
         }
         return true;
@@ -21869,7 +21871,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const filtered = budgetProducts.filter((p): p is NonNullable<typeof p> => {
         if (!p) return false;
         if (priceFloor > 0) {
-          const price = parseFloat(String((p as any).price)) || 0;
+          const price = parseFloat(String(p.price)) || 0;
           if (price < priceFloor) return false;
         }
         return true;
@@ -21947,8 +21949,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           // Filter by sub-tab (sub-category group) if provided
           if (subType && subTypeToSubCategories[subType]) {
             const validSubs = subTypeToSubCategories[subType];
-            const svc = service as any;
-            const sub = (svc.subCategory || svc.categoryValue || '').toUpperCase();
+            const svc = service;
+            const sub = ((svc as any).subCategory || (svc as any).categoryValue || '').toUpperCase();
             if (!validSubs.includes(sub)) return false;
           }
 
@@ -21975,8 +21977,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         })
         .map((service) => {
           // Resolve numeric range for response (so the frontend card display works)
-          let resolvedMin = (service as any).priceRangeMin != null ? Number((service as any).priceRangeMin) : null;
-          let resolvedMax = (service as any).priceRangeMax != null ? Number((service as any).priceRangeMax) : null;
+          const svcAny = service as any;
+          let resolvedMin = svcAny.priceRangeMin != null ? Number(svcAny.priceRangeMin) : null;
+          let resolvedMax = svcAny.priceRangeMax != null ? Number(svcAny.priceRangeMax) : null;
           if ((resolvedMin === null || isNaN(resolvedMin)) && (resolvedMax === null || isNaN(resolvedMax))) {
             const enumRange = enumToRange((service as any).priceRange);
             if (enumRange) { resolvedMin = enumRange.min; resolvedMax = enumRange.max; }
@@ -22567,7 +22570,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         availableBalance: availableBalance || 0,
         heldAmount,
         activeHolds,
-        hasAutoTopUp: !!(user as any)?.autoTopUpEnabled
+        hasAutoTopUp: !!user?.autoTopUpEnabled
       });
     } catch (error) {
       logRouteError('Get wallet balance error', error, req);
@@ -22948,8 +22951,8 @@ The image must be print-ready and commercially polished. Do not include any spel
           });
           return res.status(401).json({ error: 'Missing signature' });
         }
-        const rawBody = (req as any).rawBody || JSON.stringify(req.body);
-        if (!verifySentooSignature(rawBody, signature, webhookSecret)) {
+        const rawBody = (req as Express.Request & { rawBody?: Buffer | string }).rawBody || JSON.stringify(req.body);
+        if (!verifySentooSignature(String(rawBody), signature, webhookSecret)) {
           logSecurityEvent('Sentoo webhook rejected: invalid HMAC signature', {
             ip: req.ip,
             userAgent: req.headers['user-agent'],
@@ -23072,7 +23075,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const rawBodyForHash = (req as any).rawBody || JSON.stringify(req.body);
+      const rawBodyForHash = (req as Express.Request & { rawBody?: Buffer | string }).rawBody || JSON.stringify(req.body);
       logSecurityEvent('payment.webhook_processed', {
         event: 'PAYMENT_WEBHOOK_PROCESSED',
         provider: 'sentoo',
@@ -23118,8 +23121,8 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(401).json({ error: 'Missing signature' });
       }
 
-      const rawBody = (req as any).rawBody || JSON.stringify(req.body);
-      if (!verifyCxpayWebhookSignature(rawBody, signature, webhookSecret)) {
+      const rawBody = (req as Express.Request & { rawBody?: Buffer | string }).rawBody || JSON.stringify(req.body);
+      if (!verifyCxpayWebhookSignature(String(rawBody), signature, webhookSecret)) {
         logSecurityEvent('CXPay webhook rejected: invalid HMAC signature', {
           ip: req.ip,
           userAgent: req.headers['user-agent'],
@@ -23220,7 +23223,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         }
       }
 
-      const rawBodyForHashCx = (req as any).rawBody || JSON.stringify(req.body);
+      const rawBodyForHashCx = (req as Express.Request & { rawBody?: Buffer | string }).rawBody || JSON.stringify(req.body);
       logSecurityEvent('payment.webhook_processed', {
         event: 'PAYMENT_WEBHOOK_PROCESSED',
         provider: 'cxpay',
@@ -23413,7 +23416,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         const bizId = Number(businessId);
         const bizAccount = await storage.getBusinessAccountByBusinessId(bizId);
         const userId = req.user!.id;
-        const userRole = (req.user as any).role;
+        const userRole = req.user?.role;
         const isOwner = bizAccount?.userId === userId;
         const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(userRole);
         if (!isOwner && !isAdmin) {
@@ -23467,7 +23470,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const userId = req.user!.id;
       const bizAccount = await storage.getBusinessAccountByBusinessId(order.businessId!);
       const isOwner = bizAccount?.userId === userId;
-      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes((req.user as any).role);
+      const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(req.user?.role);
       let isEmployee = false;
       if (!isOwner && !isAdmin) {
         const [emp] = await db.select().from(businessEmployees)
@@ -23513,10 +23516,10 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       // Award loyalty points on POS completion
       try {
-        if (updated && (updated as any).userId && (updated as any).businessId) {
-          const orderTotal = parseFloat(String((updated as any).totalAmount || '0'));
+        if (updated && updated.userId && updated.businessId) {
+          const orderTotal = parseFloat(String(updated.totalAmount || '0'));
           if (orderTotal > 0) {
-            await storage.awardLoyaltyPoints((updated as any).userId, (updated as any).businessId, orderTotal);
+            await storage.awardLoyaltyPoints(updated.userId, updated.businessId, orderTotal);
           }
         }
       } catch (loyaltyErr) {
@@ -24121,7 +24124,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       let isBusinessOwner = false;
       if (currentOrder.businessId) {
         const business = await storage.getBusiness(currentOrder.businessId);
-        if (business && (business as any).ownerId === userId) {
+        if (business && business.ownerId === userId) {
           isBusinessOwner = true;
         } else {
           const businessAccount = await storage.getBusinessAccountByUserId(userId);
@@ -24149,8 +24152,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       // For cancellation/rejection of paid orders, handle status update + refund atomically
       let updatedOrder: any;
       const isCancellation = (status === 'CANCELLED' || status === 'REJECTED') && previousStatus !== 'CANCELLED' && previousStatus !== 'REJECTED';
-      const orderPaymentMethod = (currentOrder as any).paymentMethod;
-      const orderPaymentStatus = (currentOrder as any).paymentStatus;
+      const orderPaymentMethod = currentOrder.paymentMethod;
+      const orderPaymentStatus = currentOrder.paymentStatus;
       const isPaidOrder = orderPaymentStatus === 'PAID';
       const refundAmount = parseFloat(String(currentOrder.totalAmount || '0'));
 
@@ -24167,7 +24170,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             // Restore stock inside the same transaction
             if (previousStatus === 'COMPLETED') {
               // Full restore: inventory_items.currentStock + menu_items.availableQuantity
-              await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
+              await restoreCompletedOrderStock(tx, currentOrder, req.user?.id ?? null);
             } else {
               // Partial restore: only menu_items.availableQuantity (inventory stock not yet deducted)
               await restoreMenuStockForOrder(tx, currentOrder);
@@ -24225,7 +24228,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
             // Restore stock inside the same transaction
             if (previousStatus === 'COMPLETED') {
-              await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
+              await restoreCompletedOrderStock(tx, currentOrder, req.user?.id ?? null);
             } else {
               await restoreMenuStockForOrder(tx, currentOrder);
             }
@@ -24245,7 +24248,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           // and full inventory+menu stock if the order reached COMPLETED before cancellation.
           if ((status === 'CANCELLED' || status === 'REJECTED')) {
             if (previousStatus === 'COMPLETED') {
-              await restoreCompletedOrderStock(tx, currentOrder, (req as any).user?.id ?? null);
+              await restoreCompletedOrderStock(tx, currentOrder, req.user?.id ?? null);
             } else {
               // Only menu_items.availableQuantity — inventory stock is never deducted for non-COMPLETED orders
               await restoreMenuStockForOrder(tx, currentOrder);
@@ -24256,14 +24259,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && currentOrder.businessId) {
-        const orderItemsJson = (currentOrder as any).items;
-        const actorId: number | null = (req as any).user?.id ?? null;
+        const orderItemsJson = currentOrder.items as unknown[];
+        const actorId: number | null = req.user?.id ?? null;
         const orderRef = `Order #${currentOrder.orderNumber || orderId}`;
         if (Array.isArray(orderItemsJson)) {
-          for (const item of orderItemsJson) {
+          for (const item of orderItemsJson as any[]) {
             if (item.inventoryItemId) {
               try {
-                const invItem = await storage.getInventoryItem(currentOrder.businessId, item.inventoryItemId);
+                const invItem = await storage.getInventoryItem(currentOrder.businessId ?? 0, Number(item.inventoryItemId));
                 if (invItem && invItem.currentStock !== null && invItem.currentStock !== undefined) {
                   const qty = item.quantity || 1;
                   const newStock = Math.max(0, (invItem.currentStock || 0) - qty);
@@ -24304,21 +24307,21 @@ The image must be print-ready and commercially polished. Do not include any spel
           if (customer?.email) {
             const biz = updatedOrder.businessId ? await storage.getBusiness(updatedOrder.businessId) : null;
             const bizName = biz?.name || 'Business';
-            const bizLogoUrl = (biz as any)?.logoUrl || null;
+            const bizLogoUrl = biz?.logoUrl || null;
             const customerName = customer.fullName || customer.username || 'Customer';
             sendOrderReceiptEmail(customer.email, {
               id: updatedOrder.id,
-              orderNumber: (updatedOrder as any).orderNumber || `ORD-${updatedOrder.id}`,
-              totalAmount: (updatedOrder as any).totalAmount || '0',
-              subtotal: (updatedOrder as any).subtotal || '0',
-              taxAmount: (updatedOrder as any).taxAmount,
-              deliveryFee: (updatedOrder as any).deliveryFee,
-              transactionFee: (updatedOrder as any).transactionFee,
-              tipAmount: (updatedOrder as any).tipAmount,
-              items: (updatedOrder as any).items || [],
-              paymentMethod: (updatedOrder as any).paymentMethod,
-              serviceType: (updatedOrder as any).serviceType,
-              createdAt: (updatedOrder as any).createdAt,
+              orderNumber: updatedOrder.orderNumber || `ORD-${updatedOrder.id}`,
+              totalAmount: updatedOrder.totalAmount || '0',
+              subtotal: updatedOrder.subtotal || '0',
+              taxAmount: updatedOrder.taxAmount,
+              deliveryFee: updatedOrder.deliveryFee,
+              transactionFee: updatedOrder.transactionFee,
+              tipAmount: updatedOrder.tipAmount,
+              items: updatedOrder.items as unknown[] || [],
+              paymentMethod: updatedOrder.paymentMethod,
+              serviceType: updatedOrder.serviceType,
+              createdAt: updatedOrder.createdAt,
             }, bizName, customerName, bizLogoUrl).catch(emailErr => {
               logger.error('Failed to send order receipt email:', emailErr);
             });
@@ -24405,7 +24408,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                   const custName = customer.fullName || customer.username || 'Customer';
                   sendOrderStatusEmailToConsumer(customer.email, {
                     id: updatedOrder.id,
-                    orderNumber: (updatedOrder as any).orderNumber || `ORD-${updatedOrder.id}`,
+                    orderNumber: updatedOrder.orderNumber || `ORD-${updatedOrder.id}`,
                   }, businessName, custName, status).catch(emailErr => {
                     logger.error('Failed to send order status email to consumer:', emailErr);
                   });
@@ -24469,20 +24472,20 @@ The image must be print-ready and commercially polished. Do not include any spel
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ error: 'Order not found' });
 
-      const business = await storage.getBusiness((order as any).businessId);
+      const business = await storage.getBusiness(order.businessId);
       const businessName = business?.name || 'inBonaire';
 
-      const itemRows = ((order as any).items || []).map((item: any) =>
+      const itemRows = (order.items as unknown[] || []).map((item: any) =>
         `<tr><td style="padding:4px 8px">${item.name || 'Item'}</td><td style="padding:4px 8px;text-align:center">${item.quantity || 1}</td><td style="padding:4px 8px;text-align:right">$${parseFloat(item.price || 0).toFixed(2)}</td></tr>`
       ).join('');
 
-      const subtotal = (order as any).subtotal || (order as any).total || 0;
-      const transactionFee = (order as any).transactionFee || 0;
-      const tipAmount = (order as any).tipAmount || 0;
-      const total = (order as any).total || 0;
-      const orderNumber = (order as any).orderNumber || `#${orderId}`;
-      const paymentMethod = (order as any).paymentMethod || 'inWallet';
-      const orderDate = new Date((order as any).createdAt || Date.now()).toLocaleString('en-US', { timeZone: 'America/Kralendijk' });
+      const subtotal = order.subtotal || order.totalAmount || 0;
+      const transactionFee = order.transactionFee || 0;
+      const tipAmount = order.tipAmount || 0;
+      const total = order.totalAmount || 0;
+      const orderNumber = order.orderNumber || `#${orderId}`;
+      const paymentMethod = order.paymentMethod || 'inWallet';
+      const orderDate = new Date(order.createdAt || Date.now()).toLocaleString('en-US', { timeZone: 'America/Kralendijk' });
 
       const emailHtml = `
         <!DOCTYPE html>
@@ -24535,7 +24538,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const orderId = parseInt(req.params.orderId as string);
       if (isNaN(orderId)) return res.status(400).json({ message: "Invalid ID" });
       const { specialInstructions } = req.body;
-      const userId = (req as any).user?.id;
+      const userId = req.user!.id;
 
       if (isNaN(orderId)) {
         return res.status(400).json({ error: 'Invalid order ID' });
@@ -25761,7 +25764,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ available: false, message: 'Account ID must be 1–6 digits' });
       }
       const numericId = parseInt(id.trim(), 10);
-      const isSuperadmin = (req.user as any)?.role === 'SUPERADMIN';
+      const isSuperadmin = req.user?.role === 'SUPERADMIN';
       const isReserved = (!isSuperadmin) && (
         (numericId >= -2 && numericId <= 101) || numericId === 666 || numericId === 777 || numericId === 1134
       );
@@ -26319,14 +26322,14 @@ The image must be print-ready and commercially polished. Do not include any spel
                 const existingNotifs = await db.select({ id: userNotifications.id })
                   .from(userNotifications)
                   .where(and(
-                    eq(userNotifications.userId, (item as any).userId),
+                    eq(userNotifications.userId, item.userId),
                     ilike(userNotifications.details, `%Escrow for "${item.title}" has expired but one party confirmed%`)
                   ))
                   .limit(1);
 
                 if (existingNotifs.length === 0) {
                   logger.info(`[TradingEscrow] Hold ${hold.id} expired but item ${hold.tradingItemId} has partial confirmation (buyer: ${item.buyerConfirmed}, seller: ${item.sellerConfirmed}) — keeping in escrow for admin review`);
-                  const notifyUsers = [(item as any).userId];
+                  const notifyUsers = [item.userId];
                   if (item.buyerId) notifyUsers.push(item.buyerId);
                   for (const uid of notifyUsers) {
                     await storage.createUserNotification({
@@ -26354,7 +26357,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                 updatedAt: new Date(),
               }).where(eq(tradingItems.id, hold.tradingItemId));
 
-              const notifyUsers = [(item as any).userId];
+              const notifyUsers = [item.userId];
               if (item.buyerId) notifyUsers.push(item.buyerId);
               for (const uid of notifyUsers) {
                 await storage.createUserNotification({
@@ -26393,7 +26396,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
       const soldItems = await storage.getExpiredSoldTradingItems(cutoff);
       for (const item of soldItems) {
-        await storage.updateTradingItem(item.id, { status: 'EXPIRED' } as any);
+        await storage.updateTradingItem(item.id, { status: 'EXPIRED' });
       }
       if (soldItems.length > 0) {
         logger.info(`[TradingItemExpiry] Transitioned ${soldItems.length} sold items to EXPIRED`);
@@ -26571,7 +26574,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       
       // Filter completed/successful payments and calculate gross profit (platform fees)
       const completedPayments = payments.filter(p => 
-        (p.status as any) === 'COMPLETED' || p.status === 'PAID' || (p.status as any) === 'completed' || (p.status as any) === 'succeeded'
+        String(p.status) === 'COMPLETED' || p.status === 'PAID' || String(p.status) === 'completed' || String(p.status) === 'succeeded'
       );
       
       // Calculate gross profit (platform transaction fees - typically 1.9% + $0.10)
@@ -27114,9 +27117,9 @@ The image must be print-ready and commercially polished. Do not include any spel
   app.get('/api/admin/subscriptions/overview', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const allBusinesses = await storage.getBusinesses();
-      const activeSubscriptions = allBusinesses.filter(b => (b as any).subscriptionStatus === 'active');
-      const inFreeTrial = allBusinesses.filter(b => (b as any).isInFreeTrial === true);
-      const expiredTrials = allBusinesses.filter(b => (b as any).trialEndsAt && new Date((b as any).trialEndsAt) < new Date() && !(b as any).isInFreeTrial);
+      const activeSubscriptions = allBusinesses.filter(b => b.subscriptionStatus === 'active');
+      const inFreeTrial = allBusinesses.filter(b => b.isInFreeTrial === true);
+      const expiredTrials = allBusinesses.filter(b => b.trialEndsAt && new Date(b.trialEndsAt) < new Date() && !b.isInFreeTrial);
 
       const byType = {
         RESTAURANT: allBusinesses.filter(b => b.businessType === 'RESTAURANT').length,
@@ -27142,18 +27145,18 @@ The image must be print-ready and commercially polished. Do not include any spel
             id: b.id,
             name: b.name,
             businessType: b.businessType,
-            subscriptionStatus: (b as any).subscriptionStatus || 'inactive',
-            subscriptionType: (b as any).subscriptionType || 'NONE',
-            isInFreeTrial: (b as any).isInFreeTrial || false,
-            trialEndsAt: (b as any).trialEndsAt,
-            subscriptionStartDate: (b as any).subscriptionStartDate,
-            isFreeSubscription: (b as any).isFreeSubscription || false,
-            freeSubscriptionUntil: (b as any).freeSubscriptionUntil || null,
-            freeTourListingsUntil: (b as any).freeTourListingsUntil || null,
-            freeRentalListingsUntil: (b as any).freeRentalListingsUntil || null,
+            subscriptionStatus: b.subscriptionStatus || 'inactive',
+            subscriptionType: b.subscriptionType || 'NONE',
+            isInFreeTrial: b.isInFreeTrial || false,
+            trialEndsAt: b.trialEndsAt,
+            subscriptionStartDate: b.subscriptionStartDate,
+            isFreeSubscription: b.isFreeSubscription || false,
+            freeSubscriptionUntil: b.freeSubscriptionUntil || null,
+            freeTourListingsUntil: b.freeTourListingsUntil || null,
+            freeRentalListingsUntil: b.freeRentalListingsUntil || null,
             ownerId: b.ownerId,
             ownerStatus,
-            createdAt: (b as any).createdAt || null,
+            createdAt: b.createdAt || null,
           };
         }))
       });
@@ -27407,9 +27410,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       const updateData: any = {};
-      const previousType = (business as any).subscriptionType || 'NONE';
-      const previousStatus = (business as any).subscriptionStatus || 'inactive';
-      const previousIsFree = Boolean((business as any).isFreeSubscription);
+      const previousType = business.subscriptionType || 'NONE';
+      const previousStatus = business.subscriptionStatus || 'inactive';
+      const previousIsFree = Boolean(business.isFreeSubscription);
 
       if (normalizedTier !== undefined) {
         updateData.subscriptionType = normalizedTier;
@@ -28544,7 +28547,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(404).json({ error: 'Order not found' });
       }
 
-      const currentStatus = (orderToCancel as any).status;
+      const currentStatus = orderToCancel.status;
       if (currentStatus === 'CANCELLED' || currentStatus === 'REJECTED') {
         return res.status(400).json({ error: `Order is already ${currentStatus.toLowerCase()}` });
       }
@@ -28554,7 +28557,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       await db.transaction(async (tx) => {
         if (currentStatus === 'COMPLETED') {
           // Full restore: inventory_items.currentStock + menu_items.availableQuantity
-          await restoreCompletedOrderStock(tx, orderToCancel, (req as any).user?.id ?? null);
+          await restoreCompletedOrderStock(tx, orderToCancel, req.user?.id ?? null);
         } else {
           // Partial restore: only menu_items.availableQuantity (inventory not yet deducted)
           await restoreMenuStockForOrder(tx, orderToCancel);
@@ -28731,9 +28734,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!business) return res.status(404).json({ error: 'Business not found' });
 
       if (action === 'suspend') {
-        await storage.updateBusiness(businessId, { status: 'SUSPENDED' } as any);
+        await storage.updateBusiness(businessId, { status: 'SUSPENDED' as any });
       } else if (action === 'flag') {
-        await storage.updateBusiness(businessId, { status: 'FLAGGED' } as any);
+        await storage.updateBusiness(businessId, { status: 'FLAGGED' as any });
       }
 
       const auditNote = note ? `[${action.toUpperCase()}] ${note}` : `[${action.toUpperCase()}] Action taken by support agent ${req.user!.username}`;
@@ -28789,7 +28792,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         previousStatus: (business as any).status,
         newStatus: appliedStatus ?? (business as any).status,
         note: note || null,
-        performedByRole: (req.user as any)?.role ?? 'SUPPORT',
+        performedByRole: req.user?.role ?? 'SUPPORT',
       });
 
       return res.json({ success: true, action, businessId, note: auditNote, newStatus: appliedStatus });
@@ -28965,9 +28968,9 @@ The image must be print-ready and commercially polished. Do not include any spel
         headers: { 'Accept': 'application/json' }
       });
       if (upcRes.ok) {
-        const upcData = await upcRes.json() as any;
-        if (upcData.items && upcData.items.length > 0) {
-          const item = upcData.items[0];
+        const upcData = await upcRes.json() as Record<string, unknown>;
+        if (upcData.items && (upcData.items as any[]).length > 0) {
+          const item = (upcData.items as any[])[0];
           result = {
             found: true,
             source: 'upcitemdb',
@@ -28989,9 +28992,9 @@ The image must be print-ready and commercially polished. Do not include any spel
       try {
         const offRes = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
         if (offRes.ok) {
-          const offData = await offRes.json() as any;
+          const offData = await offRes.json() as Record<string, unknown>;
           if (offData.status === 1 && offData.product) {
-            const prod = offData.product;
+            const prod = offData.product as any;
             result = {
               found: true,
               source: 'openfoodfacts',
@@ -29767,7 +29770,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         orderCount,
         adminEvents: userAdminEvents,
         accountCreatedAt: user.createdAt,
-        lastActive: (user as any).lastLoginAt ?? null,
+        lastActive: user.lastLogin ?? null,
       });
     } catch (error: any) {
       logRouteError('Error fetching user activity', error, req);
@@ -29825,7 +29828,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       await logSuperadminBusinessEdit(req, businessId, businessBeforeApprove?.name || '', 'ADMIN_BUSINESS_APPROVED', {
-        previousStatus: (businessBeforeApprove as any)?.status || 'PENDING',
+        previousStatus: businessBeforeApprove?.status || 'PENDING',
         newStatus: 'APPROVED',
       });
 
@@ -29835,7 +29838,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         adminUsername: req.user!.username,
         businessId,
         businessName: businessBeforeApprove?.name || '',
-        previousStatus: (businessBeforeApprove as any)?.status || 'PENDING',
+        previousStatus: businessBeforeApprove?.status || 'PENDING',
         ip: req.ip,
       });
 
@@ -29864,7 +29867,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       });
 
       await logSuperadminBusinessEdit(req, businessId, businessBeforeReject?.name || '', 'ADMIN_BUSINESS_REJECTED', {
-        previousStatus: (businessBeforeReject as any)?.status || 'PENDING',
+        previousStatus: businessBeforeReject?.status || 'PENDING',
         newStatus: 'REJECTED',
         reason: reason || 'Did not meet requirements',
       });
@@ -29902,7 +29905,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.id as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid ID" });
       const { name, type } = req.body;
-      const updated = await storage.updateBusiness(businessId, { name } as any);
+      const updated = await storage.updateBusiness(businessId, { name });
       if (!updated) {
         return res.status(404).json({ error: 'Business not found' });
       }
@@ -30813,7 +30816,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       for (const s of staffMembers) {
         const alreadyMerged = s.linkedEmployeeId
           ? merged.some(m => m.id === s.linkedEmployeeId)
-          : merged.some(m => m.user?.id === (s as any).userId || m.user?.id === (s as any).user_id);
+          : merged.some(m => m.user?.id === (s as Record<string, unknown>).userId || m.user?.id === (s as Record<string, unknown>).user_id);
         if (!alreadyMerged) {
           merged.push({
             ...s,
@@ -30885,7 +30888,7 @@ The image must be print-ready and commercially polished. Do not include any spel
             linkedEmployeeId: employee.id,
             name: user.fullName || user.displayName || user.username || position || 'Team Member',
             email: user.email || null,
-            phone: (user as any).phoneNumber || (user as any).phone || null,
+            phone: user.phoneNumber || user.phoneNumber || null,
             profilePhoto: user.profilePicture || null,
             services: null,
             isActive: true,
@@ -31026,7 +31029,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         employeeId: employee.id,
         businessId,
         userId,
-        recordType: recordType as any,
+        recordType: recordType,
         timestamp: new Date(),
         qrTokenId,
         notes: null
@@ -31066,7 +31069,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(400).json({ error: 'You must be clocked in to start a break' });
       }
 
-      const recordType = (lastRecord.recordType as any) === 'BREAK_START' ? 'BREAK_END' : 'BREAK_START';
+      const recordType = lastRecord.recordType === 'BREAK_START' ? 'BREAK_END' : 'BREAK_START';
 
       const timeRecord = await storage.createEmployeeTimeRecord({
         employeeId: employee.id,
@@ -31948,7 +31951,7 @@ The image must be print-ready and commercially polished. Do not include any spel
     const startOfYear = new Date(currentYear, 0, 1);
     const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
     const baseCycle = Math.floor(dayOfYear / 25);
-    const offset = (business as any).clockQrOffset || 0;
+    const offset = business.clockQrOffset || 0;
     const expectedCycle = baseCycle + offset;
 
     // Only the current cycle is valid. Older cycles (including offset 0 after a
@@ -32591,7 +32594,7 @@ The image must be print-ready and commercially polished. Do not include any spel
                   const custName = customer.fullName || customer.username || 'Customer';
                   sendOrderStatusEmailToConsumer(customer.email, {
                     id: order.id,
-                    orderNumber: (order as any).orderNumber || `ORD-${order.id}`,
+                    orderNumber: order.orderNumber || `ORD-${order.id}`,
                   }, businessName, custName, status).catch(emailErr => {
                     logger.error('Failed to send order status email to consumer (teams):', emailErr);
                   });
@@ -33447,8 +33450,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
-      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+      const userRole = req.user?.role;
+      if (!userRole || !['ADMIN', 'SUPERADMIN'].includes(userRole)) {
         const biz = await storage.getBusinessByOwnerId(userId);
         const isOwner = biz && biz.id === businessId;
         const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
@@ -33469,8 +33472,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'Invalid business ID' });
       const userId = req.user!.id;
-      const userRole = (req.user as any).role;
-      if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+      const userRole = req.user?.role;
+      if (!userRole || !['ADMIN', 'SUPERADMIN'].includes(userRole)) {
         const biz = await storage.getBusinessByOwnerId(userId);
         const isOwner = biz && biz.id === businessId;
         const isEmployee = await storage.getBusinessEmployeeByUserId(businessId, userId);
@@ -33553,7 +33556,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           eq(tipAllocationsTable.businessId, business.id),
           gte(tipAllocationsTable.createdAt, start),
           sql`${tipAllocationsTable.createdAt} <= ${end}`
-        )).catch(() => [] as any[]);
+        )).catch(() => [] as unknown[]);
 
       const payrollData = employees.map((emp) => {
         const empSessions = sessions.filter(s => s.employeeId === emp.id);
@@ -33595,7 +33598,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           regularPay: Math.round(regularPay * 100) / 100,
           overtimePay: Math.round(overtimePay * 100) / 100,
           totalPay: Math.round(grossPay * 100) / 100,
-          totalTips: Math.round(totalTips * 100) / 100,
+          totalTips: Math.round((totalTips as number) * 100) / 100,
           sessionsCount: empSessions.length,
         };
       });
@@ -33735,7 +33738,7 @@ The image must be print-ready and commercially polished. Do not include any spel
           regularPay: Math.round(regularPay * 100) / 100,
           overtimePay: Math.round(overtimePay * 100) / 100,
           totalPay: Math.round(grossPay * 100) / 100,
-          totalTips: Math.round(totalTips * 100) / 100,
+          totalTips: Math.round((totalTips as number) * 100) / 100,
           sessionsCount: empSessions.length,
         };
       });
@@ -33845,8 +33848,8 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (!business) {
         return res.status(404).json({ error: 'Business not found' });
       }
-      const current = (business as any).clockQrOffset || 0;
-      await storage.updateBusiness(business.id, { clockQrOffset: current + 1 } as any);
+      const current = business.clockQrOffset || 0;
+      await storage.updateBusiness(business.id, { clockQrOffset: current + 1 });
       return res.json({ success: true, message: 'QR codes regenerated' });
     } catch (error: any) {
       logRouteError('Error regenerating clock QR', error, req);
@@ -33863,7 +33866,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       }
 
       // Generate deterministic QR codes - always available, rotate every 25 days
-      const offset = (business as any).clockQrOffset || 0;
+      const offset = business.clockQrOffset || 0;
       const clockInToken = generateDeterministicClockQR(business.id, 'CLOCK_IN', offset);
       const clockOutToken = generateDeterministicClockQR(business.id, 'CLOCK_OUT', offset);
       
@@ -34619,7 +34622,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       for (const code of poolShareCodes) {
         const linkedPoolShare = await storage.getPoolShareByCode(code);
         if (linkedPoolShare && linkedPoolShare.status !== 'SETTLED' && linkedPoolShare.status !== 'CANCELLED') {
-          await storage.updatePoolShare(linkedPoolShare.id, { status: 'SETTLED' as any } as any);
+          await storage.updatePoolShare(linkedPoolShare.id, { status: 'SETTLED' });
           broadcastPoolUpdate(linkedPoolShare.id, linkedPoolShare.poolCode, 'SETTLED', {
             settledBy: 'PAYMENT_POOL',
             settledAt: new Date().toISOString(),
@@ -34859,7 +34862,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         return res.status(403).json({ error: "Unauthorized" });
       }
 
-      if ((business as any).rentalAccessPaid) {
+      if (business.rentalAccessPaid) {
         return res.status(400).json({ error: "Rental access already purchased" });
       }
 
@@ -34933,7 +34936,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
       const pricing = await getAdPricing();
       return res.json({ 
-        rentalAccessPaid: !!(business as any).rentalAccessPaid,
+        rentalAccessPaid: !!business.rentalAccessPaid,
         fee: pricing.rentalAccess
       });
     } catch (error) {
@@ -35837,7 +35840,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const tiers = program.tiers as any;
       if (!tiers || !tiers[tierKey]) return res.status(400).json({ error: "Invalid tier" });
 
-      const tierData = tiers[tierKey];
+      const tierData = (tiers as any)[tierKey];
       if (loyalty.totalPointsEarned < tierData.minPoints) {
         return res.status(400).json({ error: "You have not reached this tier" });
       }
@@ -35857,7 +35860,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const redemption = await storage.createRewardRedemption({
         userId: req.user!.id,
         businessId,
-        rewardType: reward.type as any,
+        rewardType: reward.type,
         rewardValue: String(reward.value),
         rewardLabel: reward.label,
         pointsCost,
@@ -35988,7 +35991,7 @@ The image must be print-ready and commercially polished. Do not include any spel
   // POST add media to inBonaire gallery (inBonaire owner or SUPERADMIN only)
   app.post('/api/inbonaire/gallery', authMiddleware, async (req, res) => {
     try {
-      const user = req.user as any;
+      const user = req.user!;
       const isInBonaireOwner = user?.email === 'info@inbonaire.com' || user?.username === 'inBonaire';
       const isSuperAdmin = user?.role === 'SUPERADMIN';
       
@@ -36524,14 +36527,14 @@ The image must be print-ready and commercially polished. Do not include any spel
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
       const { platformFeeRate } = req.body;
       if (platformFeeRate === null || platformFeeRate === undefined) {
-        await db.update(businesses).set({ platformFeeRate: null } as any).where(eq(businesses.id, businessId));
+        await db.update(businesses).set({ platformFeeRate: null }).where(eq(businesses.id, businessId));
         return res.json({ success: true, platformFeeRate: null });
       }
       const rate = parseFloat(String(platformFeeRate));
       if (isNaN(rate) || rate < 0 || rate > 1) {
         return res.status(400).json({ error: 'INVALID_RATE', message: 'platformFeeRate must be between 0 and 1 (e.g. 0.035 = 3.5%)' });
       }
-      await db.update(businesses).set({ platformFeeRate: rate.toFixed(4) } as any).where(eq(businesses.id, businessId));
+      await db.update(businesses).set({ platformFeeRate: rate.toFixed(4) }).where(eq(businesses.id, businessId));
       return res.json({ success: true, platformFeeRate: rate });
     } catch (error) {
       logRouteError('Error setting business platform fee rate', error, req);
@@ -36614,7 +36617,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         id: businesses.id,
         name: businesses.name,
         email: businesses.email,
-        platformFeeRate: (businesses as any).platformFeeRate,
+        platformFeeRate: businesses.platformFeeRate,
       }).from(businesses).where(eq(businesses.id, businessId));
       return res.json({ payouts: payoutList, business: biz || null });
     } catch (error) {
@@ -36676,7 +36679,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ error: 'INVALID_ID', message: 'Invalid business ID' });
 
-      const isAdmin = req.user && ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any).role);
+      const isAdmin = req.user && req.user.role && ['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes(req.user.role);
       if (!isAdmin) {
         const ownedBiz = await storage.getBusinessByOwner(req.user!.id);
         if (!ownedBiz || ownedBiz.id !== businessId) {
@@ -36688,7 +36691,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const [biz] = await db.select({
         id: businesses.id,
         name: businesses.name,
-        platformFeeRate: (businesses as any).platformFeeRate,
+        platformFeeRate: businesses.platformFeeRate,
       }).from(businesses).where(eq(businesses.id, businessId));
 
       const pendingBalance = payoutList
@@ -36721,7 +36724,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         conditions.push(eq(securityAuditLogs.targetResourceId, parseInt(businessId as string)));
       }
       if (from) {
-        conditions.push(gte(securityAuditLogs.timestamp as any, new Date(from as string)));
+        conditions.push(gte(securityAuditLogs.timestamp, new Date(from as string)));
       }
       if (to) {
         const toDate = new Date(to as string);
@@ -36742,7 +36745,7 @@ The image must be print-ready and commercially polished. Do not include any spel
         })
         .from(securityAuditLogs)
         .where(and(...conditions))
-        .orderBy(desc(securityAuditLogs.timestamp as any))
+        .orderBy(desc(securityAuditLogs.timestamp))
         .limit(limitVal)
         .offset(offsetVal);
 
