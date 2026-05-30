@@ -145,6 +145,21 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
     }
   }, [open]);
 
+  // Block browser screen-share API while the modal is open.
+  // OS-level screenshots (PrtScn, Cmd+Shift+3) cannot be blocked on the web,
+  // but this prevents browser-based screen-capture tools from capturing the modal.
+  useEffect(() => {
+    if (!open) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices) return;
+    const orig = navigator.mediaDevices.getDisplayMedia?.bind(navigator.mediaDevices);
+    if (!orig) return;
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(new DOMException('Screen capture is disabled in Vibes.', 'NotAllowedError'));
+    return () => {
+      navigator.mediaDevices.getDisplayMedia = orig;
+    };
+  }, [open]);
+
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
   };
@@ -661,11 +676,21 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                           );
                         }
                         return (
-                          <img
-                            src={fullSrc}
-                            alt={selectedPhoto.caption || 'Event photo'}
-                            className="max-w-full max-h-[62vh] object-contain rounded-lg"
-                          />
+                          <div className="relative">
+                            <img
+                              src={fullSrc}
+                              alt={selectedPhoto.caption || 'Event photo'}
+                              className="max-w-full max-h-[62vh] object-contain rounded-lg"
+                              onContextMenu={(e) => e.preventDefault()}
+                              draggable={false}
+                            />
+                            {/* Per-user watermark — deters misuse by making screenshots traceable */}
+                            {user && (
+                              <div className="absolute bottom-2 right-2 pointer-events-none select-none opacity-[0.12] text-white text-[11px] font-mono tracking-tight leading-tight text-right">
+                                {user.username}<br />#{(user as any).accountId ?? user.id}
+                              </div>
+                            )}
+                          </div>
                         );
                       }
                       const gradient = PHOTO_GRADIENTS[(selectedPhotoIndex ?? 0) % PHOTO_GRADIENTS.length];
@@ -1185,6 +1210,8 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                                   src={photoSrc}
                                   alt={photo.caption || 'Event photo'}
                                   className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                                  onContextMenu={(e) => e.preventDefault()}
+                                  draggable={false}
                                 />
                               )
                             ) : (

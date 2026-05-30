@@ -2690,6 +2690,7 @@ export const eventPhotos = pgTable("event_photos", {
   flaggedCount: integer("flagged_count").default(0).notNull(),
   likeCount: integer("like_count").default(0).notNull(), // Cached count
   viewCount: integer("view_count").default(0).notNull(), // View counter
+  isVideo: boolean("is_video").default(false).notNull(), // True for video uploads — excluded from album cover selection
   isEdited: boolean("is_edited").default(false),
   lastEditedAt: timestamp("last_edited_at"),
   createdAt: timestamp("created_at").defaultNow(),

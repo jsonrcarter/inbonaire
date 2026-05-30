@@ -2167,6 +2167,7 @@ export function registerEventsRoutes(app: Express): void {
             thumbnailKey: fileUrl,
             caption: caption,
             isHidden: false,
+            isVideo: isVideoFile,
           });
 
           results.push({ success: true, photo: createdPhoto, fileName: photoFile.name });

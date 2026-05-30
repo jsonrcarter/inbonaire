@@ -8309,14 +8309,16 @@ export class DatabaseStorage {
       .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
       .where(eq(eventAlbums.id, photo.albumId));
 
-    // Seed album cover with the first uploaded photo when no cover is set yet
-    try {
-      await db
-        .update(eventAlbums)
-        .set({ coverPhotoUrl: newPhoto.storageKey })
-        .where(and(eq(eventAlbums.id, photo.albumId), isNull(eventAlbums.coverPhotoUrl)));
-    } catch (err) {
-      logger.warn('[vibes] Failed to seed album cover on photo upload', { err, albumId: photo.albumId });
+    // Seed album cover with the first uploaded photo when no cover is set yet (photos only — videos can't render as cover)
+    if (!photo.isVideo) {
+      try {
+        await db
+          .update(eventAlbums)
+          .set({ coverPhotoUrl: newPhoto.storageKey })
+          .where(and(eq(eventAlbums.id, photo.albumId), isNull(eventAlbums.coverPhotoUrl)));
+      } catch (err) {
+        logger.warn('[vibes] Failed to seed album cover on photo upload', { err, albumId: photo.albumId });
+      }
     }
 
     return newPhoto;
@@ -8366,7 +8368,7 @@ export class DatabaseStorage {
 
   /**
    * Recomputes and persists the cover photo for an album.
-   * The most-liked non-hidden photo with >= 3 likes wins.
+   * The most-liked non-hidden, non-video photo with >= 3 likes wins.
    * If no qualifying photo exists, coverPhotoUrl is cleared to null
    * (frontend falls back to the event banner image).
    */
@@ -8379,6 +8381,7 @@ export class DatabaseStorage {
           and(
             eq(eventPhotos.albumId, albumId),
             eq(eventPhotos.isHidden, false),
+            eq(eventPhotos.isVideo, false),
             sql`${eventPhotos.likeCount} >= 3`
           )
         )

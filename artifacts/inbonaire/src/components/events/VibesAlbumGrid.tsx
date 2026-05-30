@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, Star, Calendar, MapPin, Loader2 } from "lucide-react";
+import { ImageIcon, Star, Calendar, MapPin, Loader2, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { VibesAlbumModal } from "./VibesAlbumModal";
 
@@ -11,6 +11,7 @@ interface VibesAlbum {
   eventId: number;
   coverPhotoUrl: string | null;
   photoCount: number;
+  expiresAt: string | null;
   averageRating?: number;
   ratingCount?: number;
   createdAt: Date;
@@ -23,6 +24,49 @@ interface VibesAlbum {
     category: string;
     imageUrl?: string | null;
   } | null;
+}
+
+function useDeleteCountdown(expiresAt: string | null | Date) {
+  const [state, setState] = useState<{ label: string; cls: string } | null>(null);
+
+  useEffect(() => {
+    const compute = () => {
+      if (!expiresAt) { setState(null); return; }
+      const ms = new Date(expiresAt).getTime() - Date.now();
+      if (ms <= 0) {
+        setState({ label: "Expiring soon", cls: "bg-red-600/90 text-white" });
+        return;
+      }
+      const totalMins = Math.floor(ms / 60_000);
+      const totalHours = totalMins / 60;
+      const days = Math.floor(totalHours / 24);
+      const hours = Math.floor(totalHours % 24);
+      if (totalHours > 24) {
+        setState({ label: `Deletes in ${days}d ${hours}h`, cls: "bg-black/70 text-white" });
+      } else if (totalHours > 1) {
+        setState({ label: `Deletes in ${hours}h`, cls: "bg-amber-500/90 text-white" });
+      } else {
+        const mins = totalMins % 60;
+        setState({ label: `Deletes in ${mins}m`, cls: "bg-red-600/90 text-white" });
+      }
+    };
+    compute();
+    const id = setInterval(compute, 60_000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+
+  return state;
+}
+
+function AlbumDeleteBadge({ expiresAt }: { expiresAt: string | null | Date }) {
+  const countdown = useDeleteCountdown(expiresAt);
+  if (!countdown) return null;
+  return (
+    <div className={`absolute top-2 left-2 ${countdown.cls} px-2 py-1 rounded-full text-[11px] font-semibold shadow-lg flex items-center gap-1 pointer-events-none`}>
+      <Clock className="h-3 w-3 shrink-0" />
+      {countdown.label}
+    </div>
+  );
 }
 
 export function VibesAlbumGrid() {
@@ -85,6 +129,9 @@ export function VibesAlbumGrid() {
                     <ImageIcon className="h-16 w-16 text-orange-400/50" />
                   </div>
                 )}
+
+                {/* Deletion countdown badge — top-left */}
+                <AlbumDeleteBadge expiresAt={album.expiresAt} />
 
                 <div className="absolute bottom-2 right-2 bg-black/90 text-white px-3 py-1.5 rounded-full text-sm font-semibold flex items-center gap-1.5 shadow-lg">
                   <ImageIcon className="h-3.5 w-3.5" />
