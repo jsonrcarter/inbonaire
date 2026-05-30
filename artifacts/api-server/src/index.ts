@@ -15,7 +15,7 @@ import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { seedFounderAccounts, migrateFounderIds } from "./seed-founders";
 import { pool } from "./db";
 import { isSentryConfigured } from "./instrument";
-import { isFirebaseStorageAvailable } from "./firebase";
+import { initializeFirebase, isFirebaseStorageAvailable } from "./firebase";
 import { isVapidConfigured } from "./push-notifications";
 
 const rawPort = process.env["PORT"];
@@ -82,6 +82,10 @@ process.on("unhandledRejection", (reason) => {
   } catch (err: any) {
     logger.error(`[seed-founders] Startup seed failed — continuing without founder accounts: ${err?.message ?? err}`);
   }
+
+  // Initialize Firebase Admin SDK (must happen before route registration
+  // because routes such as /api/auth/social-verify depend on it).
+  initializeFirebase();
 
   try {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_events_end_date ON events (end_date)`);

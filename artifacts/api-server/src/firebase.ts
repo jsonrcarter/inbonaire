@@ -42,6 +42,7 @@ export function initializeFirebase() {
         const serviceAccount = JSON.parse(serviceAccountJson);
         appConfig = {
           credential: cert(serviceAccount),
+          projectId: process.env.VITE_FIREBASE_PROJECT_ID,
           storageBucket,
         };
       } catch (e) {
