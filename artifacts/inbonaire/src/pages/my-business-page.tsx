@@ -264,17 +264,22 @@ export default function MyBusinessPage() {
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <Percent className="h-5 w-5" />
-                          Tax Settings
+                          Tax Settings (ABB)
                         </CardTitle>
                         <CardDescription>
-                          Configure whether tax is applied to orders and how it appears on receipts. Disable if your business does not collect tax.
+                          ABB (Algemene Bestedingsbelasting) is Bonaire's 6% general consumption tax, required for commercial transactions. Your account has been pre-configured with the Bonaire default. Adjust only if your business has a specific exemption or uses a different rate.
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-5">
+                        {(business as any).taxRateEnabled && parseFloat((business as any).taxRate || '0') === 0.06 && (business as any).taxLabel === 'ABB' && (
+                          <div className="flex items-center gap-2 rounded-md bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 px-3 py-2">
+                            <span className="text-green-700 dark:text-green-400 text-xs font-medium">✓ Bonaire default applied — ABB 6%</span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between">
                           <div>
-                            <Label htmlFor="tax-rate-enabled" className="text-sm font-medium">Enable Tax on Orders</Label>
-                            <p className="text-xs text-muted-foreground mt-0.5">When enabled, tax will be calculated and shown on customer receipts</p>
+                            <Label htmlFor="tax-rate-enabled" className="text-sm font-medium">Enable ABB on Orders</Label>
+                            <p className="text-xs text-muted-foreground mt-0.5">When enabled, ABB will be calculated and shown on customer receipts</p>
                           </div>
                           <Switch
                             id="tax-rate-enabled"

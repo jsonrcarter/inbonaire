@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -64,7 +65,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare } from "lucide-react";
+import { UserPlus, Zap, ShoppingBag, Calendar, MapPin, Car, Trophy, Image, Sparkles, Settings, Save, Truck, LayoutDashboard, ExternalLink, MessageSquare, Percent } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AdminAdsManagement } from "@/components/admin/admin-ads-management";
 import { PosterMaker } from "@/components/business/poster-maker";
@@ -6095,8 +6096,72 @@ function ContentHubRentalAccessSection() {
 
 function PlatformPricingSettings() {
   const { toast } = useToast();
+  const { user: adminUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [localFields, setLocalFields] = useState<Record<string, string>>({});
+  const [testEmailAddress, setTestEmailAddress] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
+  // Platform tax defaults state
+  const [taxDefaultRate, setTaxDefaultRate] = useState('');
+  const [taxDefaultLabel, setTaxDefaultLabel] = useState('');
+  const [taxDefaultEnabled, setTaxDefaultEnabled] = useState(true);
+  const [taxDefaultInclusive, setTaxDefaultInclusive] = useState(false);
+  const [savingTax, setSavingTax] = useState(false);
+
+  const { data: taxDefaults, isLoading: taxLoading } = useQuery<any>({
+    queryKey: ['/api/admin/tax-defaults'],
+  });
+
+  React.useEffect(() => {
+    if (taxDefaults) {
+      setTaxDefaultRate(String((taxDefaults.taxDefaultRate * 100).toFixed(2)));
+      setTaxDefaultLabel(taxDefaults.taxDefaultLabel || 'ABB');
+      setTaxDefaultEnabled(taxDefaults.taxDefaultEnabled ?? true);
+      setTaxDefaultInclusive(taxDefaults.taxDefaultInclusive ?? false);
+    }
+  }, [taxDefaults]);
+
+  const handleSaveTaxDefaults = async () => {
+    setSavingTax(true);
+    try {
+      const rate = parseFloat(taxDefaultRate) / 100;
+      if (isNaN(rate) || rate < 0 || rate > 1) {
+        toast({ title: 'Invalid rate', description: 'Enter a percentage between 0 and 100', variant: 'destructive' });
+        return;
+      }
+      await apiRequest('PUT', '/api/admin/tax-defaults', {
+        taxDefaultRate: rate,
+        taxDefaultLabel: taxDefaultLabel || 'ABB',
+        taxDefaultEnabled,
+        taxDefaultInclusive,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tax-defaults'] });
+      toast({ title: 'Tax defaults saved', description: 'New businesses will be seeded with these settings.' });
+    } catch (e: any) {
+      toast({ title: 'Failed to save tax defaults', description: e.message, variant: 'destructive' });
+    } finally {
+      setSavingTax(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    try {
+      const to = testEmailAddress || (adminUser as any)?.email;
+      const res = await apiRequest('POST', '/api/admin/send-test-email', { to });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: 'Test email sent', description: `Sent to ${data.to}` });
+      } else {
+        toast({ title: 'Email not delivered', description: data.error, variant: 'destructive' });
+      }
+    } catch (e: any) {
+      toast({ title: 'Failed to send test email', description: e.message, variant: 'destructive' });
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
 
   const { data: config, isLoading } = useQuery<any>({
     queryKey: ['/api/admin/pricing-config'],
@@ -6144,6 +6209,71 @@ function PlatformPricingSettings() {
         <h2 className="text-xl font-bold">Platform Pricing & Settings</h2>
         <p className="text-sm text-muted-foreground mt-1">Configure platform-wide pricing for ads, listings, and subscriptions.</p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Percent className="h-5 w-5 text-blue-500" />
+            Platform Tax Defaults (ABB)
+          </CardTitle>
+          <CardDescription>These values are automatically applied to every new business at registration. Existing businesses are not affected.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {taxLoading ? <Skeleton className="h-24 w-full" /> : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label>Default Tax Rate (%)</Label>
+                  <Input type="number" min="0" max="100" step="0.01" placeholder="e.g. 6" value={taxDefaultRate} onChange={e => setTaxDefaultRate(e.target.value)} className="w-40" />
+                  <p className="text-xs text-muted-foreground">Bonaire ABB is 6% for goods and services</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Tax Label</Label>
+                  <Input type="text" placeholder="ABB" value={taxDefaultLabel} onChange={e => setTaxDefaultLabel(e.target.value)} className="w-40" />
+                  <p className="text-xs text-muted-foreground">Shown on receipts (e.g. ABB, VAT, GST)</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <Switch id="tax-def-enabled" checked={taxDefaultEnabled} onCheckedChange={setTaxDefaultEnabled} />
+                  <Label htmlFor="tax-def-enabled" className="text-sm">Enabled by default</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch id="tax-def-inclusive" checked={taxDefaultInclusive} onCheckedChange={setTaxDefaultInclusive} />
+                  <Label htmlFor="tax-def-inclusive" className="text-sm">Tax-inclusive pricing by default</Label>
+                </div>
+              </div>
+              <Button onClick={handleSaveTaxDefaults} disabled={savingTax} size="sm" className="gap-2">
+                {savingTax ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Save Tax Defaults
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageSquare className="h-5 w-5 text-purple-500" />
+            Email Delivery Test
+          </CardTitle>
+          <CardDescription>Send a test email to verify the Gmail integration is working in this environment.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-end gap-3">
+            <div className="space-y-1.5 flex-1 max-w-xs">
+              <Label>Recipient (optional)</Label>
+              <Input type="email" placeholder={(adminUser as any)?.email || 'your@email.com'} value={testEmailAddress} onChange={e => setTestEmailAddress(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Leave blank to send to your admin account email</p>
+            </div>
+            <Button onClick={handleSendTestEmail} disabled={sendingTestEmail} variant="outline" className="gap-2">
+              {sendingTestEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+              Send Test Email
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

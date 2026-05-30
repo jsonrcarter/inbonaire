@@ -6,7 +6,9 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { z } from "zod/v4";
 import { storage } from "./storage";
-import { User as SelectUser, InsertBusinessCategory } from "@workspace/db";
+import { db } from "./db";
+import { User as SelectUser, InsertBusinessCategory, platformConfig } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { verifyFirebaseToken } from "./firebase";
 import { logger, logSecurityEvent } from "./logger";
 import { sendPasswordResetEmail } from "./gmail";
@@ -347,6 +349,24 @@ export function setupAuth(app: Express) {
             await storage.createBusinessCategory({ businessId: business.id, category: safeCategory as InsertBusinessCategory['category'] });
           } catch (catErr) {
             logger.warn(`Failed to create business_categories for business ${business.id}:`, catErr);
+          }
+
+          // Seed Bonaire ABB tax defaults for new businesses
+          try {
+            const [rateRow, labelRow, enabledRow, inclusiveRow] = await Promise.all([
+              db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_rate')).limit(1),
+              db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_label')).limit(1),
+              db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_enabled')).limit(1),
+              db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_inclusive')).limit(1),
+            ]);
+            await storage.updateBusiness(business.id, {
+              taxRate: rateRow[0] ? rateRow[0].value : '0.06',
+              taxLabel: labelRow[0]?.value || 'ABB',
+              taxRateEnabled: enabledRow[0] ? enabledRow[0].value === 'true' : true,
+              taxInclusive: inclusiveRow[0] ? inclusiveRow[0].value === 'true' : false,
+            });
+          } catch (taxErr) {
+            logger.warn(`Failed to seed tax defaults for business ${business.id}:`, taxErr);
           }
 
           // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)

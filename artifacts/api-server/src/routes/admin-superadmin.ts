@@ -12,7 +12,8 @@ import { authMiddleware, rbacMiddleware } from "../rbac";
 import { logSecurityEvent } from "../logger";
 import { sendNotificationToUser } from "../push-notifications";
 import { verificationCodes } from "./shared";
-import { platformFeeTransactions } from "@workspace/db";
+import { platformFeeTransactions, platformConfig } from "@workspace/db";
+import { sendEmail } from "../gmail";
 
 export function registerAdminSuperadminRoutes(app: Express): void {
   // ===== DATABASE MIGRATION API ENDPOINTS =====
@@ -1125,6 +1126,54 @@ export function registerAdminSuperadminRoutes(app: Express): void {
     } catch (error: any) {
       logRouteError('Error fetching billing history', error, req);
       return res.status(500).json({ error: 'Failed to fetch billing history' });
+    }
+  });
+
+  // Superadmin: send test email to verify Gmail integration is live
+  app.post('/api/admin/send-test-email', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req: any, res) => {
+    try {
+      const adminUser = req.user as any;
+      const recipient = req.body?.to || adminUser?.email;
+      if (!recipient) return res.status(400).json({ error: 'No recipient email address found' });
+      const html = `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
+          <h2 style="color:#1a1a1a">inBonaire — Email Delivery Test</h2>
+          <p>This is a test email sent from the inBonaire superadmin panel.</p>
+          <p>If you received this, the Gmail integration is working correctly.</p>
+          <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
+          <p style="font-size:12px;color:#999">Sent at ${new Date().toISOString()} by superadmin ${adminUser?.username || adminUser?.email}</p>
+        </div>`;
+      const sent = await sendEmail(recipient, 'inBonaire — Email Delivery Test', html);
+      if (sent) {
+        logSecurityEvent('admin.test_email_sent', { event: 'ADMIN_TEST_EMAIL_SENT', userId: adminUser?.id, to: recipient, ip: req.ip });
+        return res.json({ success: true, to: recipient });
+      } else {
+        return res.status(502).json({ error: 'Email was not delivered — check Gmail integration credentials' });
+      }
+    } catch (error: any) {
+      logRouteError('Error sending test email', error, req);
+      return res.status(500).json({ error: 'Failed to send test email', message: error.message });
+    }
+  });
+
+  // Superadmin: get / update platform tax defaults
+  app.get('/api/admin/tax-defaults', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (_req, res) => {
+    try {
+      const [rateRow, labelRow, enabledRow, inclusiveRow] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_rate')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_label')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_enabled')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_inclusive')).limit(1),
+      ]);
+      return res.json({
+        taxDefaultRate: rateRow[0] ? parseFloat(rateRow[0].value) : 0.06,
+        taxDefaultLabel: labelRow[0]?.value || 'ABB',
+        taxDefaultEnabled: enabledRow[0] ? enabledRow[0].value === 'true' : true,
+        taxDefaultInclusive: inclusiveRow[0] ? inclusiveRow[0].value === 'true' : false,
+      });
+    } catch (error: any) {
+      logRouteError('Error fetching tax defaults', error, _req);
+      return res.status(500).json({ error: 'Failed to fetch tax defaults' });
     }
   });
 

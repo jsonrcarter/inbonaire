@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
-import { logger } from "../logger";
+import { logger, logSecurityEvent } from "../logger";
 import { logRouteError } from "./shared";
 import { db } from "../db";
 import {
@@ -679,6 +679,22 @@ export function registerBusinessCreditsRoutes(app: Express): void {
       }
 
       const updatedBusiness = await storage.updateBusiness(id, updateData);
+
+      // Audit log when tax settings are changed
+      const taxFields = ['taxRate', 'taxRateEnabled', 'taxLabel', 'taxInclusive'] as const;
+      const taxFieldsChanged = taxFields.filter(f => f in updateData);
+      if (taxFieldsChanged.length > 0) {
+        logSecurityEvent('business.tax_settings_changed', {
+          event: 'BUSINESS_TAX_SETTINGS_CHANGED',
+          businessId: id,
+          businessName: business.name,
+          changedBy: req.user!.id,
+          changedByRole: req.user!.role,
+          before: Object.fromEntries(taxFieldsChanged.map(f => [f, (business as Record<string, unknown>)[f]])),
+          after: Object.fromEntries(taxFieldsChanged.map(f => [f, updateData[f]])),
+          ip: req.ip,
+        });
+      }
 
       if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
         logSuperadminBusinessEdit(req, id, business.name, 'SUPERADMIN_BUSINESS_EDIT', {

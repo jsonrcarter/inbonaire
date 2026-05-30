@@ -190,6 +190,59 @@ export function registerAdminContentRoutes(app: Express): void {
     }
   });
 
+  // Admin: platform tax defaults (used when seeding new businesses)
+  app.get("/api/admin/tax-defaults", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
+    try {
+      const [rateRow, labelRow, enabledRow, inclusiveRow] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_rate')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_label')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_enabled')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_inclusive')).limit(1),
+      ]);
+      return res.json({
+        taxDefaultRate: rateRow[0] ? parseFloat(rateRow[0].value) : 0.06,
+        taxDefaultLabel: labelRow[0]?.value || 'ABB',
+        taxDefaultEnabled: enabledRow[0] ? enabledRow[0].value === 'true' : true,
+        taxDefaultInclusive: inclusiveRow[0] ? inclusiveRow[0].value === 'true' : false,
+      });
+    } catch (error) {
+      logRouteError('Error fetching tax defaults', error, req);
+      return res.status(500).json({ message: "Error fetching tax defaults" });
+    }
+  });
+
+  app.put("/api/admin/tax-defaults", authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const schema = z.object({
+        taxDefaultRate: z.number().min(0).max(1),
+        taxDefaultLabel: z.string().max(32),
+        taxDefaultEnabled: z.boolean(),
+        taxDefaultInclusive: z.boolean(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid tax defaults" });
+      const { taxDefaultRate, taxDefaultLabel, taxDefaultEnabled, taxDefaultInclusive } = parsed.data;
+      const upsert = async (key: string, value: string) => {
+        const existing = await db.select().from(platformConfig).where(eq(platformConfig.key, key)).limit(1);
+        if (existing.length > 0) {
+          await db.update(platformConfig).set({ value, updatedAt: new Date() }).where(eq(platformConfig.key, key));
+        } else {
+          await db.insert(platformConfig).values({ key, value });
+        }
+      };
+      await Promise.all([
+        upsert('tax_default_rate', String(taxDefaultRate)),
+        upsert('tax_default_label', taxDefaultLabel),
+        upsert('tax_default_enabled', String(taxDefaultEnabled)),
+        upsert('tax_default_inclusive', String(taxDefaultInclusive)),
+      ]);
+      return res.json({ success: true });
+    } catch (error) {
+      logRouteError('Error updating tax defaults', error, req);
+      return res.status(500).json({ message: "Error updating tax defaults" });
+    }
+  });
+
   // Admin: list businesses with rental access paid
   app.get("/api/admin/rental-access-accounts", authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (req, res) => {
     try {
