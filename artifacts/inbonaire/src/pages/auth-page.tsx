@@ -22,17 +22,8 @@ import { userRoleEnum } from "@shared/schema";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Building2, User, Mail, Lock, LogIn, UserPlus, AlertCircle, CheckCircle2, X } from "lucide-react";
-import { 
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { SocialLoginButton } from "@/components/ui/social-login-button";
-import { auth, resetPassword, googleProvider } from "@/lib/firebase";
+import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -73,10 +64,6 @@ export default function AuthPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"login" | "register">("login");
-  const [resetPasswordEmail, setResetPasswordEmail] = useState("");
-  const [isResettingPassword, setIsResettingPassword] = useState(false);
-  const [resetPasswordSuccess, setResetPasswordSuccess] = useState(false);
-  const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [selectedAccountType, setSelectedAccountType] = useState<'user' | 'business'>('user');
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
@@ -302,38 +289,6 @@ export default function AuthPage() {
         description,
         variant: "destructive",
       });
-    }
-  };
-
-  // Handle password reset
-  const handleResetPassword = async () => {
-    if (!resetPasswordEmail) {
-      toast({
-        title: "Email Required",
-        description: "Please enter your email address",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsResettingPassword(true);
-    try {
-      await resetPassword(resetPasswordEmail);
-      setResetPasswordSuccess(true);
-      toast({
-        title: "Password Reset Email Sent",
-        description: "Check your email for instructions to reset your password",
-        variant: "default",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Password Reset Failed",
-        description: error.message || "Could not send password reset email",
-        variant: "destructive",
-      });
-      console.error("Password reset error:", error);
-    } finally {
-      setIsResettingPassword(false);
     }
   };
 

@@ -32,6 +32,7 @@ export default function ForgotPasswordPage() {
   const { t } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -43,7 +44,11 @@ export default function ForgotPasswordPage() {
   async function onSubmit(data: ForgotPasswordValues) {
     setIsSubmitting(true);
     try {
-      await apiRequest("POST", "/api/forgot-password", { email: data.email });
+      const response = await apiRequest("POST", "/api/forgot-password", { email: data.email });
+      const result = await response.json().catch(() => ({}));
+      if (result?.devResetUrl) {
+        setDevResetUrl(result.devResetUrl);
+      }
       setIsSuccess(true);
       toast({
         title: t('auth.checkYourEmail'),
@@ -83,6 +88,17 @@ export default function ForgotPasswordPage() {
               <p className="text-muted-foreground">
                 {t('auth.resetLinkSuccess')}
               </p>
+              {devResetUrl && (
+                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-left">
+                  <p className="text-xs font-semibold text-amber-800 mb-1">⚠ Dev mode — email not sent. Use this link:</p>
+                  <a
+                    href={devResetUrl}
+                    className="text-xs break-all text-amber-700 underline hover:text-amber-900"
+                  >
+                    {devResetUrl}
+                  </a>
+                </div>
+              )}
               <p className="text-sm text-muted-foreground">
                 {t('auth.didntReceive')}
               </p>

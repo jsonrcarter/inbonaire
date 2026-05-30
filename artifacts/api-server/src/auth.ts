@@ -268,12 +268,14 @@ export function setupAuth(app: Express) {
       });
 
       let emailSendFailed = false;
+      let devVerifyUrl: string | undefined;
       try {
         const token = await storage.regenerateVerificationToken(user.id);
         if (token && user.email) {
           const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
           const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
           const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
+          if (process.env.NODE_ENV !== 'production') devVerifyUrl = verifyUrl;
           const { sendVerificationEmail } = await import("./gmail");
           const sent = await sendVerificationEmail(user.email, verifyUrl, user.fullName || user.username);
           if (sent) {
@@ -287,6 +289,9 @@ export function setupAuth(app: Express) {
           } else {
             emailSendFailed = true;
             logger.warn(`Verification email delivery failed for user: ${user.id}`);
+            if (process.env.NODE_ENV !== 'production') {
+              logger.info(`[DEV ONLY] Verify link for ${user.email}: ${verifyUrl}`);
+            }
             logSecurityEvent('email.verification_send_failed', {
               event: 'EMAIL_VERIFICATION_SEND_FAILED',
               userId: user.id,
@@ -414,6 +419,7 @@ export function setupAuth(app: Express) {
         ...safeUser,
         requiresVerification: !user.emailVerified,
         emailSendFailed: !user.emailVerified && emailSendFailed,
+        ...(emailSendFailed && devVerifyUrl ? { devVerifyUrl } : {}),
       });
     } catch (error) {
       return next(error);
@@ -581,13 +587,19 @@ export function setupAuth(app: Express) {
       const host = req.headers['x-forwarded-host'] || req.headers.host || 'inbonaire.com';
       const verifyUrl = `${protocol}://${host}/api/verify-email/${token}`;
       const { sendVerificationEmail } = await import("./gmail");
-      await sendVerificationEmail(user.email!, verifyUrl, user.fullName || user.username);
+      const resendSent = await sendVerificationEmail(user.email!, verifyUrl, user.fullName || user.username);
+      if (!resendSent && process.env.NODE_ENV !== 'production') {
+        logger.info(`[DEV ONLY] Verify link for ${user.email}: ${verifyUrl}`);
+      }
       logSecurityEvent('email.verification_resent_public', {
         event: 'EMAIL_VERIFICATION_RESENT_PUBLIC',
         userId: user.id,
         ip: req.ip,
       });
-      return res.json({ success: true });
+      return res.json({
+        success: true,
+        ...(!resendSent && process.env.NODE_ENV !== 'production' ? { devVerifyUrl: verifyUrl } : {}),
+      });
     } catch (error) {
       logger.error('Error in public resend-verification:', error);
       return res.json({ success: true });
@@ -1059,24 +1071,30 @@ export function setupAuth(app: Express) {
       });
 
       // Send password reset email via Gmail
+      let resetEmailFailed = false;
       try {
         const emailSent = await sendPasswordResetEmail(email, resetUrl, user.fullName || user.username);
         if (emailSent) {
           logger.info(`Password reset email sent successfully to ${email}`);
         } else {
+          resetEmailFailed = true;
           logger.warn(`Failed to send password reset email to ${email}`);
-          if (process.env.NODE_ENV === 'development') {
+          if (process.env.NODE_ENV !== 'production') {
             logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
           }
         }
       } catch (emailError) {
+        resetEmailFailed = true;
         logger.error(`Error sending password reset email to ${email}:`, emailError);
-        if (process.env.NODE_ENV === 'development') {
+        if (process.env.NODE_ENV !== 'production') {
           logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
         }
       }
 
-      return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      return res.json({
+        message: "If an account exists with that email, a reset link has been sent.",
+        ...(resetEmailFailed && process.env.NODE_ENV !== 'production' ? { devResetUrl: resetUrl } : {}),
+      });
     } catch (error) {
       logger.error("Forgot password error:", error);
       return res.status(500).json({ message: "Failed to process reset request" });
