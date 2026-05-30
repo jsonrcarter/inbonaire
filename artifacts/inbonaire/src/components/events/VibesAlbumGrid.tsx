@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageIcon, Star, Calendar, MapPin, Loader2, Clock } from "lucide-react";
 import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import { VibesAlbumModal } from "./VibesAlbumModal";
 
 interface VibesAlbum {
@@ -27,14 +28,14 @@ interface VibesAlbum {
 }
 
 function useDeleteCountdown(expiresAt: string | null | Date) {
-  const [state, setState] = useState<{ label: string; cls: string } | null>(null);
+  const [state, setState] = useState<{ label: string; cls: string; urgent: boolean } | null>(null);
 
   useEffect(() => {
     const compute = () => {
       if (!expiresAt) { setState(null); return; }
       const ms = new Date(expiresAt).getTime() - Date.now();
       if (ms <= 0) {
-        setState({ label: "Expiring soon", cls: "bg-red-600/90 text-white" });
+        setState({ label: "Expiring soon", cls: "bg-red-600/90 text-white", urgent: true });
         return;
       }
       const totalMins = Math.floor(ms / 60_000);
@@ -42,12 +43,12 @@ function useDeleteCountdown(expiresAt: string | null | Date) {
       const days = Math.floor(totalHours / 24);
       const hours = Math.floor(totalHours % 24);
       if (totalHours > 24) {
-        setState({ label: `Deletes in ${days}d ${hours}h`, cls: "bg-black/70 text-white" });
+        setState({ label: `Deletes in ${days}d ${hours}h`, cls: "bg-black/70 text-white", urgent: false });
       } else if (totalHours > 1) {
-        setState({ label: `Deletes in ${hours}h`, cls: "bg-amber-500/90 text-white" });
+        setState({ label: `Deletes in ${hours}h`, cls: "bg-red-600/90 text-white", urgent: true });
       } else {
         const mins = totalMins % 60;
-        setState({ label: `Deletes in ${mins}m`, cls: "bg-red-600/90 text-white" });
+        setState({ label: `Deletes in ${mins}m`, cls: "bg-red-600/90 text-white", urgent: true });
       }
     };
     compute();
@@ -62,9 +63,17 @@ function AlbumDeleteBadge({ expiresAt }: { expiresAt: string | null | Date }) {
   const countdown = useDeleteCountdown(expiresAt);
   if (!countdown) return null;
   return (
-    <div className={`absolute top-2 left-2 ${countdown.cls} px-2 py-1 rounded-full text-[11px] font-semibold shadow-lg flex items-center gap-1 pointer-events-none`}>
-      <Clock className="h-3 w-3 shrink-0" />
-      {countdown.label}
+    <div className={cn(
+      'absolute top-2 left-2 rounded-full p-[2px] shadow-lg pointer-events-none',
+      countdown.urgent ? 'bg-gradient-to-r from-red-500 to-red-300' : 'bg-gradient-to-r from-pink-400 to-purple-400'
+    )}>
+      <div className={cn(
+        'px-2 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1',
+        countdown.urgent ? 'bg-red-600 text-white' : 'bg-purple-600 text-white'
+      )}>
+        <Clock className="h-3 w-3 shrink-0" />
+        {countdown.label}
+      </div>
     </div>
   );
 }

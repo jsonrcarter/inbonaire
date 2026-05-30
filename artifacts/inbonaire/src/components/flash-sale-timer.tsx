@@ -55,26 +55,33 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire,
   const pad = (n: number) => n.toString().padStart(2, '0');
   
   if (variant === 'badge') {
-    const isUrgent = timeLeft.total < 60 * 60 * 1000;
-    const displayTime = timeLeft.days > 0 
+    const isUrgent = timeLeft.total < 24 * 60 * 60 * 1000;
+    const isVeryUrgent = timeLeft.total < 60 * 60 * 1000;
+    const displayTime = timeLeft.days > 0
       ? `${timeLeft.days}d ${pad(timeLeft.hours)}h`
       : timeLeft.hours > 0
         ? `${pad(timeLeft.hours)}:${pad(timeLeft.minutes)}:${pad(timeLeft.seconds)}`
         : `${pad(timeLeft.minutes)}:${pad(timeLeft.seconds)}`;
     const Icon = IconComponent ?? Zap;
-    
+
     return (
-      <Badge 
+      <Badge
         className={cn(
-          "text-white animate-pulse",
+          "text-white animate-pulse border-0 p-[2px]",
           isUrgent
-            ? "bg-gradient-to-r from-red-700 to-red-500 animate-[pulse_0.6s_ease-in-out_infinite]"
-            : "bg-gradient-to-r from-red-500 to-orange-500",
+            ? "bg-gradient-to-r from-red-500 to-red-300"
+            : "bg-gradient-to-r from-pink-400 to-purple-400",
           className
         )}
       >
-        <Icon className="h-3 w-3 mr-1" />
-        {displayTime}
+        <span className={cn(
+          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+          isVeryUrgent ? "bg-red-600 animate-[pulse_0.6s_ease-in-out_infinite]" : "",
+          isUrgent ? "bg-red-600 text-white" : "bg-purple-600 text-white"
+        )}>
+          <Icon className="h-3 w-3 mr-1" />
+          {displayTime}
+        </span>
       </Badge>
     );
   }

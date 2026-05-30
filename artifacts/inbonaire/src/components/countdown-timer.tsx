@@ -45,15 +45,31 @@ export function CountdownTimer({ targetDate, className, prefix }: CountdownTimer
     label = `${timeLeft.minutes}m ${timeLeft.seconds}s`;
   }
 
+  /*
+    Gradient-stroke border achieved with an outer gradient wrapper (p-[2px])
+    and an inner solid-colour span. Normal = purple bg + pink→purple border.
+    Urgent (< 24 h) = red bg + red gradient border.
+  */
   return (
     <span
       className={cn(
-        'text-xs font-medium tabular-nums',
-        isVeryUrgent ? 'text-red-600 animate-pulse' : isUrgent ? 'text-red-500' : 'text-muted-foreground',
+        'inline-flex items-center rounded-full p-[2px] shadow-sm',
+        isUrgent
+          ? 'bg-gradient-to-r from-red-500 to-red-300'
+          : 'bg-gradient-to-r from-pink-400 to-purple-400',
         className,
       )}
     >
-      {prefix ? `${prefix} ${label}` : label}
+      <span
+        className={cn(
+          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+          isVeryUrgent ? 'animate-pulse' : '',
+          isUrgent ? 'bg-red-600 text-white' : 'bg-purple-600 text-white',
+        )}
+      >
+        {prefix && <span className="opacity-90">{prefix}</span>}
+        {label}
+      </span>
     </span>
   );
 }
