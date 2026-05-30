@@ -104,6 +104,126 @@ function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * c;
 }
 
+function isEventPast(event: any): boolean {
+  const now = new Date();
+  if (event.endDate) return new Date(event.endDate) < now;
+  const startRef = event.startDate || event.date;
+  if (startRef) return new Date(startRef) < now;
+  return false;
+}
+
+type HappyHourCountdownState =
+  | { state: 'live'; msLeft: number }
+  | { state: 'starting_today'; msLeft: number }
+  | { state: 'future'; dayName: string; daysAway: number }
+  | { state: 'none' };
+
+function getNextHappyHourCountdown(listing: any): HappyHourCountdownState {
+  if (!listing.daysOfWeek?.length || !listing.startTime || !listing.endTime) {
+    return { state: 'none' };
+  }
+
+  const parseMin = (timeStr: string): number => {
+    const t = timeStr.trim();
+    const m24 = t.match(/^(\d{1,2}):(\d{2})$/);
+    if (m24) return parseInt(m24[1]) * 60 + parseInt(m24[2]);
+    const m12 = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (m12) {
+      let h = parseInt(m12[1]);
+      const m = parseInt(m12[2]);
+      if (m12[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+      if (m12[3].toUpperCase() === 'AM' && h === 12) h = 0;
+      return h * 60 + m;
+    }
+    return -1;
+  };
+
+  const now = new Date();
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const todayIndex = now.getDay();
+  const currentMin = now.getHours() * 60 + now.getMinutes();
+  const subMinMs = now.getSeconds() * 1000 + now.getMilliseconds();
+
+  const startMin = parseMin(listing.startTime);
+  const endMin = parseMin(listing.endTime);
+  if (startMin === -1 || endMin === -1) return { state: 'none' };
+
+  const todayName = DAY_NAMES[todayIndex];
+  if (listing.daysOfWeek.includes(todayName)) {
+    const crossesMidnight = endMin <= startMin;
+    const isLive = crossesMidnight
+      ? currentMin >= startMin || currentMin < endMin
+      : currentMin >= startMin && currentMin < endMin;
+
+    if (isLive) {
+      const endMinAdj = crossesMidnight && currentMin >= startMin ? endMin + 1440 : endMin;
+      const msLeft = Math.max(0, (endMinAdj - currentMin) * 60 * 1000 - subMinMs);
+      return { state: 'live', msLeft };
+    }
+
+    if (currentMin < startMin) {
+      const msLeft = Math.max(0, (startMin - currentMin) * 60 * 1000 - subMinMs);
+      return { state: 'starting_today', msLeft };
+    }
+  }
+
+  for (let i = 1; i <= 7; i++) {
+    const nextName = DAY_NAMES[(todayIndex + i) % 7];
+    if (listing.daysOfWeek.includes(nextName)) {
+      return { state: 'future', dayName: nextName, daysAway: i };
+    }
+  }
+
+  return { state: 'none' };
+}
+
+function HappyHourCountdownBadge({ listing }: { listing: any }) {
+  const [countdown, setCountdown] = useState<HappyHourCountdownState>(() => getNextHappyHourCountdown(listing));
+
+  useEffect(() => {
+    const id = setInterval(() => setCountdown(getNextHappyHourCountdown(listing)), 1000);
+    return () => clearInterval(id);
+  }, [listing.daysOfWeek, listing.startTime, listing.endTime]);
+
+  if (countdown.state === 'none') return null;
+
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const fmtMs = (ms: number) => {
+    const totalS = Math.floor(ms / 1000);
+    const s = totalS % 60;
+    const m = Math.floor(totalS / 60) % 60;
+    const h = Math.floor(totalS / 3600);
+    if (h > 0) return `${h}h ${pad(m)}m`;
+    if (m > 0) return `${pad(m)}m ${pad(s)}s`;
+    return `${pad(s)}s`;
+  };
+
+  if (countdown.state === 'live') {
+    return (
+      <Badge className="text-xs text-white bg-green-500 border-none shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 font-bold animate-pulse">
+        <Clock className="h-3 w-3 mr-1" />
+        Ends in {fmtMs(countdown.msLeft)}
+      </Badge>
+    );
+  }
+
+  if (countdown.state === 'starting_today') {
+    return (
+      <Badge className="text-xs text-white bg-gradient-to-r from-orange-500 to-amber-500 border-none shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 font-bold">
+        <Clock className="h-3 w-3 mr-1" />
+        Starts in {fmtMs(countdown.msLeft)}
+      </Badge>
+    );
+  }
+
+  return (
+    <Badge className="text-xs text-white bg-gradient-to-r from-blue-500 to-blue-600 border-none shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 font-bold">
+      <Clock className="h-3 w-3 mr-1" />
+      Next {countdown.dayName.substring(0, 3)} in {countdown.daysAway}d
+    </Badge>
+  );
+}
+
 function BusinessHeroBanner({ businessId }: { businessId: number }) {
   const { data: biz } = useQuery<any>({
     queryKey: ['/api/businesses', businessId],
@@ -150,6 +270,7 @@ interface EventCardProps {
   setSelectedEventTitle: (title: string) => void;
   setShowInviteDialog: (show: boolean) => void;
   setSelectedEventId?: (id: number | null) => void;
+  isPast?: boolean;
   t: (key: string, fallback?: string) => string;
 }
 
@@ -175,6 +296,7 @@ function EventCard({
   setSelectedEventTitle,
   setShowInviteDialog,
   setSelectedEventId,
+  isPast = false,
   t,
 }: EventCardProps) {
   const distance = userLocation ? calculateDistance(
@@ -256,6 +378,15 @@ function EventCard({
             ) : null;
           })()}
           {(() => {
+            if (isPast) {
+              return (
+                <div className="absolute top-2 right-2 z-10">
+                  <Badge className="bg-gray-500/80 text-white border-none shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold">
+                    Past
+                  </Badge>
+                </div>
+              );
+            }
             const startTarget = event.startDate
               ? new Date(event.startDate)
               : event.date instanceof Date
@@ -540,6 +671,15 @@ function ChallengeCard({
           )}
           {(() => {
             const endTarget = challenge.endDate ? new Date(challenge.endDate) : null;
+            if (endTarget && endTarget <= new Date()) {
+              return (
+                <div className="absolute top-2 right-2 z-10">
+                  <Badge className="bg-gray-500/80 text-white border-none shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold">
+                    Ended
+                  </Badge>
+                </div>
+              );
+            }
             return endTarget && endTarget > new Date() && challenge.status === 'ACTIVE'
               ? (
                 <div className="absolute top-2 right-2 z-10">
@@ -754,6 +894,7 @@ export default function EventsPage() {
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
   const [showAddHappyHour, setShowAddHappyHour] = useState(false);
   const [happeningNowFilter, setHappeningNowFilter] = useState(false);
+  const [showPastEvents, setShowPastEvents] = useState(false);
   const [editingEvent, setEditingEvent] = useState(false);
   const [isUploadingEventImage, setIsUploadingEventImage] = useState(false);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
@@ -1659,6 +1800,9 @@ export default function EventsPage() {
     return filtered;
   }, [events, searchQuery, selectedCategory, locationFilter, dateFilter, userLocation]);
 
+  const upcomingEvents = React.useMemo(() => filteredEvents.filter(e => !isEventPast(e)), [filteredEvents]);
+  const pastEvents = React.useMemo(() => filteredEvents.filter(e => isEventPast(e)), [filteredEvents]);
+
   // Get unique categories for filter options
   const categories = ['All Events', ...EVENT_CATEGORIES.map(c => c.id)];
 
@@ -1974,7 +2118,7 @@ export default function EventsPage() {
 
                       <div className="flex justify-between items-center pt-2 border-t">
                         <span className="text-sm text-muted-foreground">
-                          {filteredEvents.length} {t('events.eventsFound')}
+                          {upcomingEvents.length} {t('events.eventsFound')}
                         </span>
                         <Button
                           variant="ghost"
@@ -1991,6 +2135,19 @@ export default function EventsPage() {
               </div>
 
               {/* Events Grid */}
+              {pastEvents.length > 0 && (
+                <div className="flex justify-end mb-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground"
+                    onClick={() => setShowPastEvents(v => !v)}
+                  >
+                    <ChevronDown className={cn("h-3.5 w-3.5 mr-1 transition-transform", showPastEvents && "rotate-180")} />
+                    {showPastEvents ? `Hide past events` : `Show past events (${pastEvents.length})`}
+                  </Button>
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-4">
                 {eventsError ? (
                   <div className="col-span-full">
@@ -2001,8 +2158,9 @@ export default function EventsPage() {
                       onRetry={() => refetchEvents()}
                     />
                   </div>
-                ) : filteredEvents.length > 0 ? (
-                  filteredEvents.map((event) => (
+                ) : upcomingEvents.length > 0 || (showPastEvents && pastEvents.length > 0) ? (
+                  <>
+                    {upcomingEvents.map((event) => (
                     <EventCard
                       key={event.id}
                       event={event}
@@ -2027,7 +2185,36 @@ export default function EventsPage() {
                       setSelectedEventId={setSelectedEventId}
                       t={t}
                     />
-                  ))
+                  ))}
+                    {showPastEvents && pastEvents.map((event) => (
+                      <div key={`past-${event.id}`} className="opacity-60">
+                        <EventCard
+                          event={event}
+                          userLocation={userLocation}
+                          user={user}
+                          businessAccounts={businessAccounts}
+                          isAdminOrSupport={isAdminOrSupport}
+                          deleteEventMutation={deleteEventMutation}
+                          setSelectedEvent={setSelectedEvent}
+                          setShowEventDetails={setShowEventDetails}
+                          startEditEvent={startEditEvent}
+                          handleToggleFavorite={handleToggleFavorite}
+                          favorites={favorites}
+                          myWaitlistEntries={myWaitlistEntries}
+                          leaveWaitlistMutation={leaveWaitlistMutation}
+                          joinWaitlistMutation={joinWaitlistMutation}
+                          handleBuyTickets={handleBuyTickets}
+                          handleJoinFreeEvent={handleJoinFreeEvent}
+                          unjoinEventMutation={unjoinEventMutation}
+                          setSelectedEventTitle={setSelectedEventTitle}
+                          setShowInviteDialog={setShowInviteDialog}
+                          setSelectedEventId={setSelectedEventId}
+                          isPast
+                          t={t}
+                        />
+                      </div>
+                    ))}
+                  </>
                 ) : (
                   <div className="col-span-full text-center py-8">
                     <div className="text-muted-foreground">
@@ -2180,6 +2367,9 @@ export default function EventsPage() {
                               </div>
                             )}
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/20"></div>
+                            <div className="absolute top-2 right-2 z-10">
+                              <HappyHourCountdownBadge listing={listing} />
+                            </div>
                           </div>
 
                           <div className="p-4">

@@ -510,7 +510,10 @@ export function registerEventsRoutes(app: Express): void {
         businessType: businesses.businessType,
       }).from(happyHourListings)
         .innerJoin(businesses, eq(happyHourListings.businessId, businesses.id))
-        .where(eq(happyHourListings.status, 'active'));
+        .where(and(
+          eq(happyHourListings.status, 'active'),
+          or(isNull(happyHourListings.validUntil), gte(happyHourListings.validUntil, new Date()))
+        ));
       return res.json(listings);
     } catch (error) {
       logRouteError('Error fetching happy hour listings', error, req);

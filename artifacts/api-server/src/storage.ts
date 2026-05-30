@@ -6742,7 +6742,12 @@ export class DatabaseStorage {
 
   // Happy Hour Listing methods
   async getHappyHourListings(): Promise<HappyHourListing[]> {
-    return await db.select().from(happyHourListings).where(eq(happyHourListings.status, 'active')).orderBy(desc(happyHourListings.createdAt));
+    return await db.select().from(happyHourListings).where(
+      and(
+        eq(happyHourListings.status, 'active'),
+        or(isNull(happyHourListings.validUntil), gte(happyHourListings.validUntil, new Date()))
+      )
+    ).orderBy(desc(happyHourListings.createdAt));
   }
 
   async getHappyHourListingsByBusiness(businessId: number): Promise<HappyHourListing[]> {
