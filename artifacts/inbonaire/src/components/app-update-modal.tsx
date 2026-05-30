@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 interface ChangelogData {
   version: string;
@@ -13,6 +14,7 @@ interface ChangelogData {
 const STORAGE_KEY = "inbonaire_last_changelog_version";
 
 export function AppUpdateModal() {
+  const { user } = useAuth();
   const [visible, setVisible] = useState(false);
 
   const { data: changelog } = useQuery<ChangelogData | null>({
@@ -24,6 +26,7 @@ export function AppUpdateModal() {
     },
     staleTime: 1000 * 60 * 60,
     retry: false,
+    enabled: !!user,
   });
 
   useEffect(() => {
@@ -33,6 +36,8 @@ export function AppUpdateModal() {
       setVisible(true);
     }
   }, [changelog]);
+
+  if (!user) return null;
 
   function handleOk() {
     if (changelog) {
