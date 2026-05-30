@@ -6441,7 +6441,7 @@ export default function ProfilePage() {
                 )}
                 <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
                   <Clock className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium">
                       {format(new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate), 'MMMM d, yyyy')}
                     </p>
@@ -6449,6 +6449,11 @@ export default function ProfilePage() {
                       {format(new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate), 'h:mm a')}
                       {selectedBookingDetail.endTime && ` – ${format(new Date(selectedBookingDetail.endTime), 'h:mm a')}`}
                     </p>
+                    {new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate) > new Date() && (
+                      <div className="mt-1.5">
+                        <CountdownTimer targetDate={new Date(selectedBookingDetail.startTime || selectedBookingDetail.bookingDate)} />
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
