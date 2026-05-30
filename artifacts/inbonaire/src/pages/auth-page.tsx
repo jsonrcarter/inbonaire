@@ -538,7 +538,7 @@ export default function AuthPage() {
                 </div>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-6 flex justify-center">
                 <SocialLoginButton
                   provider="google"
                   onClick={handleGoogleLogin}
