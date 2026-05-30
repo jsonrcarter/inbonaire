@@ -35,7 +35,10 @@ import {
   BellOff,
   Flag,
   ImagePlus,
+  PhoneCall,
+  Video,
 } from 'lucide-react';
+import { VideoCallModal, type CallType, type CallState } from '@/components/video-call-modal';
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
 import { useLanguage } from '@/hooks/use-language';
@@ -699,9 +702,11 @@ interface ChatViewProps {
   onNavigate: (path: string) => void;
   onNewChat: () => void;
   typingUser?: { name: string } | null;
+  onStartVoiceCall?: () => void;
+  onStartVideoCall?: () => void;
 }
 
-function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate, onNewChat, typingUser }: ChatViewProps) {
+function ChatView({ currentChat, selectedChat, onBack, currentMessages, messagesEndRef, onClearChat, onMute, onReport, onNavigate, onNewChat, typingUser, onStartVoiceCall, onStartVideoCall }: ChatViewProps) {
   if (!currentChat && !selectedChat) {
     return (
       <div className="hidden md:flex flex-col items-center justify-center h-full bg-muted/20 text-center px-8">
@@ -818,6 +823,28 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
         </div>
 
         <div className="flex items-center gap-1">
+          {currentChat?.type === 'friend' && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={onStartVoiceCall}
+                title="Voice call"
+              >
+                <PhoneCall className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={onStartVideoCall}
+                title="Video call"
+              >
+                <Video className="h-4 w-4" />
+              </Button>
+            </>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -1098,6 +1125,218 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [callState, setCallState] = React.useState<CallState | 'idle'>('idle');
+  const [callType, setCallType] = React.useState<CallType>('audio');
+  const [callPartnerId, setCallPartnerId] = React.useState<number | null>(null);
+  const [localStream, setLocalStream] = React.useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = React.useState<MediaStream | null>(null);
+  const [isMuted, setIsMuted] = React.useState(false);
+  const [isVideoOff, setIsVideoOff] = React.useState(false);
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const incomingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const incomingCallInfoRef = useRef<{ fromUserId: number; callType: CallType; fromName: string; fromAvatar?: string } | null>(null);
+  const callPartnerIdRef = useRef<number | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const callStateRef = useRef<CallState | 'idle'>('idle');
+  const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
+  React.useEffect(() => { callPartnerIdRef.current = callPartnerId; }, [callPartnerId]);
+  React.useEffect(() => { localStreamRef.current = localStream; }, [localStream]);
+  React.useEffect(() => { callStateRef.current = callState; }, [callState]);
+
+  const ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
+
+  const drainPendingCandidates = React.useCallback(async () => {
+    const pc = peerConnectionRef.current;
+    if (!pc || !pc.remoteDescription) return;
+    const candidates = pendingIceCandidatesRef.current.splice(0);
+    for (const c of candidates) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch { /* ignore stale */ }
+    }
+  }, []);
+
+  const cleanupCall = React.useCallback((notifyPartnerId?: number | null) => {
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+    pendingIceCandidatesRef.current = [];
+    const s = localStreamRef.current;
+    if (s) { s.getTracks().forEach(t => t.stop()); }
+    setLocalStream(null);
+    setRemoteStream(null);
+    if (notifyPartnerId != null) {
+      sendMessage({ type: 'CALL_HANGUP', targetUserId: notifyPartnerId });
+    }
+    setCallState('idle');
+    setCallPartnerId(null);
+    setIsMuted(false);
+    setIsVideoOff(false);
+    incomingOfferRef.current = null;
+    incomingCallInfoRef.current = null;
+  }, [sendMessage]);
+
+  const createPeerConnection = React.useCallback((partnerId: number) => {
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+    }
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        sendMessage({ type: 'CALL_ICE_CANDIDATE', targetUserId: partnerId, candidate: event.candidate });
+      }
+    };
+    pc.ontrack = (event) => {
+      setRemoteStream(event.streams[0] ?? null);
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+        cleanupCall(null);
+      }
+    };
+    peerConnectionRef.current = pc;
+    return pc;
+  }, [sendMessage, cleanupCall]);
+
+  const startCall = React.useCallback(async (partnerId: number, type: CallType) => {
+    if (callStateRef.current !== 'idle') return;
+    setCallType(type);
+    setCallPartnerId(partnerId);
+    setCallState('calling');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: type === 'video', audio: true });
+      setLocalStream(stream);
+      const pc = createPeerConnection(partnerId);
+      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendMessage({
+        type: 'CALL_OFFER',
+        targetUserId: partnerId,
+        sdp: offer,
+        callType: type,
+        fromName: (user as any)?.fullName || (user as any)?.username || 'Someone',
+        fromAvatar: (user as any)?.profilePicture || null,
+      });
+    } catch {
+      toast({ title: 'Call failed', description: 'Could not access your microphone or camera.', variant: 'destructive' });
+      cleanupCall(null);
+    }
+  }, [createPeerConnection, sendMessage, user, toast, cleanupCall]);
+
+  const acceptCall = React.useCallback(async () => {
+    const info = incomingCallInfoRef.current;
+    const offer = incomingOfferRef.current;
+    if (!info || !offer) return;
+    const partnerId = info.fromUserId;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: callType === 'video', audio: true });
+      setLocalStream(stream);
+      const pc = createPeerConnection(partnerId);
+      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      await drainPendingCandidates();
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendMessage({ type: 'CALL_ANSWER', targetUserId: partnerId, sdp: answer });
+      setCallState('connected');
+    } catch {
+      toast({ title: 'Call failed', description: 'Could not access your microphone or camera.', variant: 'destructive' });
+      sendMessage({ type: 'CALL_REJECT', targetUserId: partnerId });
+      cleanupCall(null);
+    }
+  }, [callType, createPeerConnection, sendMessage, toast, cleanupCall, drainPendingCandidates]);
+
+  const rejectCall = React.useCallback(() => {
+    const partnerId = callPartnerIdRef.current;
+    if (partnerId != null) sendMessage({ type: 'CALL_REJECT', targetUserId: partnerId });
+    cleanupCall(null);
+  }, [sendMessage, cleanupCall]);
+
+  const hangup = React.useCallback(() => {
+    cleanupCall(callPartnerIdRef.current);
+  }, [cleanupCall]);
+
+  const toggleMute = React.useCallback(() => {
+    const s = localStreamRef.current;
+    if (s) {
+      const track = s.getAudioTracks()[0];
+      if (track) { track.enabled = !track.enabled; setIsMuted(!track.enabled); }
+    }
+  }, []);
+
+  const toggleVideo = React.useCallback(() => {
+    const s = localStreamRef.current;
+    if (s) {
+      const track = s.getVideoTracks()[0];
+      if (track) { track.enabled = !track.enabled; setIsVideoOff(!track.enabled); }
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const unsubOffer = subscribe('CALL_OFFER', (msg: any) => {
+      const fromId = typeof msg.fromUserId === 'number' ? msg.fromUserId : null;
+      if (!fromId) return;
+      if (callStateRef.current !== 'idle') {
+        sendMessage({ type: 'CALL_REJECT', targetUserId: fromId });
+        return;
+      }
+      incomingOfferRef.current = msg.sdp;
+      incomingCallInfoRef.current = {
+        fromUserId: fromId,
+        callType: msg.callType || 'audio',
+        fromName: msg.fromName || 'Someone',
+        fromAvatar: msg.fromAvatar,
+      };
+      setCallPartnerId(fromId);
+      setCallType(msg.callType || 'audio');
+      setCallState('incoming');
+    });
+    const unsubAnswer = subscribe('CALL_ANSWER', async (msg: any) => {
+      const fromId = typeof msg.fromUserId === 'number' ? msg.fromUserId : null;
+      if (fromId !== callPartnerIdRef.current) return;
+      if (peerConnectionRef.current && msg.sdp) {
+        try {
+          await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          await drainPendingCandidates();
+          setCallState('connected');
+        } catch { /* ignore race conditions */ }
+      }
+    });
+    const unsubIce = subscribe('CALL_ICE_CANDIDATE', async (msg: any) => {
+      const fromId = typeof msg.fromUserId === 'number' ? msg.fromUserId : null;
+      if (fromId !== callPartnerIdRef.current) return;
+      if (!msg.candidate) return;
+      const pc = peerConnectionRef.current;
+      if (pc && pc.remoteDescription) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch { /* ignore */ }
+      } else {
+        pendingIceCandidatesRef.current.push(msg.candidate);
+      }
+    });
+    const unsubHangup = subscribe('CALL_HANGUP', (msg: any) => {
+      const fromId = typeof msg.fromUserId === 'number' ? msg.fromUserId : null;
+      if (fromId !== callPartnerIdRef.current) return;
+      if (callStateRef.current !== 'idle') {
+        cleanupCall(null);
+        setCallState('ended' as any);
+        setTimeout(() => setCallState('idle'), 1500);
+      }
+    });
+    const unsubReject = subscribe('CALL_REJECT', (msg: any) => {
+      const fromId = typeof msg.fromUserId === 'number' ? msg.fromUserId : null;
+      if (fromId !== callPartnerIdRef.current) return;
+      if (callStateRef.current === 'calling') {
+        cleanupCall(null);
+        toast({ title: 'Call declined', description: 'The other person declined your call.' });
+      }
+    });
+    return () => { unsubOffer(); unsubAnswer(); unsubIce(); unsubHangup(); unsubReject(); };
+  }, [subscribe, sendMessage, cleanupCall, toast, drainPendingCandidates]);
+
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
     queryKey: ['/api/messages'],
     enabled: !!user,
@@ -1356,8 +1595,31 @@ export default function ChatPage() {
     },
   });
 
+  const callPartnerChat = chats.find(c => c.recipientId === callPartnerId);
+  const callRemoteName = callPartnerChat?.name ?? incomingCallInfoRef.current?.fromName ?? 'Unknown';
+  const callRemoteAvatar = callPartnerChat?.avatar ?? incomingCallInfoRef.current?.fromAvatar;
+
   return (
     <div className="flex flex-col bg-background pb-nav-safe" style={{ height: 'calc(100dvh - 60px - var(--bottom-nav-height, 4rem))' }}>
+      {callState !== 'idle' && (
+        <VideoCallModal
+          callState={callState as CallState}
+          callType={callType}
+          localUserId={user?.id ?? 0}
+          remoteUserId={callPartnerId ?? 0}
+          remoteName={callRemoteName}
+          remoteAvatar={callRemoteAvatar}
+          localStream={localStream}
+          remoteStream={remoteStream}
+          isMuted={isMuted}
+          isVideoOff={isVideoOff}
+          onHangup={hangup}
+          onAccept={acceptCall}
+          onReject={rejectCall}
+          onToggleMute={toggleMute}
+          onToggleVideo={toggleVideo}
+        />
+      )}
       {(connectionStatus === 'disconnected' || connectionStatus === 'error') && (
         <div className="flex items-center justify-center gap-2 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-xs py-2 px-4 border-b border-amber-200 dark:border-amber-800">
           <WifiOff className="h-3.5 w-3.5 shrink-0" />
@@ -1407,6 +1669,8 @@ export default function ChatPage() {
               onNavigate={navigate}
               onNewChat={() => setShowNewChat(true)}
               typingUser={typingUser}
+              onStartVoiceCall={() => selectedChat != null && startCall(selectedChat, 'audio')}
+              onStartVideoCall={() => selectedChat != null && startCall(selectedChat, 'video')}
             />
           </div>
           {selectedChat !== null && (

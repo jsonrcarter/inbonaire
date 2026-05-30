@@ -335,6 +335,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
 
+        if (
+          data.type === 'CALL_OFFER' ||
+          data.type === 'CALL_ANSWER' ||
+          data.type === 'CALL_ICE_CANDIDATE' ||
+          data.type === 'CALL_HANGUP' ||
+          data.type === 'CALL_REJECT'
+        ) {
+          const targetUserId = typeof data.targetUserId === 'number' ? data.targetUserId : null;
+          if (targetUserId != null && authenticatedUserId != null) {
+            const friendship = await storage.getFriendshipBetweenUsers(authenticatedUserId, targetUserId).catch(() => null);
+            if (!friendship || friendship.status !== 'ACCEPTED') {
+              return;
+            }
+            broadcastToUser(targetUserId, {
+              ...data,
+              fromUserId: authenticatedUserId,
+            });
+          }
+        }
+
         if (ws.readyState === WebSocket.OPEN && data.type === 'ping') {
           ws.send(JSON.stringify({ type: 'pong', data }));
         }

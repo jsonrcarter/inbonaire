@@ -748,6 +748,69 @@ export function registerSupportMiscRoutes(app: Express): void {
     }
   });
 
+  // Canned responses (support agents / business owners)
+  app.get('/api/canned-responses', authMiddleware, async (req, res) => {
+    try {
+      const responses = await storage.getCannedResponses();
+      return res.json(responses);
+    } catch (error: any) {
+      logRouteError('Error getting canned responses', error, req);
+      return res.status(500).json({ error: 'Failed to get canned responses' });
+    }
+  });
+
+  app.post('/api/canned-responses', authMiddleware, async (req, res) => {
+    try {
+      const { title, content, category, shortcut } = req.body as Record<string, string>;
+      if (!title?.trim() || !content?.trim()) {
+        return res.status(400).json({ error: 'title and content are required' });
+      }
+      const created = await storage.createCannedResponse({ title: title.trim(), content: content.trim(), category: category?.trim() || null, shortcut: shortcut?.trim() || null });
+      return res.status(201).json(created);
+    } catch (error: any) {
+      logRouteError('Error creating canned response', error, req);
+      return res.status(500).json({ error: 'Failed to create canned response' });
+    }
+  });
+
+  app.patch('/api/canned-responses/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt((req.params as Record<string, string>).id);
+      if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
+      const { title, content, category, shortcut, isActive } = req.body as Record<string, any>;
+      const updated = await storage.updateCannedResponse(id, { title, content, category, shortcut, isActive });
+      if (!updated) return res.status(404).json({ error: 'Canned response not found' });
+      return res.json(updated);
+    } catch (error: any) {
+      logRouteError('Error updating canned response', error, req);
+      return res.status(500).json({ error: 'Failed to update canned response' });
+    }
+  });
+
+  app.delete('/api/canned-responses/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt((req.params as Record<string, string>).id);
+      if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
+      await storage.deleteCannedResponse(id);
+      return res.status(204).send();
+    } catch (error: any) {
+      logRouteError('Error deleting canned response', error, req);
+      return res.status(500).json({ error: 'Failed to delete canned response' });
+    }
+  });
+
+  app.post('/api/canned-responses/:id/use', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt((req.params as Record<string, string>).id);
+      if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
+      await storage.incrementCannedResponseUsage(id);
+      return res.status(204).send();
+    } catch (error: any) {
+      logRouteError('Error incrementing canned response usage', error, req);
+      return res.status(500).json({ error: 'Failed to update usage count' });
+    }
+  });
+
   // Daily sales summary
   app.get('/api/pos/daily-summary/:businessId', authMiddleware, async (req, res) => {
     try {
