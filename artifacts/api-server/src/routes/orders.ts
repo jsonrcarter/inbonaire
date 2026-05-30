@@ -310,6 +310,11 @@ export function registerOrderRoutes(app: Express): void {
         if (deal && deal.discount) {
           const now = new Date();
           const validUntil = deal.validUntil ? new Date(deal.validUntil) : null;
+          if (validUntil && validUntil < now) {
+            return res.status(400).json({
+              message: "This special offer has expired and is no longer available."
+            });
+          }
           if (!validUntil || validUntil >= now) {
             const discountStr = deal.discount || '';
             if (discountStr.includes('%')) {

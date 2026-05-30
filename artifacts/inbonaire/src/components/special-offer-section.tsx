@@ -415,6 +415,7 @@ export function SpecialOfferSection({
         onClose={() => setIsDetailOpen(false)}
         deal={selectedDeal}
         businessType={businessType}
+        isExpired={selectedDeal ? (selectedDeal.validUntil ? new Date(selectedDeal.validUntil) < new Date() : false) : false}
         onAddToCart={handleAddToCart}
         onCheckAvailability={onCheckAvailability ? handleCheckAvailability : undefined}
         onSendGift={handleSendGift}

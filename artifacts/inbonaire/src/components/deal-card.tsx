@@ -216,6 +216,7 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
       onClose={() => setShowOfferModal(false)}
       deal={modalDeal}
       businessType={effectiveBusinessType}
+      isExpired={deal.validUntil ? new Date(deal.validUntil) < new Date() : false}
       onAddToCart={handleAddToCart}
       onCheckAvailability={effectiveBusinessType === "SERVICE" ? handleAddToCart : undefined}
       onSendGift={handleSendGift}

@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch, Share2 } from "lucide-react";
+import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch, Share2, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
@@ -30,6 +30,7 @@ interface SpecialOfferDetailModalProps {
     };
   } | null;
   businessType?: string;
+  isExpired?: boolean;
   onAddToCart?: () => void;
   onCheckAvailability?: () => void;
   onSendGift?: () => void;
@@ -79,6 +80,7 @@ export function SpecialOfferDetailModal({
   onClose,
   deal,
   businessType,
+  isExpired: isExpiredProp,
   onAddToCart,
   onCheckAvailability,
   onSendGift,
@@ -114,6 +116,8 @@ export function SpecialOfferDetailModal({
       setLocation(`/business/${deal.business.id}`);
     }
   };
+
+  const isExpired = isExpiredProp || (deal.validUntil ? new Date(deal.validUntil) < new Date() : false);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -210,7 +214,16 @@ export function SpecialOfferDetailModal({
               </Button>
             </div>
             <div className="flex gap-2">
-              {(businessType === "SERVICE" || deal.business?.businessType === "SERVICE") ? (
+              {isExpired ? (
+                <Button
+                  onClick={onClose}
+                  variant="destructive"
+                  className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                >
+                  <X className="w-4 h-4 mr-2" />
+                  {t('businessProfile.specialsOver', "Special's Over")}
+                </Button>
+              ) : (businessType === "SERVICE" || deal.business?.businessType === "SERVICE") ? (
                 <Button
                   onClick={onCheckAvailability || onAddToCart}
                   className={`flex-1 ${theme.button} text-white`}
@@ -227,7 +240,7 @@ export function SpecialOfferDetailModal({
                   {t('businessProfile.addToCart', 'Add to Cart')}
                 </Button>
               )}
-              {deal.isGiftable && (
+              {deal.isGiftable && !isExpired && (
                 <Button
                   onClick={onSendGift}
                   variant="outline"

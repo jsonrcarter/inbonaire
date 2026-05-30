@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ShoppingCart, Sparkles, Tag } from "lucide-react";
+import { ShoppingCart, Sparkles, Tag, X } from "lucide-react";
 import { FlashSaleTimer } from "./flash-sale-timer";
 import { CountdownTimer } from "./countdown-timer";
 import { cn } from "@/lib/utils";
@@ -346,18 +346,30 @@ export function SpecialOfferCard({
         )}
 
         {offer?.items && (
-          <Button 
-            size="sm"
-            className={cn(
-              "w-full font-bold text-white text-xs h-8 border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
-              "bg-gradient-to-r shadow-lg",
-              gradientClass
-            )}
-            onClick={handleAddToCart}
-          >
-            <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-            {t('businessProfile.addToCart', 'Add to Cart')}
-          </Button>
+          (offer?.validUntil && new Date(offer.validUntil) < new Date()) ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              className="w-full font-bold text-white text-xs h-8 border-0 bg-red-600 hover:bg-red-700"
+              onClick={onClick}
+            >
+              <X className="w-3.5 h-3.5 mr-1.5" />
+              {t('businessProfile.specialsOver', "Special's Over")}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              className={cn(
+                "w-full font-bold text-white text-xs h-8 border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
+                "bg-gradient-to-r shadow-lg",
+                gradientClass
+              )}
+              onClick={handleAddToCart}
+            >
+              <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
+              {t('businessProfile.addToCart', 'Add to Cart')}
+            </Button>
+          )
         )}
       </CardContent>
     </Card>
