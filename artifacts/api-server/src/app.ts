@@ -36,7 +36,47 @@ app.use(
   }),
 );
 
-app.use(cors({ origin: true, credentials: true }));
+// ── CORS — locked to known domains ────────────────────────────────────────────
+// Static allowed origins: production domains + any extras from ALLOWED_ORIGINS
+// (comma-separated env var, e.g. "https://staging.inbonaire.com").
+// REPLIT_DOMAINS (comma-separated list of assigned *.replit.app domains for the
+// deployed app) is automatically included so the published preview keeps working.
+const _corsStaticOrigins = new Set<string>([
+  'https://inbonaire.com',
+  'https://www.inbonaire.com',
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)
+    : []),
+  ...(process.env.REPLIT_DOMAINS
+    ? process.env.REPLIT_DOMAINS.split(',').map(s => `https://${s.trim()}`).filter(s => s.length > 8)
+    : []),
+]);
+
+// Replit preview/dev domains — matched by pattern so any workspace subdomain works.
+// Covers *.replit.dev (workspace previews) and *.repl.co (legacy previews).
+const _corsReplitRe = /^https?:\/\/[a-zA-Z0-9][a-zA-Z0-9.-]*\.(replit\.dev|repl\.co)(:\d+)?$/;
+
+logger.info('[CORS] Allowed static origins', {
+  origins: [..._corsStaticOrigins],
+  replitPattern: _corsReplitRe.source,
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // No Origin header → same-origin or non-browser (curl, server-to-server): allow.
+      if (!origin) return callback(null, true);
+
+      if (_corsStaticOrigins.has(origin) || _corsReplitRe.test(origin)) {
+        return callback(null, true);
+      }
+
+      logger.warn('[CORS] Rejected cross-origin request', { origin });
+      callback(new Error(`Origin '${origin}' is not allowed by CORS policy`));
+    },
+    credentials: true,
+  }),
+);
 
 // ── Auth endpoints (low ceiling: 10 req / 15 min per IP) ──────────────────────
 app.use("/api/login",                 authLimiter);
