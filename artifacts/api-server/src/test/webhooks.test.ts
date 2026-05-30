@@ -397,6 +397,7 @@ describe('CXPay webhook endpoint — real routes + real PostgreSQL', () => {
     expect(res.status).toBe(200);
 
     const [row] = await db.select().from(newOrders).where(eq(newOrders.id, orderId));
+    // The CXPay webhook handler maps 'DECLINED' → paymentStatus 'FAILED'.
     expect(row.paymentStatus).toBe('FAILED');
   });
 });

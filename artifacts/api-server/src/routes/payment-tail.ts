@@ -378,11 +378,17 @@ export function registerPaymentTailRoutes(app: Express): void {
         return res.status(400).json({ error: debitResult.error || 'Insufficient wallet balance' });
       }
 
+      // balanceBefore = newBalance + chargeAmount (atomicWalletDebit returns new balance)
+      const balanceAfter = parseFloat(debitResult.newBalance);
+      const balanceBefore = balanceAfter + chargeAmount;
+
       // Create wallet transaction record
       const transaction = await storage.createWalletTransaction({
         userId: consumerId,
         type: 'DEBIT',
         amount: chargeAmount.toFixed(2),
+        balanceBefore: balanceBefore.toFixed(2),
+        balanceAfter: balanceAfter.toFixed(2),
         description: description || `Payment to ${business.name}`,
         status: 'COMPLETED',
         transactionId: txId

@@ -98,7 +98,7 @@ const mockUser = {
   email: 'test@example.com',
   password: '',
   role: 'CUSTOMER' as const,
-  emailVerified: false,
+  emailVerified: true,
   fullName: 'Test User',
   phoneNumber: null,
   createdAt: new Date("2025-01-01"),
@@ -307,11 +307,12 @@ describe('Auth Routes', () => {
       expect(res.status).toBe(200);
     });
 
-    it('allows login for an account whose email is not yet verified (emailVerified=false)', async () => {
-      // The passport LocalStrategy does not gate login on email verification —
-      // it only checks credentials.  Email verification is advisory only.
+    it('rejects login for an account whose email is not yet verified (emailVerified=false)', async () => {
+      // The login route returns 403 for users who have not verified their email.
+      // createdAt must be after the 2026-05-15 verification gate cutoff — legacy
+      // accounts (pre-cutoff) bypass the gate and would return 200 instead.
       const hashed = await hashPassword('Password123!');
-      const unverifiedUser = { ...mockUser, emailVerified: false, password: hashed };
+      const unverifiedUser = { ...mockUser, emailVerified: false, password: hashed, createdAt: new Date('2026-06-01') };
       mockStorage.getUserByUsername.mockResolvedValue(unverifiedUser);
       mockStorage.getUser.mockResolvedValue(unverifiedUser);
 
@@ -319,9 +320,7 @@ describe('Auth Routes', () => {
         .post('/api/login')
         .send({ username: 'testuser', password: 'Password123!' });
 
-      expect(res.status).toBe(200);
-      // The returned user carries the unverified flag so callers can prompt verification
-      expect(res.body.emailVerified).toBe(false);
+      expect(res.status).toBe(403);
     });
   });
 

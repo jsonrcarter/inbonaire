@@ -1627,8 +1627,8 @@ export function registerUserCommerceRoutes(app: Express): void {
 
       await storage.createWalletTransaction({
         userId,
-        type: 'TRANSFER',
-        amount: (-amount).toFixed(2),
+        type: 'DEBIT',
+        amount: amount.toFixed(2),
         balanceBefore: currentBalance.toFixed(2),
         balanceAfter: newBalance.toFixed(2),
         description: `Transfer to @${recipientUser.username}`
@@ -1641,7 +1641,7 @@ export function registerUserCommerceRoutes(app: Express): void {
 
       await storage.createWalletTransaction({
         userId: recipientUser.id,
-        type: 'TRANSFER',
+        type: 'CREDIT',
         amount: amount.toFixed(2),
         balanceBefore: recipientBalance.toFixed(2),
         balanceAfter: recipientNewBalance.toFixed(2),
