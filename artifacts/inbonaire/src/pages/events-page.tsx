@@ -273,7 +273,13 @@ function EventCard({
             return startTarget && startTarget > new Date()
               ? (
                 <div className="absolute top-2 right-2 z-10">
-                  <FlashSaleTimer endTime={startTarget} variant="badge" icon={Clock} hideOnExpire />
+                  <FlashSaleTimer
+                    endTime={startTarget}
+                    variant="badge"
+                    icon={Clock}
+                    hideOnExpire
+                    className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold"
+                  />
                 </div>
               )
               : null;
@@ -532,6 +538,22 @@ function ChallengeCard({
               {t('events.joined', 'Joined')}
             </Badge>
           )}
+          {(() => {
+            const endTarget = challenge.endDate ? new Date(challenge.endDate) : null;
+            return endTarget && endTarget > new Date() && challenge.status === 'ACTIVE'
+              ? (
+                <div className="absolute top-2 right-2 z-10">
+                  <FlashSaleTimer
+                    endTime={endTarget}
+                    variant="badge"
+                    icon={Clock}
+                    hideOnExpire
+                    className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold"
+                  />
+                </div>
+              )
+              : null;
+          })()}
         </div>
 
         {/* Right Side - Content (60% width) */}
