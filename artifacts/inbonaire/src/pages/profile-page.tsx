@@ -3283,7 +3283,10 @@ export default function ProfilePage() {
                             )}
                             <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                               {!isPast && event.startDate && (
-                                <FlashSaleTimer endTime={event.startDate} variant="badge" icon={Calendar} hideOnExpire />
+                                <>
+                                  <FlashSaleTimer endTime={event.startDate} variant="badge" icon={Calendar} hideOnExpire />
+                                  <CountdownTimer targetDate={event.startDate} />
+                                </>
                               )}
                               {attendeeCount != null && attendeeCount > 0 && (
                                 <span className="text-xs text-red-500 flex items-center gap-1">

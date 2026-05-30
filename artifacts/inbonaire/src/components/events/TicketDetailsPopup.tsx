@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink, Lock } from "lucide-react";
 import { FlashSaleTimer } from "@/components/flash-sale-timer";
+import { CountdownTimer } from "@/components/countdown-timer";
 import { format } from "date-fns";
 import QRCode from "qrcode";
 import { cn } from "@/lib/utils";
@@ -158,8 +159,9 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                 data-testid="event-cover-image"
               />
               {eventDate && eventDate > new Date() && (
-                <div className="absolute top-3 right-3 z-10">
+                <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5 items-end">
                   <FlashSaleTimer endTime={eventDate} variant="badge" icon={Clock} hideOnExpire />
+                  <CountdownTimer targetDate={eventDate} />
                 </div>
               )}
             </div>
@@ -229,8 +231,9 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                   )}
 
                   {!ticket.event?.imageUrl && eventDate && eventDate > new Date() && (
-                    <div className="flex items-center gap-1.5 text-sm">
+                    <div className="flex items-center gap-1.5 text-sm flex-wrap">
                       <FlashSaleTimer endTime={eventDate} variant="badge" icon={Clock} hideOnExpire />
+                      <CountdownTimer targetDate={eventDate} />
                     </div>
                   )}
 
