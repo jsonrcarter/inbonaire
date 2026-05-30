@@ -9,7 +9,7 @@ import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { removeSubscriptionFromServer } from "@/lib/notifications";
 
-type RegistrationResult = { requiresVerification: true; email: string; emailSendFailed?: boolean } | SelectUser;
+type RegistrationResult = { requiresVerification: true; email: string; emailSendFailed?: boolean; devVerifyUrl?: string } | SelectUser;
 
 type AuthContextType = {
   user: SelectUser | null;
@@ -124,8 +124,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if ('requiresVerification' in result && result.requiresVerification) {
         toast({
           title: "Account created!",
-          description: "We sent a verification link to your email. Please check your inbox and click it before logging in.",
+          description: result.emailSendFailed
+            ? "Email delivery failed. Check the server logs for your verification link."
+            : "We sent a verification link to your email. Please check your inbox and click it before logging in.",
         });
+        if (result.devVerifyUrl) {
+          toast({
+            title: "⚠ Dev mode — email not sent",
+            description: result.devVerifyUrl,
+            duration: 60000,
+          });
+        }
         // No session established — do not set the user in the query cache.
         return;
       }

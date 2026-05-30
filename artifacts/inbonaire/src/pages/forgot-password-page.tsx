@@ -43,6 +43,7 @@ export default function ForgotPasswordPage() {
 
   async function onSubmit(data: ForgotPasswordValues) {
     setIsSubmitting(true);
+    setDevResetUrl(null);
     try {
       const response = await apiRequest("POST", "/api/forgot-password", { email: data.email });
       const result = await response.json().catch(() => ({}));

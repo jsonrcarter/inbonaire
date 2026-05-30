@@ -72,6 +72,7 @@ export default function AuthPage() {
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [devResendUrl, setDevResendUrl] = useState<string | null>(null);
   const resendCooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -176,6 +177,7 @@ export default function AuthPage() {
   const handleResendVerification = async () => {
     if (!unverifiedEmail || resendCooldown > 0) return;
     setIsResendingVerification(true);
+    setDevResendUrl(null);
     try {
       const response = await fetch('/api/resend-verification', {
         method: 'POST',
@@ -187,6 +189,8 @@ export default function AuthPage() {
         startResendCooldown(data.retryAfter ?? 60);
         return;
       }
+      const data = await response.json().catch(() => ({}));
+      if (data?.devVerifyUrl) setDevResendUrl(data.devVerifyUrl);
       setVerificationResent(true);
       startResendCooldown(60);
     } catch {
@@ -467,6 +471,14 @@ export default function AuthPage() {
                           ? `Resend in ${resendCooldown}s`
                           : "Resend verification email"}
                       </Button>
+                    )}
+                    {devResendUrl && (
+                      <div className="mt-2 rounded border border-amber-400 bg-amber-100 dark:bg-amber-900/30 p-2">
+                        <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 mb-1">⚠ Dev mode — email not sent. Use this link:</p>
+                        <a href={devResendUrl} className="text-xs break-all text-amber-800 dark:text-amber-300 underline hover:text-amber-950">
+                          {devResendUrl}
+                        </a>
+                      </div>
                     )}
                   </div>
                 </div>
