@@ -67,16 +67,16 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire,
     return (
       <Badge
         className={cn(
-          "text-white animate-pulse border-0 p-[2px]",
+          "text-white border-0 p-[2px]",
           isUrgent
-            ? "bg-gradient-to-r from-red-500 to-red-300"
+            ? "bg-gradient-to-r from-red-500 to-red-300 animate-[pulse_3s_ease-in-out_infinite]"
             : "bg-gradient-to-r from-pink-400 to-purple-400",
           className
         )}
       >
         <span className={cn(
           "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
-          isVeryUrgent ? "bg-red-600 animate-[pulse_0.6s_ease-in-out_infinite]" : "",
+          isVeryUrgent ? "bg-red-600 animate-[pulse_2s_ease-in-out_infinite]" : "",
           isUrgent ? "bg-red-600 text-white" : "bg-purple-600 text-white"
         )}>
           <Icon className="h-3 w-3 mr-1" />

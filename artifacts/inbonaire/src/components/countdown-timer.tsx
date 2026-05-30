@@ -55,7 +55,7 @@ export function CountdownTimer({ targetDate, className, prefix }: CountdownTimer
       className={cn(
         'inline-flex items-center rounded-full p-[2px] shadow-sm',
         isUrgent
-          ? 'bg-gradient-to-r from-red-500 to-red-300'
+          ? 'bg-gradient-to-r from-red-500 to-red-300 animate-[pulse_3s_ease-in-out_infinite]'
           : 'bg-gradient-to-r from-pink-400 to-purple-400',
         className,
       )}
@@ -63,7 +63,7 @@ export function CountdownTimer({ targetDate, className, prefix }: CountdownTimer
       <span
         className={cn(
           'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-          isVeryUrgent ? 'animate-pulse' : '',
+          isVeryUrgent ? 'animate-[pulse_2s_ease-in-out_infinite]' : '',
           isUrgent ? 'bg-red-600 text-white' : 'bg-purple-600 text-white',
         )}
       >
