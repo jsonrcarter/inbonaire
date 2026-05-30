@@ -4,12 +4,13 @@ import { logger } from "../logger";
 import { logRouteError } from "./shared";
 import { db } from "../db";
 import {
-  businesses, businessVacationMode, newOrders, tickets, users,
+  businesses, businessVacationMode, newOrders, tickets, users, platformConfig,
 } from "@workspace/db";
 import { eq, and, or, desc, sql, gte, lt, gt, lte, inArray, count, ne, asc, isNull } from "drizzle-orm";
 import { authMiddleware, rbacMiddleware } from "../rbac";
 import { sendGiftRejectedNotification } from "../push-notifications";
 import { restoreCompletedOrderStock, restoreMenuStockForOrder } from "./order-utils";
+import { PRICING } from "../shared/pricing";
 import { z } from "zod";
 
 export function registerMiscEndpointsRoutes(app: Express): void {
@@ -1074,6 +1075,80 @@ export function registerMiscEndpointsRoutes(app: Express): void {
     } catch (error: any) {
       logRouteError('Error fetching support stats', error, req);
       return res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+  });
+
+  app.get("/api/config/tour-listing-fee", async (_req, res) => {
+    try {
+      const row = await db.select().from(platformConfig).where(eq(platformConfig.key, 'pricing_tour_listing')).limit(1);
+      const fee = row[0] ? parseFloat(row[0].value) : 80;
+      return res.json({ fee, costPerDay: 0 });
+    } catch {
+      return res.json({ fee: 80, costPerDay: 0 });
+    }
+  });
+
+  app.get("/api/config/ad-pricing", async (_req, res) => {
+    try {
+      const keys = ['pricing_special_offer_daily','pricing_special_offer_flat30','pricing_promotional_banner_daily','pricing_promotional_banner_15','pricing_promotional_banner_30','pricing_tour_listing','pricing_rental_access','pricing_event_posting'];
+      const rows = await db.select().from(platformConfig).where(inArray(platformConfig.key, keys));
+      const map: Record<string, number> = {};
+      for (const r of rows) map[r.key] = parseFloat(r.value);
+      return res.json({
+        specialOfferDaily: map['pricing_special_offer_daily'] ?? 3.50,
+        specialOfferFlat30: map['pricing_special_offer_flat30'] ?? 75,
+        promotionalBannerDaily: map['pricing_promotional_banner_daily'] ?? 3.50,
+        promotionalBanner15: map['pricing_promotional_banner_15'] ?? 40,
+        promotionalBanner30: map['pricing_promotional_banner_30'] ?? 80,
+        tourListing: map['pricing_tour_listing'] ?? 80,
+        rentalAccess: map['pricing_rental_access'] ?? 80,
+        eventPosting: map['pricing_event_posting'] ?? 0,
+      });
+    } catch {
+      return res.json({ specialOfferDaily: 3.50, specialOfferFlat30: 75, promotionalBannerDaily: 3.50, promotionalBanner15: 40, promotionalBanner30: 80, tourListing: 80, rentalAccess: 80, eventPosting: 0 });
+    }
+  });
+
+  app.get("/api/config/tax-rates", async (_req, res) => {
+    try {
+      const [goodsRow, servicesRow, consumerFeeRow] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_rate_goods')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_rate_services')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'consumer_service_fee_pct')).limit(1),
+      ]);
+      return res.json({
+        goods: goodsRow[0] ? parseFloat(goodsRow[0].value) : PRICING.TAX_RATES.GOODS,
+        services: servicesRow[0] ? parseFloat(servicesRow[0].value) : PRICING.TAX_RATES.SERVICES,
+        consumerServiceFee: consumerFeeRow[0] ? parseFloat(consumerFeeRow[0].value) : PRICING.CONSUMER_SERVICE_FEE,
+      });
+    } catch {
+      return res.json({ goods: PRICING.TAX_RATES.GOODS, services: PRICING.TAX_RATES.SERVICES, consumerServiceFee: PRICING.CONSUMER_SERVICE_FEE });
+    }
+  });
+
+  app.get("/api/config/tip-percentages", async (_req, res) => {
+    try {
+      const [r1, r2, r3] = await Promise.all([
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_1')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_2')).limit(1),
+        db.select().from(platformConfig).where(eq(platformConfig.key, 'tip_percent_3')).limit(1),
+      ]);
+      return res.json({ percentages: [r1[0] ? parseInt(r1[0].value, 10) : 10, r2[0] ? parseInt(r2[0].value, 10) : 15, r3[0] ? parseInt(r3[0].value, 10) : 20] });
+    } catch {
+      return res.json({ percentages: [10, 15, 20] });
+    }
+  });
+
+  app.get("/api/business/:id/quick-messages", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id as string);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      return res.json(business.quickMessages || []);
+    } catch (error) {
+      logRouteError('Error fetching quick messages', error, req);
+      return res.status(500).json({ message: "Failed to fetch quick messages" });
     }
   });
 }

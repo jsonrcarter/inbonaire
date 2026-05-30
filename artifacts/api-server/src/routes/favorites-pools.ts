@@ -2316,4 +2316,23 @@ export function registerFavoritesPoolsRoutes(app: Express): void {
       return res.status(500).json({ message: "Failed to revoke QR token" });
     }
   });
+
+  app.post("/api/pool-shares/sync", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const userId = req.user!.id;
+      const shares = await storage.getPoolSharesByUser(userId);
+      const pendingShares = shares.filter((s: any) => s.status === 'PENDING');
+      if (pendingShares.length === 0) {
+        return res.json({ synced: true, message: "No pending sync", pendingCount: 0 });
+      }
+      for (const share of pendingShares) {
+        await storage.updatePoolShare(share.id, { status: 'SYNCED' as any });
+      }
+      return res.json({ synced: true, message: `Synced ${pendingShares.length} pool shares`, pendingCount: pendingShares.length });
+    } catch (error: any) {
+      logRouteError('Error syncing pool shares', error, req);
+      return res.status(500).json({ synced: false, message: "Failed to sync pool shares", error: error.message });
+    }
+  });
 }

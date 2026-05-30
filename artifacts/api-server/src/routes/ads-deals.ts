@@ -19,6 +19,8 @@ import { sendNewDealNotification } from "../push-notifications";
 import { getPremiumStatus } from "../ad-campaign-service";
 import { uploadToFirebaseStorage, deleteFirebaseStorageFile } from "../firebase";
 import { uploadLimiter } from "../rate-limit";
+import { createCharge } from "../cxpayClient";
+import { addDays } from "date-fns";
 import { z } from "zod";
 import { randomUUID } from "crypto";
 
@@ -1882,6 +1884,98 @@ The image must be print-ready and commercially polished. Do not include any spel
     }
   });
 
+  app.post("/api/ads/banner", authMiddleware, async (req, res) => {
+    try {
+      const { businessId, planId, category, paymentMethod, paymentToken } = req.body;
+      if (!businessId || !planId || !category) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      const pricing = await getAdPricing();
+      const plans: Record<string, { price: number; duration: number }> = {
+        promotional_banner: { price: pricing.promotionalBanner30, duration: 30 },
+        promotional_banner_daily: { price: pricing.promotionalBannerDaily, duration: 1 },
+        promotional_banner_15: { price: pricing.promotionalBanner15, duration: 15 },
+        promotional_banner_30: { price: pricing.promotionalBanner30, duration: 30 },
+      };
+      const plan = plans[planId];
+      if (!plan) return res.status(400).json({ message: "Invalid plan ID" });
+      if (paymentMethod === 'card' && paymentToken) {
+        const chargeResult = await createCharge(plan.price, paymentToken, `Promotional Banner - ${business.name}`);
+        if (!chargeResult.configured) {
+          return res.status(503).json({ configured: false, message: chargeResult.message });
+        }
+        if (!chargeResult.success) {
+          return res.status(400).json({ error: chargeResult.error });
+        }
+      } else if (paymentMethod === 'wallet' || paymentMethod === 'credits') {
+        const credit = await storage.getBusinessCredit(businessId);
+        const creditBalance = parseFloat(credit?.balance || '0');
+        if (creditBalance < plan.price) {
+          return res.status(400).json({ message: `Insufficient ad credits. You need $${plan.price.toFixed(2)} but have $${creditBalance.toFixed(2)}.` });
+        }
+        await storage.deductBusinessCredit(businessId, plan.price, `Banner Ad: ${planId} plan for ${category}`, undefined, 'AD_CAMPAIGN');
+      } else {
+        return res.status(400).json({ message: "Invalid payment method. Use 'card' or 'wallet'." });
+      }
+      const startDate = new Date();
+      const endDate = addDays(startDate, plan.duration);
+      const ad = await storage.createAdvertisement({
+        businessId,
+        title: `${business.name} Banner Ad`,
+        description: `Featured ${category} listing`,
+        imageUrl: business.imageUrl || "",
+        link: `/business/${businessId}`,
+        category: category.toUpperCase(),
+        startDate,
+        endDate,
+        durationDays: plan.duration,
+        costPerDay: (plan.price / plan.duration).toFixed(2),
+        totalCost: plan.price.toFixed(2),
+        isActive: true,
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      } as any);
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_BANNER_AD_CREATE', { planId, category, durationDays: plan.duration, totalCost: plan.price }).catch(() => {});
+      }
+      return res.json(ad);
+    } catch (error: any) {
+      logRouteError('Error creating banner ad', error, req);
+      return res.status(500).json({ message: error.message || "Failed to create banner ad" });
+    }
+  });
 
-
+  app.post("/api/ads/credits/purchase", authMiddleware, async (req, res) => {
+    try {
+      const { businessId, amount } = req.body;
+      const numAmount = parseFloat(amount);
+      if (isNaN(numAmount) || numAmount < 10) {
+        return res.status(400).json({ message: "Invalid amount. Minimum purchase is 10." });
+      }
+      const business = await storage.getBusiness(businessId);
+      if (!business) return res.status(404).json({ message: "Business not found" });
+      if (business.ownerId !== req.user!.id && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      const user = await storage.getUser(req.user!.id);
+      const walletBalance = parseFloat(user?.walletBalance || '0');
+      if (walletBalance < numAmount) {
+        return res.status(400).json({ message: "Insufficient wallet balance. Please top up your wallet first." });
+      }
+      await storage.updateUser(req.user!.id, { walletBalance: (walletBalance - numAmount).toFixed(2) });
+      const transaction = await storage.addBusinessCredit(businessId, numAmount, "Purchased advertisement credits via InWallet", "MANUAL");
+      if (req.user!.role === 'SUPERADMIN' && business.ownerId !== req.user!.id) {
+        logSuperadminBusinessEdit(req, businessId, business.name, 'SUPERADMIN_AD_CREDITS_PURCHASE', { amount: numAmount }).catch(() => {});
+      }
+      return res.json(transaction);
+    } catch (error: any) {
+      logRouteError('Error purchasing credits', error, req);
+      return res.status(500).json({ message: error.message || "Failed to purchase credits" });
+    }
+  });
 }

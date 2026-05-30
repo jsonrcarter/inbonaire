@@ -743,4 +743,77 @@ export function registerUserProfileRoutes(app: Express): void {
       return res.status(500).json({ message: "Error fetching public profile" });
     }
   });
+
+  const CURRENT_LEGAL_VERSION = "2025-01";
+  app.post("/api/users/me/accept-terms", authMiddleware, async (req, res) => {
+    try {
+      const now = new Date();
+      const updated = await storage.updateUser(req.user!.id, {
+        termsAcceptedAt: now,
+        termsVersionAccepted: CURRENT_LEGAL_VERSION,
+        privacyAcceptedAt: now,
+      });
+      return res.json({ ok: true, termsAcceptedAt: updated.termsAcceptedAt, privacyAcceptedAt: updated.privacyAcceptedAt, termsVersionAccepted: updated.termsVersionAccepted });
+    } catch (error) {
+      logRouteError('Error recording terms acceptance', error, req);
+      return res.status(500).json({ error: 'Failed to record terms acceptance' });
+    }
+  });
+
+  app.get("/api/users/me/data-export", authMiddleware, async (req, res) => {
+    try {
+      const user = req.user!;
+      const userId = user.id;
+      const [
+        profile,
+        orders,
+        wishlists,
+        reviews,
+        notifications,
+        poolSharesList,
+        bookings,
+        messages,
+        walletTxs,
+      ] = await Promise.all([
+        storage.getUser(userId),
+        storage.getOrdersByUserId(userId).catch(() => []),
+        storage.getWishlistsByUser(userId).catch(() => []),
+        storage.getReviewsByUser(userId).catch(() => []),
+        storage.getUserNotifications(userId).catch(() => []),
+        storage.getPoolSharesByUser(userId).catch(() => []),
+        storage.getBookingsByCustomer(userId).catch(() => []),
+        storage.getMessagesByRecipient(userId, 200).catch(() => []),
+        storage.getWalletTransactionsByUser(userId).catch(() => []),
+      ]);
+      const exportData = {
+        exportedAt: new Date().toISOString(),
+        profile: profile ? {
+          id: profile.id,
+          username: profile.username,
+          email: profile.email,
+          fullName: profile.fullName,
+          phone: profile.phoneNumber,
+          role: profile.role,
+          createdAt: profile.createdAt,
+          termsAcceptedAt: profile.termsAcceptedAt,
+          termsVersionAccepted: profile.termsVersionAccepted,
+        } : null,
+        orders: orders.map((o) => ({ id: o.id, orderNumber: o.orderNumber, status: o.status, totalAmount: o.totalAmount, createdAt: o.createdAt })),
+        bookings: bookings.map((b) => ({ id: b.id, serviceType: (b as any).serviceType, status: b.status, scheduledDate: (b as any).scheduledDate, createdAt: b.createdAt })),
+        messages: messages.map((m) => ({ id: m.id, senderId: m.senderId, message: (m as any).message ? (m as any).message.slice(0, 200) : null, timestamp: m.createdAt || m.timestamp })),
+        walletTransactions: walletTxs.map((w) => ({ id: w.id, type: w.type, amount: w.amount, description: w.description, createdAt: w.createdAt })),
+        wishlists: wishlists.map((w) => ({ id: w.id, productId: (w as any).productId, createdAt: w.createdAt })),
+        reviews: reviews.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt })),
+        notifications: notifications.map((n) => ({ id: n.id, message: (n as any).message, createdAt: n.createdAt })),
+        poolShares: poolSharesList.map((p) => ({ id: p.id, status: p.status, createdAt: p.createdAt })),
+      };
+      logSecurityEvent('gdpr.data_export', { event: 'GDPR_DATA_EXPORT', userId, ip: req.ip });
+      res.setHeader('Content-Disposition', `attachment; filename="inbonaire-data-export-${userId}-${Date.now()}.json"`);
+      res.setHeader('Content-Type', 'application/json');
+      return res.json(exportData);
+    } catch (error) {
+      logRouteError('Error generating GDPR data export', error, req);
+      return res.status(500).json({ error: 'Failed to generate data export' });
+    }
+  });
 }
