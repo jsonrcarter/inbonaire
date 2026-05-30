@@ -1459,4 +1459,38 @@ export function registerAdminDashboardRoutes(app: Express): void {
     }
   });
 
+  // ── Launch Readiness ───────────────────────────────────────────────────────
+  // SUPERADMIN-only checklist of external services that must be configured
+  // before the platform goes live commercially.
+  app.get('/api/admin/launch-readiness', adminMiddleware, async (req, res) => {
+    try {
+      if (req.user?.role !== 'SUPERADMIN') {
+        return res.status(403).json({ error: 'SUPERADMIN access required' });
+      }
+
+      const sentryDsn           = process.env['SENTRY_DSN'];
+      const firebaseProjectId   = process.env['VITE_FIREBASE_PROJECT_ID'];
+      const founderTempPassword = process.env['FOUNDER_TEMP_PASSWORD'];
+      const replitDomains       = process.env['REPLIT_DOMAINS'] || '';
+
+      const checklist = {
+        sentry:             sentryDsn         ? 'active'  : 'unconfigured',
+        firebaseAuthDomain: firebaseProjectId ? 'active'  : 'unconfigured',
+        founderTempPassword: founderTempPassword ? 'set'  : 'clean',
+        cxpay:  'deferred',
+        sentoo: 'deferred',
+      } as const;
+
+      const launchReady =
+        checklist.sentry === 'active' &&
+        checklist.firebaseAuthDomain === 'active' &&
+        checklist.founderTempPassword === 'clean';
+
+      return res.json({ launchReady, checklist, replitDomains });
+    } catch (error: any) {
+      logRouteError('Error fetching launch readiness', error, req);
+      return res.status(500).json({ error: 'Failed to fetch launch readiness' });
+    }
+  });
+
 }

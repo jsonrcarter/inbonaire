@@ -281,7 +281,7 @@ export default function AuthPage() {
       if (error?.code === 'auth/popup-blocked') {
         description = 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
       } else if (error?.code === 'auth/unauthorized-domain') {
-        description = 'This domain is not authorized for Google sign-in. Please contact support.';
+        description = 'Google sign-in is not enabled for this domain. To fix: go to Firebase Console → Authentication → Settings → Authorized domains and add this site\'s domain.';
       } else if (error?.code === 'auth/network-request-failed') {
         description = 'Network error. Please check your connection and try again.';
       } else if (error?.code === 'auth/operation-not-allowed') {

@@ -1083,9 +1083,20 @@ export function setupAuth(app: Express) {
             logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
           }
         }
-      } catch (emailError) {
+      } catch (emailError: any) {
         resetEmailFailed = true;
-        logger.error(`Error sending password reset email to ${email}:`, emailError);
+        const errMsg = String(emailError?.message || emailError);
+        const isGmailUnconfigured =
+          errMsg.includes('No connection') ||
+          errMsg.includes('not connected') ||
+          errMsg.includes('Gmail not connected') ||
+          errMsg.includes('access_token') ||
+          errMsg.includes('X_REPLIT_TOKEN');
+        if (isGmailUnconfigured) {
+          logger.warn(`[forgot-password] Gmail connector not configured — reset email could not be sent to ${email}. Set up the Gmail integration in Replit to enable password reset emails.`);
+        } else {
+          logger.error(`Error sending password reset email to ${email}:`, emailError);
+        }
         if (process.env.NODE_ENV !== 'production') {
           logger.info(`[DEV ONLY] Reset link for ${email}: ${resetUrl}`);
         }

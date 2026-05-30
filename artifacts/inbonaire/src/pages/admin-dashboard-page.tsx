@@ -141,6 +141,18 @@ interface SystemHealth {
   };
 }
 
+interface LaunchReadiness {
+  launchReady: boolean;
+  replitDomains: string;
+  checklist: {
+    sentry: 'active' | 'unconfigured';
+    firebaseAuthDomain: 'active' | 'unconfigured';
+    founderTempPassword: 'set' | 'clean';
+    cxpay: 'deferred';
+    sentoo: 'deferred';
+  };
+}
+
 interface SystemMetrics {
   activeUsers: number | null;
   requestsPerMinute: number;
@@ -1994,9 +2006,16 @@ function SystemMonitoringTab() {
   const [broadcastMsg, setBroadcastMsg] = useState("");
   const [broadcastSegment, setBroadcastSegment] = useState("all");
   const [mailConfigOpen, setMailConfigOpen] = useState(false);
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useQuery<SystemHealth>({
     queryKey: ['/api/admin/system/health'],
     refetchInterval: 30000,
+  });
+
+  const { data: launchReadiness, isLoading: launchLoading, refetch: refetchLaunch } = useQuery<LaunchReadiness>({
+    queryKey: ['/api/admin/launch-readiness'],
+    enabled: user?.role === 'SUPERADMIN',
+    refetchInterval: 60000,
   });
 
   const { data: metrics, isLoading: metricsLoading } = useQuery<SystemMetrics>({
@@ -2123,6 +2142,162 @@ function SystemMonitoringTab() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Launch Readiness — SUPERADMIN only */}
+      {user?.role === 'SUPERADMIN' && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Shield className="h-4 w-4" />
+                Launch Readiness
+              </CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => refetchLaunch()} disabled={launchLoading}>
+                <RefreshCw className={`h-3 w-3 mr-1.5 ${launchLoading ? 'animate-spin' : ''}`} />
+                Re-check
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {launchLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-8 w-48" />
+                <Skeleton className="h-6 w-full" />
+                <Skeleton className="h-6 w-full" />
+              </div>
+            ) : launchReadiness ? (
+              <>
+                {/* Overall status banner */}
+                <div className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium ${
+                  launchReadiness.launchReady
+                    ? 'bg-green-50 text-green-800 border border-green-200 dark:bg-green-950/20 dark:text-green-300 dark:border-green-800'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/20 dark:text-amber-300 dark:border-amber-800'
+                }`}>
+                  {launchReadiness.launchReady
+                    ? <><CheckCircle className="h-4 w-4 shrink-0" /> Ready to launch — all required services are configured.</>
+                    : <><AlertTriangle className="h-4 w-4 shrink-0" /> Attention needed — some services require configuration before going live.</>
+                  }
+                </div>
+
+                {/* Checklist rows */}
+                {(
+                  [
+                    {
+                      key: 'sentry' as const,
+                      label: 'Error Monitoring (Sentry)',
+                      status: launchReadiness.checklist.sentry,
+                      isOk: launchReadiness.checklist.sentry === 'active',
+                      isDeferred: false,
+                      instructions: (
+                        <ol className="mt-2 space-y-1 text-xs list-decimal list-inside text-muted-foreground">
+                          <li>Go to <a href="https://sentry.io" target="_blank" rel="noopener noreferrer" className="underline text-primary">sentry.io</a> and create a free account</li>
+                          <li>Create a new project → choose <strong>Node.js</strong> (for the API) or <strong>React</strong></li>
+                          <li>Copy the <strong>DSN</strong> from Project Settings → Client Keys</li>
+                          <li>In Replit: Secrets → add key <code className="bg-muted px-1 rounded">SENTRY_DSN</code> → paste the DSN as value</li>
+                          <li>Restart the server — Sentry will activate automatically</li>
+                        </ol>
+                      ),
+                    },
+                    {
+                      key: 'firebaseAuthDomain' as const,
+                      label: 'Google Sign-In (Firebase Auth Domain)',
+                      status: launchReadiness.checklist.firebaseAuthDomain,
+                      isOk: launchReadiness.checklist.firebaseAuthDomain === 'active',
+                      isDeferred: false,
+                      instructions: (
+                        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                          <p>The Firebase config secrets are not set. Also, your production domain must be authorised:</p>
+                          <ol className="space-y-1 list-decimal list-inside mt-1">
+                            <li>In Replit Secrets, verify <code className="bg-muted px-1 rounded">VITE_FIREBASE_API_KEY</code>, <code className="bg-muted px-1 rounded">VITE_FIREBASE_PROJECT_ID</code>, and <code className="bg-muted px-1 rounded">VITE_FIREBASE_APP_ID</code> are set</li>
+                            <li>Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer" className="underline text-primary">Firebase Console</a> → your project → Authentication → Settings → Authorized domains</li>
+                            <li>Add your Replit preview domain and your <code className="bg-muted px-1 rounded">.replit.app</code> production domain
+                              {launchReadiness.replitDomains && (
+                                <span className="block mt-0.5 ml-4 font-medium text-foreground">Your domains: <code className="bg-muted px-1 rounded">{launchReadiness.replitDomains}</code></span>
+                              )}
+                            </li>
+                          </ol>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'founderTempPassword' as const,
+                      label: 'Founder Temp Password',
+                      status: launchReadiness.checklist.founderTempPassword,
+                      isOk: launchReadiness.checklist.founderTempPassword === 'clean',
+                      isDeferred: false,
+                      instructions: (
+                        <ol className="mt-2 space-y-1 text-xs list-decimal list-inside text-muted-foreground">
+                          <li>Ensure all founder accounts have signed in and set their own passwords</li>
+                          <li>In Replit: Secrets → find <code className="bg-muted px-1 rounded">FOUNDER_TEMP_PASSWORD</code> → delete it</li>
+                          <li>Restart the server to confirm the warning is gone from startup logs</li>
+                        </ol>
+                      ),
+                    },
+                    {
+                      key: 'cxpay' as const,
+                      label: 'CXPay Card Payments',
+                      status: 'deferred' as const,
+                      isOk: false,
+                      isDeferred: true,
+                      instructions: null,
+                    },
+                    {
+                      key: 'sentoo' as const,
+                      label: 'Sentoo Bank Payments',
+                      status: 'deferred' as const,
+                      isOk: false,
+                      isDeferred: true,
+                      instructions: null,
+                    },
+                  ] as const
+                ).map(({ key, label, isOk, isDeferred, instructions }) => {
+                  const expanded = expandedItems.has(key);
+                  const toggleExpand = () => setExpandedItems(prev => {
+                    const next = new Set(prev);
+                    next.has(key) ? next.delete(key) : next.add(key);
+                    return next;
+                  });
+                  return (
+                    <div key={key} className="border rounded-lg overflow-hidden">
+                      <div
+                        className={`flex items-center justify-between px-3 py-2 text-sm cursor-pointer ${
+                          !isOk && !isDeferred ? 'hover:bg-muted/50' : 'cursor-default'
+                        }`}
+                        onClick={() => !isOk && !isDeferred && instructions && toggleExpand()}
+                      >
+                        <span className="font-medium">{label}</span>
+                        <div className="flex items-center gap-2">
+                          {isDeferred ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/20 dark:text-blue-300 dark:border-blue-800">
+                              Deferred
+                            </span>
+                          ) : isOk ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-800 border border-green-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-green-500" /> Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/20 dark:text-amber-300 dark:border-amber-800">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Setup needed
+                            </span>
+                          )}
+                          {!isOk && !isDeferred && instructions && (
+                            <span className="text-xs text-muted-foreground">{expanded ? '▲' : '▼'}</span>
+                          )}
+                        </div>
+                      </div>
+                      {!isOk && !isDeferred && expanded && instructions && (
+                        <div className="px-3 pb-3 border-t bg-muted/30">
+                          {instructions}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
 
       {/* External service health pills */}
       <Card>
