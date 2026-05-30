@@ -64,16 +64,13 @@ export function CookieConsentBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
+      className="bg-background border border-border rounded-2xl shadow-xl"
       style={{
         position: "fixed",
         bottom: 72,
         left: "50%",
         transform: "translateX(-50%)",
         width: "min(580px, calc(100vw - 24px))",
-        background: "var(--background, #fff)",
-        border: "1px solid var(--border, #e5e7eb)",
-        borderRadius: 16,
-        boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
         padding: "18px 20px",
         zIndex: 9999,
         display: "flex",
