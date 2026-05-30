@@ -3836,26 +3836,63 @@ function SubscriptionManagementTab() {
                             <XCircle className="h-3 w-3" />
                           </Button>
                           {biz.ownerStatus === 'SUSPENDED' ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => biz.ownerId && unsuspendBizMutation.mutate(biz.ownerId)}
-                              disabled={unsuspendBizMutation.isPending || !biz.ownerId}
-                              title="Unsuspend business owner"
-                            >
-                              <UserCheck className="h-3 w-3" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={unsuspendBizMutation.isPending || !biz.ownerId}
+                                  title="Unsuspend business owner"
+                                >
+                                  <UserCheck className="h-3 w-3" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Unsuspend business owner?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will restore login access for the owner of <strong>{biz.name}</strong>. They will be able to log in and manage their business immediately.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => biz.ownerId && unsuspendBizMutation.mutate(biz.ownerId)}>
+                                    Unsuspend
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => biz.ownerId && suspendBizMutation.mutate(biz.ownerId)}
-                              disabled={suspendBizMutation.isPending || !biz.ownerId}
-                              className="text-orange-600 hover:text-orange-700"
-                              title="Suspend business owner"
-                            >
-                              <UserX className="h-3 w-3" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={suspendBizMutation.isPending || !biz.ownerId}
+                                  className="text-orange-600 hover:text-orange-700"
+                                  title="Suspend business owner"
+                                >
+                                  <UserX className="h-3 w-3" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Suspend business owner?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will suspend the owner of <strong>{biz.name}</strong> and block their login. They will be unable to access their account until unsuspended.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => biz.ownerId && suspendBizMutation.mutate(biz.ownerId)}
+                                    className="bg-orange-600 hover:bg-orange-700 focus:ring-orange-600"
+                                  >
+                                    Suspend
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           )}
                           {isSuperAdmin && biz.ownerId && (
                             <Button

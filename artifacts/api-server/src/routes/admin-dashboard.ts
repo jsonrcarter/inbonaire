@@ -518,6 +518,17 @@ export function registerAdminDashboardRoutes(app: Express): void {
         }
       }
 
+      logSecurityEvent('admin.business_rejected', {
+        event: 'ADMIN_BUSINESS_REJECTED',
+        adminId: req.user!.id,
+        adminUsername: req.user!.username,
+        businessId,
+        businessName: businessBeforeReject?.name || '',
+        previousStatus: businessBeforeReject?.status || 'PENDING',
+        reason: reason || 'Did not meet requirements',
+        ip: req.ip,
+      });
+
       return res.json({ success: true });
     } catch (error: any) {
       logRouteError('Error rejecting business', error, req);
@@ -1293,6 +1304,15 @@ export function registerAdminDashboardRoutes(app: Express): void {
       if (isNaN(disputeId)) return res.status(400).json({ message: "Invalid dispute ID" });
 
       const updated = await storage.unassignDispute(disputeId);
+
+      logSecurityEvent('admin.dispute_unassigned', {
+        event: 'ADMIN_DISPUTE_UNASSIGNED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        disputeId,
+        ip: req.ip,
+      });
+
       return res.json({ success: true, dispute: updated });
     } catch (error) {
       logRouteError('Error unassigning dispute', error, req);
@@ -1316,6 +1336,15 @@ export function registerAdminDashboardRoutes(app: Express): void {
         details: { assignedTo: adminId || req.user!.id }
       });
 
+      logSecurityEvent('admin.dispute_assigned', {
+        event: 'ADMIN_DISPUTE_ASSIGNED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        disputeId,
+        assignedTo: adminId || req.user!.id,
+        ip: req.ip,
+      });
+
       return res.json(updated);
     } catch (error: any) {
       logRouteError('Error assigning dispute', error, req);
@@ -1337,6 +1366,16 @@ export function registerAdminDashboardRoutes(app: Express): void {
         targetType: 'DISPUTE',
         targetId: disputeId,
         details: { resolution, refundAmount }
+      });
+
+      logSecurityEvent('admin.dispute_resolved', {
+        event: 'ADMIN_DISPUTE_RESOLVED',
+        adminId: req.user!.id,
+        adminRole: req.user!.role,
+        disputeId,
+        resolution,
+        refundAmount,
+        ip: req.ip,
       });
 
       return res.json(updated);

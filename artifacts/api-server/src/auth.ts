@@ -313,8 +313,10 @@ export function setupAuth(app: Express) {
             'REPAIR','MECHANICS','CONTRACTORS','ELECTRICIANS','PLUMBING','ELECTRONICS',
             'OTHER_SERVICES','TAILORING','CHILDCARE','PETCARE','PHOTOGRAPHY','HOME_DECOR','CLEANING','DIGITAL'
           ]);
-          if (!VALID_BUSINESS_CATEGORIES.has(catValue) && catValue !== 'OTHER') {
-            return res.status(400).json({ message: `Unknown business category: "${catValue}". Please choose a valid category.` });
+          // Unknown categories fall back to 'OTHER' so newly added frontend options
+          // never cause a silent registration failure while the backend list catches up.
+          if (!VALID_BUSINESS_CATEGORIES.has(catValue)) {
+            logger.warn(`[register] Unknown business category "${catValue}" submitted by user ${user.id} — falling back to OTHER`);
           }
 
           const business = await storage.createBusiness({

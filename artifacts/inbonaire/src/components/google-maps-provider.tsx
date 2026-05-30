@@ -14,12 +14,23 @@ const GoogleMapsContext = createContext<GoogleMapsContextType>({
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 const LIBRARIES: ("places" | "geometry")[] = ['places', 'geometry'];
 
+function hasMarketingConsent(): boolean {
+  try {
+    const raw = localStorage.getItem("inbonaire_cookie_consent_v2");
+    if (!raw) return false;
+    const consent = JSON.parse(raw) as { marketing?: boolean };
+    return consent.marketing === true;
+  } catch {
+    return false;
+  }
+}
+
 interface GoogleMapsProviderProps {
   children: ReactNode;
 }
 
 export function GoogleMapsProvider({ children }: GoogleMapsProviderProps) {
-  if (!GOOGLE_MAPS_API_KEY) {
+  if (!GOOGLE_MAPS_API_KEY || !hasMarketingConsent()) {
     return (
       <GoogleMapsContext.Provider value={{ isLoaded: false, loadError: undefined }}>
         {children}

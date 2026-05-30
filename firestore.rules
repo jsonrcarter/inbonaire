@@ -182,6 +182,21 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // ── Explicitly locked collections ─────────────────────────────────────────
+
+    // User profile documents — written exclusively by the server Admin SDK.
+    // Explicitly denying here prevents any client from creating a /users/{uid}
+    // document with an arbitrary UID (the deny-all catch-all also covers this,
+    // but the explicit rule documents the intent and survives rule reordering).
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    // Support tickets — server-only writes; clients access through the REST API.
+    match /supportTickets/{ticketId} {
+      allow read, write: if false;
+    }
+
     // ── Catch-all: deny everything not explicitly matched ─────────────────────
 
     match /{document=**} {

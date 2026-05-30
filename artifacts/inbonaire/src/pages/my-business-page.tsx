@@ -609,6 +609,7 @@ export default function MyBusinessPage() {
                 businessId={business?.id || 0}
                 businessName={business?.name || 'Business'}
                 businessEmail={business?.email || user?.email}
+                logoUrl={business?.logoUrl || undefined}
               />
             </SectionErrorBoundary>
           </TabsContent>

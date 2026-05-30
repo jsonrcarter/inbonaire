@@ -2354,6 +2354,7 @@ export function registerUserCommerceRoutes(app: Express): void {
 
       const business = await storage.getBusiness(order.businessId);
       const businessName = business?.name || 'inBonaire';
+      const businessLogoUrl = business?.logoUrl || null;
 
       const itemRows = (order.items as unknown[] || []).map((item: any) =>
         `<tr><td style="padding:4px 8px">${item.name || 'Item'}</td><td style="padding:4px 8px;text-align:center">${item.quantity || 1}</td><td style="padding:4px 8px;text-align:right">$${parseFloat(item.price || 0).toFixed(2)}</td></tr>`
@@ -2376,6 +2377,7 @@ export function registerUserCommerceRoutes(app: Express): void {
             <h2 style="color:#0057a8;margin:0">inBonaire</h2>
             <p style="color:#666;margin:4px 0">Your Receipt</p>
           </div>
+          ${businessLogoUrl ? `<div style="text-align:center;margin-bottom:12px"><img src="${businessLogoUrl}" alt="${businessName}" style="max-height:64px;max-width:200px;object-fit:contain;border-radius:4px"></div>` : ''}
           <h3 style="margin-bottom:4px">${businessName}</h3>
           <p style="color:#888;font-size:13px;margin:0">Order ${orderNumber} &bull; ${orderDate}</p>
           <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">

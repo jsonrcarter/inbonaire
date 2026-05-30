@@ -357,7 +357,17 @@ export function registerAdminSuperadminRoutes(app: Express): void {
       }
       
       logger.info(`SUPERADMIN (${req.user?.username}) sent ${creditAmount} advertisement credits to business ${business.name} (ID: ${businessId})`);
-      
+
+      logSecurityEvent('admin.credits_sent', {
+        event: 'ADMIN_CREDITS_SENT',
+        adminId: req.user!.id,
+        adminUsername: req.user?.username,
+        businessId: parseInt(businessId),
+        businessName: business.name,
+        amount: creditAmount,
+        ip: req.ip,
+      });
+
       return res.json({
         success: true,
         message: `Successfully sent ${creditAmount.toFixed(2)} credits to ${business.name}`,
@@ -771,6 +781,18 @@ export function registerAdminSuperadminRoutes(app: Express): void {
 
       logger.info(`SUPERADMIN (${req.user?.username}) sent subscription break (${breakType}, ${duration} days) to ${results.successful} businesses`);
 
+      logSecurityEvent('admin.subscription_break_sent', {
+        event: 'ADMIN_SUBSCRIPTION_BREAK_SENT',
+        adminId: req.user!.id,
+        adminUsername: req.user?.username,
+        breakType,
+        durationDays: duration,
+        gracePeriodDays: graceDays,
+        target: businessId ? `business:${businessId}` : businessType ? `type:${businessType}` : 'all',
+        affected: results.successful,
+        ip: req.ip,
+      });
+
       return res.json({
         success: true,
         message: `Subscription break sent to ${results.successful} businesses`,
@@ -822,6 +844,14 @@ export function registerAdminSuperadminRoutes(app: Express): void {
         isInFreeTrial: false,
         subscriptionStatus: 'inactive',
       } as any);
+
+      logSecurityEvent('admin.subscription_revoked', {
+        event: 'ADMIN_SUBSCRIPTION_REVOKED',
+        adminId: req.user!.id,
+        adminUsername: req.user?.username,
+        businessId: parseInt(businessId),
+        ip: req.ip,
+      });
 
       return res.json({ success: true, message: 'Subscription revoked' });
     } catch (error: any) {
@@ -902,6 +932,17 @@ export function registerAdminSuperadminRoutes(app: Express): void {
       }
 
       logger.info(`SUPERADMIN (${req.user?.username}) granted free listings (${listingTypes.join(', ')}, ${duration} days) to ${results.successful} businesses`);
+
+      logSecurityEvent('admin.free_listings_granted', {
+        event: 'ADMIN_FREE_LISTINGS_GRANTED',
+        adminId: req.user!.id,
+        adminUsername: req.user?.username,
+        listingTypes,
+        durationDays: duration,
+        target: businessId ? `business:${businessId}` : businessType ? `type:${businessType}` : 'all',
+        affected: results.successful,
+        ip: req.ip,
+      });
 
       return res.json({
         success: true,

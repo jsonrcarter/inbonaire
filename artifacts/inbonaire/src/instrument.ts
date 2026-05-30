@@ -37,7 +37,18 @@ function scrubObject(obj: Record<string, unknown>): Record<string, unknown> {
 declare const __SENTRY_DSN__: string;
 const dsn = typeof __SENTRY_DSN__ !== "undefined" ? __SENTRY_DSN__ : "";
 
-if (dsn) {
+function hasAnalyticsConsent(): boolean {
+  try {
+    const raw = localStorage.getItem("inbonaire_cookie_consent_v2");
+    if (!raw) return false;
+    const consent = JSON.parse(raw) as { analytics?: boolean };
+    return consent.analytics === true;
+  } catch {
+    return false;
+  }
+}
+
+if (dsn && hasAnalyticsConsent()) {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE,

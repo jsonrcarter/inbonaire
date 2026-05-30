@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { jsPDF } from "jspdf";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +35,7 @@ interface FinancialExportSectionProps {
   businessId: number;
   businessName: string;
   businessEmail?: string;
+  logoUrl?: string;
 }
 
 const getOrderFinancials = (order: any) => {
@@ -54,7 +55,7 @@ const escapeCSV = (value: any): string => {
   return str;
 };
 
-export function FinancialExportSection({ businessId, businessName, businessEmail }: FinancialExportSectionProps) {
+export function FinancialExportSection({ businessId, businessName, businessEmail, logoUrl }: FinancialExportSectionProps) {
   const { toast } = useToast();
   const [reportType, setReportType] = useState<ReportType>("sales_summary");
   const [dateFrom, setDateFrom] = useState(() => {
@@ -66,6 +67,28 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isDownloadingCSV, setIsDownloadingCSV] = useState(false);
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!logoUrl) return;
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        try { setLogoDataUrl(canvas.toDataURL('image/png')); } catch { /* tainted canvas */ }
+      }
+    };
+    img.onerror = () => { if (!cancelled) setLogoDataUrl(null); };
+    img.src = logoUrl;
+    return () => { cancelled = true; };
+  }, [logoUrl]);
 
   const { data: allOrders = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/business/orders', businessId],
@@ -234,8 +257,18 @@ export function FinancialExportSection({ businessId, businessName, businessEmail
   const generatePDFDoc = (): jsPDF => {
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
-    let y = 20;
+    let y = 15;
     const checkPage = () => { if (y > 270) { doc.addPage(); y = 20; } };
+
+    if (logoDataUrl) {
+      try {
+        const logoSize = 24;
+        doc.addImage(logoDataUrl, 'PNG', (pageWidth - logoSize) / 2, y, logoSize, logoSize);
+        y += logoSize + 4;
+      } catch {
+        // Logo rendering failed — proceed without it
+      }
+    }
 
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
