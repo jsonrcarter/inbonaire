@@ -58,9 +58,13 @@ const _corsStaticOrigins = new Set<string>([
 // Covers *.replit.dev (workspace previews) and *.repl.co (legacy previews).
 const _corsReplitRe = /^https?:\/\/[a-zA-Z0-9][a-zA-Z0-9.-]*\.(replit\.dev|repl\.co)(:\d+)?$/;
 
+// Localhost — allowed in development only (never in production).
+const _corsLocalhostRe = /^http:\/\/localhost(:\d+)?$/;
+
 logger.info('[CORS] Allowed static origins', {
   origins: [..._corsStaticOrigins],
   replitPattern: _corsReplitRe.source,
+  localhostAllowed: !isProduction,
 });
 
 app.use(
@@ -69,7 +73,11 @@ app.use(
       // No Origin header → same-origin or non-browser (curl, server-to-server): allow.
       if (!origin) return callback(null, true);
 
-      if (_corsStaticOrigins.has(origin) || _corsReplitRe.test(origin)) {
+      if (
+        _corsStaticOrigins.has(origin) ||
+        _corsReplitRe.test(origin) ||
+        (!isProduction && _corsLocalhostRe.test(origin))
+      ) {
         return callback(null, true);
       }
 
