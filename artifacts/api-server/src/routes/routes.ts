@@ -36709,6 +36709,23 @@ The image must be print-ready and commercially polished. Do not include any spel
   // ADMIN: BUSINESS EDIT AUDIT LOG
   // =====================================================
 
+  // ── App changelog ────────────────────────────────────────────────────────────
+  // Returns the latest version entry with only the user-visible updates.
+  // admin_only entries are stripped for all non-SUPERADMIN / non-SUPPORT viewers.
+  app.get('/api/app/changelog', async (req, res) => {
+    try {
+      const { getPublicChangelog } = await import('../changelog');
+      const role = (req.user as any)?.role;
+      const showAdmin = role === 'SUPERADMIN' || role === 'SUPPORT';
+      const data = getPublicChangelog(showAdmin);
+      if (!data) return res.json(null);
+      return res.json(data);
+    } catch (error) {
+      logRouteError('Error fetching changelog', error, req);
+      return res.status(500).json({ error: 'Failed to fetch changelog' });
+    }
+  });
+
   app.get('/api/admin/audit-logs/business-edits', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { businessId, from, to, limit: limitParam, offset: offsetParam } = req.query;
