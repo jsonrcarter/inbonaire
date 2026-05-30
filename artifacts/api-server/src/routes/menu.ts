@@ -5,7 +5,7 @@ import { logRouteError } from "./shared";
 import { db } from "../db";
 import {
   businesses, menuItems, menuCategories, menuItemDietaryTags,
-  userNotifications,
+  userNotifications, platformConfig,
 } from "@workspace/db";
 import type { InsertBusinessCategory } from "@workspace/db";
 import { eq, and, asc, desc, inArray, or, sql, ne, isNull } from "drizzle-orm";
@@ -622,6 +622,24 @@ app.post("/api/business/setup", authMiddleware, rbacMiddleware(['CUSTOMER', 'BUS
           subscriptionStartDate: new Date(),
           subscriptionType: 'BUSINESS_ACCOUNT',
         } as any);
+
+        // Seed platform ABB tax defaults for new business
+        try {
+          const [rateRow, labelRow, enabledRow, inclusiveRow] = await Promise.all([
+            db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_rate')).limit(1),
+            db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_label')).limit(1),
+            db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_enabled')).limit(1),
+            db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_inclusive')).limit(1),
+          ]);
+          await storage.updateBusiness(business.id, {
+            taxRate: rateRow[0] ? rateRow[0].value : '0.06',
+            taxLabel: labelRow[0]?.value || 'ABB',
+            taxRateEnabled: enabledRow[0] ? enabledRow[0].value === 'true' : true,
+            taxInclusive: inclusiveRow[0] ? inclusiveRow[0].value === 'true' : false,
+          });
+        } catch (taxErr) {
+          logger.warn(`Failed to seed tax defaults for business ${business.id}:`, taxErr);
+        }
 
         // Grant 30 free advertisement credits on signup (idempotent — skip if already granted)
         try {

@@ -1156,25 +1156,5 @@ export function registerAdminSuperadminRoutes(app: Express): void {
     }
   });
 
-  // Superadmin: get / update platform tax defaults
-  app.get('/api/admin/tax-defaults', authMiddleware, rbacMiddleware(['ADMIN', 'SUPERADMIN']), async (_req, res) => {
-    try {
-      const [rateRow, labelRow, enabledRow, inclusiveRow] = await Promise.all([
-        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_rate')).limit(1),
-        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_label')).limit(1),
-        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_enabled')).limit(1),
-        db.select().from(platformConfig).where(eq(platformConfig.key, 'tax_default_inclusive')).limit(1),
-      ]);
-      return res.json({
-        taxDefaultRate: rateRow[0] ? parseFloat(rateRow[0].value) : 0.06,
-        taxDefaultLabel: labelRow[0]?.value || 'ABB',
-        taxDefaultEnabled: enabledRow[0] ? enabledRow[0].value === 'true' : true,
-        taxDefaultInclusive: inclusiveRow[0] ? inclusiveRow[0].value === 'true' : false,
-      });
-    } catch (error: any) {
-      logRouteError('Error fetching tax defaults', error, _req);
-      return res.status(500).json({ error: 'Failed to fetch tax defaults' });
-    }
-  });
-
 }
+
