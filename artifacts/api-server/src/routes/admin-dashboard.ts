@@ -871,17 +871,24 @@ export function registerAdminDashboardRoutes(app: Express): void {
         firestoreStatus = 'error';
       }
 
-      // Push notifications (Web Push VAPID) check
+      // Push notifications (Web Push VAPID) check — also works when sourced from DB
       let pushStatus: 'ok' | 'error' | 'unconfigured' = 'unconfigured';
       try {
-        const vapidPublic = process.env.VAPID_PUBLIC_KEY;
-        const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-        if (vapidPublic && vapidPrivate) {
-          pushStatus = 'ok';
-        }
+        const { isVapidConfigured } = await import('../push-notifications');
+        pushStatus = isVapidConfigured() ? 'ok' : 'unconfigured';
       } catch {
         pushStatus = 'error';
       }
+
+      // Payment gateway checks
+      const cxpayStatus: 'ok' | 'unconfigured' = (
+        !!(process.env["CXPAY_MERCHANT_ID"] && process.env["CXPAY_REST_KEY_ID"] && process.env["CXPAY_REST_SHARED_SECRET"]) ||
+        !!process.env["CXPAY_API_KEY"]
+      ) ? 'ok' : 'unconfigured';
+
+      const sentooStatus: 'ok' | 'unconfigured' = !!(
+        process.env["SENTOO_MERCHANT_KEY"] && process.env["SENTOO_MERCHANT_ID"]
+      ) ? 'ok' : 'unconfigured';
 
       return res.json({
         ...health,
@@ -890,6 +897,8 @@ export function registerAdminDashboardRoutes(app: Express): void {
           mail: mailStatus,
           firestore: firestoreStatus,
           push: pushStatus,
+          cxpay: cxpayStatus,
+          sentoo: sentooStatus,
         },
       });
     } catch (error: any) {

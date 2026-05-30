@@ -136,6 +136,8 @@ interface SystemHealth {
     mail: 'ok' | 'error' | 'unconfigured';
     firestore: 'ok' | 'error' | 'unconfigured';
     push: 'ok' | 'error' | 'unconfigured';
+    cxpay: 'ok' | 'unconfigured';
+    sentoo: 'ok' | 'unconfigured';
   };
 }
 
@@ -2138,6 +2140,8 @@ function SystemMonitoringTab() {
                   { key: 'mail', label: 'Mail (Gmail)' },
                   { key: 'firestore', label: 'Firestore' },
                   { key: 'push', label: 'Push Notifications' },
+                  { key: 'cxpay', label: 'CXPay (Card)' },
+                  { key: 'sentoo', label: 'Sentoo (Bank)' },
                 ] as const
               ).map(({ key, label }) => {
                 const status = health?.services?.[key] ?? 'unconfigured';

@@ -832,7 +832,7 @@ export default function BusinessDashboardPage() {
     queryFn: async () => {
       const params = new URLSearchParams({ limit: '15' });
       if (adminSearchQuery) params.set('search', adminSearchQuery);
-      const res = await fetch(`/api/businesses?${params}`, { credentials: 'include' });
+      const res = await fetch(`/api/admin/businesses?${params}`, { credentials: 'include' });
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : (data.businesses || []);
@@ -1047,7 +1047,7 @@ export default function BusinessDashboardPage() {
   };
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
-    queryKey: ['/api/business/credits', business?.id],
+    queryKey: [`/api/business/credits/${business?.id}`],
     enabled: !!business?.id
   });
 
@@ -1113,7 +1113,7 @@ export default function BusinessDashboardPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || (!!adminBusinessId && isAdminBusinessLoading)) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
@@ -1168,6 +1168,19 @@ export default function BusinessDashboardPage() {
             <AppHeader />
             <div className="flex items-center justify-center py-20">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          </div>
+        );
+      }
+      if (adminBusinessId && !isAdminBusinessLoading && adminBusinessData === null) {
+        return (
+          <div className="min-h-screen bg-background">
+            <AppHeader />
+            <div className="container mx-auto px-4 py-12 max-w-lg text-center">
+              <AlertTriangle className="h-12 w-12 mx-auto text-amber-500 mb-3" />
+              <h2 className="text-xl font-semibold mb-2">Business not found</h2>
+              <p className="text-sm text-muted-foreground mb-4">The business you selected could not be loaded. It may have been removed or you may not have access.</p>
+              <Button variant="outline" onClick={() => setAdminBusinessId(null)}>← Back to search</Button>
             </div>
           </div>
         );
@@ -1422,11 +1435,17 @@ export default function BusinessDashboardPage() {
       )}
 
       {businessType === 'SERVICE' ? (
-        <ServiceDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <SectionErrorBoundary fallbackTitle="Service Dashboard Error">
+          <ServiceDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        </SectionErrorBoundary>
       ) : businessType === 'RESTAURANT' ? (
-        <RestaurantDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <SectionErrorBoundary fallbackTitle="Restaurant Dashboard Error">
+          <RestaurantDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        </SectionErrorBoundary>
       ) : businessType === 'SHOP' ? (
-        <RetailDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        <SectionErrorBoundary fallbackTitle="Retail Dashboard Error">
+          <RetailDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+        </SectionErrorBoundary>
       ) : (
         <div className="min-h-screen">
           {/* Header Section */}
