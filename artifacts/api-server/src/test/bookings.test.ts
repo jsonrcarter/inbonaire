@@ -114,7 +114,7 @@ vi.mock('../sentooClient', () => ({
 
 import { storage } from '../storage.js';
 import { db } from '../db.js';
-import { bookings, floorPlanTables, businessStaff } from '@workspace/db';
+import { bookings, floorPlanTables, businessStaff, businesses } from '@workspace/db';
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from '../auth.js';
 import { registerRoutes } from '../routes/routes.js';
@@ -169,6 +169,14 @@ beforeAll(async () => {
     ownerId: testUserId,
   } as Parameters<typeof storage.createBusiness>[0]);
   testBusinessId = biz.id;
+
+  // Set subscription active so isBusinessActive() passes in booking route
+  await db.update(businesses).set({ subscriptionStatus: 'active' } as any).where(eq(businesses.id, testBusinessId));
+
+  // Seed business hours for all 7 days so the booking day check passes
+  for (let day = 0; day < 7; day++) {
+    await storage.createBusinessHours({ businessId: testBusinessId, dayOfWeek: day, openTime: '08:00', closeTime: '22:00', isClosed: false } as any);
+  }
 
   testApp = await buildTestApp();
 });

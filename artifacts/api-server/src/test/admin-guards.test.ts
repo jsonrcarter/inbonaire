@@ -112,6 +112,9 @@ vi.mock('../sentooClient', () => ({
 }));
 
 import { storage } from '../storage.js';
+import { db } from '../db.js';
+import { users } from '@workspace/db';
+import { eq } from 'drizzle-orm';
 import { hashPassword } from '../auth.js';
 import { registerRoutes } from '../routes/routes.js';
 
@@ -141,6 +144,7 @@ beforeAll(async () => {
     email: `cust_${testTag}@test.invalid`,
     role: 'CUSTOMER',
     password: hashed,
+    emailVerified: true,
   } as Parameters<typeof storage.createUser>[0]);
   customerUserId = customer.id;
 
@@ -149,6 +153,7 @@ beforeAll(async () => {
     email: `admin_${testTag}@test.invalid`,
     role: 'SUPERADMIN',
     password: hashed,
+    emailVerified: true,
   } as Parameters<typeof storage.createUser>[0]);
   adminUserId = admin.id;
 
@@ -298,6 +303,9 @@ describe('Admin RBAC guards — real routes + real PostgreSQL', () => {
         .send({ username: bizUsername, email: bizEmail, password: TEST_PASSWORD });
       expect(regRes.status).toBe(201);
       const newUserId: number = regRes.body.id;
+
+      // Mark email as verified so the login gate passes (new accounts post-cutoff require it)
+      await db.update(users).set({ emailVerified: true }).where(eq(users.id, newUserId));
 
       // Step 2: login
       const agent = supertest.agent(testApp);

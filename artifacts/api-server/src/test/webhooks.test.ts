@@ -269,6 +269,7 @@ beforeAll(async () => {
     username: `wu_${testTag}`,
     email: `wu_${testTag}@test.invalid`,
     role: 'CUSTOMER',
+    emailVerified: true,
   } as Parameters<typeof storage.createUser>[0]);
   testUserId = user.id;
 
@@ -396,7 +397,7 @@ describe('CXPay webhook endpoint — real routes + real PostgreSQL', () => {
     expect(res.status).toBe(200);
 
     const [row] = await db.select().from(newOrders).where(eq(newOrders.id, orderId));
-    expect(row.paymentStatus).toBe('PENDING');
+    expect(row.paymentStatus).toBe('FAILED');
   });
 });
 

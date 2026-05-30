@@ -149,6 +149,7 @@ beforeAll(async () => {
     email: `pu_${testTag}@test.invalid`,
     role: 'SUPERADMIN',
     password: hashed,
+    emailVerified: true,
   } as Parameters<typeof storage.createUser>[0]);
   testUserId = user.id;
 
