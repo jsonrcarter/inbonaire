@@ -2296,7 +2296,7 @@ export default function ProfilePage() {
 
         {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full h-auto grid-cols-5">
+          <TabsList className="grid w-full h-auto grid-cols-4">
             <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <User className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('navigation.profile', 'Profile')}</span>
@@ -5326,7 +5326,7 @@ export default function ProfilePage() {
                 }}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="city">City</Label>
                 <Input

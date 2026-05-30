@@ -297,7 +297,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row pb-nav-safe">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row pb-nav-safe overflow-x-hidden">
       <div className="lg:w-1/2 p-8 flex flex-col justify-center">
         <div className="flex flex-col items-center justify-center mb-8 group" ref={logoRef}>
           <img 
@@ -629,7 +629,7 @@ export default function AuthPage() {
               inBonaire provides everything you need in one convenient app.
             </p>
 
-            <div className="grid grid-cols-2 gap-6 mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
               <div className="text-left">
                 <h3 className="text-xl font-semibold mb-3 flex items-center">
                   <User className="mr-2 h-5 w-5" /> For Customers

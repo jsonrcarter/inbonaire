@@ -457,7 +457,7 @@ export default function BusinessAnalyticsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-nav-safe">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader title="Analytics & Financial Reports" showBackButton />
 
       <div className="container mx-auto px-4 py-6">

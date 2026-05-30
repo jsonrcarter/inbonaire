@@ -391,7 +391,7 @@ export default function FoodPage() {
 
 
   return (
-    <div className="pb-nav-safe bg-background text-foreground">
+    <div className="pb-nav-safe bg-background text-foreground overflow-x-hidden">
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="w-full max-w-[100vw] mx-auto px-4">

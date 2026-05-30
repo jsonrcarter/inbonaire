@@ -1368,7 +1368,7 @@ export default function SupportDashboardPage() {
   const recentTickets = [...tickets].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-background pb-nav-safe">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <div className="flex h-[calc(100vh-var(--bottom-nav-height))]">
         <div className="w-80 border-r flex flex-col bg-card">
           <div className="p-4 border-b">
@@ -1695,16 +1695,16 @@ export default function SupportDashboardPage() {
             </>
           ) : (
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
-              <div className="border-b px-4">
-                <TabsList className="h-12 grid grid-cols-9 w-full">
-                  <TabsTrigger value="overview" data-testid="tab-overview">{t('support.overview', 'Overview')}</TabsTrigger>
-                  <TabsTrigger value="users" data-testid="tab-users">{t('support.users', 'Users')}</TabsTrigger>
-                  <TabsTrigger value="orders" data-testid="tab-orders">{t('support.orders', 'Orders')}</TabsTrigger>
-                  <TabsTrigger value="refunds" data-testid="tab-refunds">{t('support.refunds', 'Refunds')}</TabsTrigger>
-                  <TabsTrigger value="returns" data-testid="tab-returns">Returns</TabsTrigger>
-                  <TabsTrigger value="businesses" data-testid="tab-businesses">{t('support.businesses', 'Businesses')}</TabsTrigger>
-                  <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
-                  <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
+              <div className="border-b px-2 overflow-x-auto">
+                <TabsList className="h-12 inline-flex w-max min-w-full">
+                  <TabsTrigger value="overview" data-testid="tab-overview" className="whitespace-nowrap">{t('support.overview', 'Overview')}</TabsTrigger>
+                  <TabsTrigger value="users" data-testid="tab-users" className="whitespace-nowrap">{t('support.users', 'Users')}</TabsTrigger>
+                  <TabsTrigger value="orders" data-testid="tab-orders" className="whitespace-nowrap">{t('support.orders', 'Orders')}</TabsTrigger>
+                  <TabsTrigger value="refunds" data-testid="tab-refunds" className="whitespace-nowrap">{t('support.refunds', 'Refunds')}</TabsTrigger>
+                  <TabsTrigger value="returns" data-testid="tab-returns" className="whitespace-nowrap">Returns</TabsTrigger>
+                  <TabsTrigger value="businesses" data-testid="tab-businesses" className="whitespace-nowrap">{t('support.businesses', 'Businesses')}</TabsTrigger>
+                  <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base" className="whitespace-nowrap">{t('support.knowledgeBase', 'Knowledge Base')}</TabsTrigger>
+                  <TabsTrigger value="canned-responses" data-testid="tab-canned-responses" className="whitespace-nowrap">{t('support.cannedResponses', 'Canned Responses')}</TabsTrigger>
                 </TabsList>
               </div>
 

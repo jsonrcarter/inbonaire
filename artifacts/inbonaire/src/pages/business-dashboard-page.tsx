@@ -1521,7 +1521,7 @@ export default function BusinessDashboardPage() {
             </div>
 
             {/* Content Area with consistent padding */}
-            <div className="container mx-auto px-6 py-6">
+            <div className="container mx-auto px-4 sm:px-6 py-6">
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
                 <SectionErrorBoundary sectionName="Dashboard Overview">

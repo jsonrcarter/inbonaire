@@ -271,8 +271,8 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-nav-safe">
-      <div className="max-w-7xl mx-auto px-6 py-8">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" onClick={() => navigate('/profile')}>
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -642,7 +642,7 @@ function UserManagementTab() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
@@ -652,28 +652,30 @@ function UserManagementTab() {
               className="pl-9"
             />
           </div>
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Filter by role" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('admin.allRoles', 'All Roles')}</SelectItem>
-              <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
-              <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
-              <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
-              <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={sortOrder} onValueChange={setSortOrder}>
-            <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="Sort by" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Newest → Oldest</SelectItem>
-              <SelectItem value="oldest">Oldest → Newest</SelectItem>
-              <SelectItem value="id_asc">Profile ID: Low → High</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex gap-2">
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="flex-1 sm:w-[160px]">
+                <SelectValue placeholder="Filter by role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('admin.allRoles', 'All Roles')}</SelectItem>
+                <SelectItem value="CUSTOMER">{t('admin.roleUser', 'Customer')}</SelectItem>
+                <SelectItem value="BUSINESS">{t('admin.roleBusiness', 'Business')}</SelectItem>
+                <SelectItem value="ADMIN">{t('admin.roleAdmin', 'Admin')}</SelectItem>
+                <SelectItem value="SUPERADMIN">{t('admin.roleSuperAdmin', 'Super Admin')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sortOrder} onValueChange={setSortOrder}>
+              <SelectTrigger className="flex-1 sm:w-[180px]">
+                <SelectValue placeholder="Sort by" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest → Oldest</SelectItem>
+                <SelectItem value="oldest">Oldest → Newest</SelectItem>
+                <SelectItem value="id_asc">Profile ID: Low → High</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {isLoading ? (
@@ -2896,7 +2898,7 @@ function DisputeResolutionTab() {
             </DialogHeader>
             {selectedDispute && (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-muted-foreground">{t('admin.user', 'User')}</Label>
                     <p className="font-medium">{selectedDispute.userName}</p>
@@ -3840,7 +3842,7 @@ function SubscriptionManagementTab() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Duration (days)</Label>
               <Input
@@ -5833,7 +5835,7 @@ function ContentHubDealsSection({ businesses }: { businesses: any[] }) {
                 <Label>Description</Label>
                 <Textarea value={editingDeal.description} onChange={e => setEditingDeal({ ...editingDeal, description: e.target.value })} rows={2} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label>Discount Label</Label>
                   <Input value={editingDeal.discount} onChange={e => setEditingDeal({ ...editingDeal, discount: e.target.value })} />
@@ -6152,7 +6154,7 @@ function ContentHubHappyHoursSection({ businesses }: { businesses: any[] }) {
                 <Label>Description</Label>
                 <Textarea value={editingHH.description} onChange={e => setEditingHH({ ...editingHH, description: e.target.value })} rows={2} />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <Label>Start</Label>
                   <Input type="time" value={editingHH.startTime} onChange={e => setEditingHH({ ...editingHH, startTime: e.target.value })} />
@@ -6183,7 +6185,7 @@ function ContentHubHappyHoursSection({ businesses }: { businesses: any[] }) {
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label>Drink Specials</Label>
                   <Input value={editingHH.drinkSpecials} onChange={e => setEditingHH({ ...editingHH, drinkSpecials: e.target.value })} />
