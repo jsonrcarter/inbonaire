@@ -4,12 +4,14 @@ import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, qu
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { devLog, devWarn } from "@/lib/debug-log";
 
-// Check if Firebase is properly configured
+// Check if Firebase is properly configured.
+// VITE_FIREBASE_AUTH_DOMAIN is optional: when absent the SDK derives it as
+// `${projectId}.firebaseapp.com` which is correct for the vast majority of
+// projects. Set it explicitly only if you use a custom auth domain.
 const REQUIRED_FIREBASE_VARS = [
   'VITE_FIREBASE_API_KEY',
   'VITE_FIREBASE_PROJECT_ID',
   'VITE_FIREBASE_APP_ID',
-  'VITE_FIREBASE_AUTH_DOMAIN',
 ] as const;
 
 const missingFirebaseVars = REQUIRED_FIREBASE_VARS.filter(
@@ -22,6 +24,9 @@ if (import.meta.env.DEV && missingFirebaseVars.length > 0) {
   );
 }
 
+// NOTE: For Google sign-in to work, the Replit preview domain
+// (e.g. *.riker.replit.dev) AND the production domain must be added to
+// Firebase console → Authentication → Settings → Authorized domains.
 const isFirebaseConfigured = missingFirebaseVars.length === 0;
 
 // Firebase configuration

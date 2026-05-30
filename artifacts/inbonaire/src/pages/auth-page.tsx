@@ -32,7 +32,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { SocialLoginButton } from "@/components/ui/social-login-button";
-import { auth, resetPassword, googleProvider } from "@/lib/firebase";
+import { auth, resetPassword, googleProvider, isFirebaseConfigured } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -234,11 +234,8 @@ export default function AuthPage() {
 
   // Handle Google login
   const handleGoogleLogin = async () => {
+    if (!googleProvider) return;
     try {
-      if (!googleProvider) {
-        throw new Error('Google login is not configured');
-      }
-      
       const result = await signInWithPopup(auth, googleProvider);
       const idToken = await result.user.getIdToken();
       
@@ -274,9 +271,28 @@ export default function AuthPage() {
       const businessRoles = ['BUSINESS', 'MANAGER', 'STAFF'];
       window.location.href = businessRoles.includes(userRole ?? '') ? '/business-dashboard' : '/';
     } catch (error: any) {
+      // Silently ignore user-cancelled sign-in — no toast needed
+      if (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        return;
+      }
+
+      let description = error.message || t('common.somethingWentWrong');
+      if (error?.code === 'auth/popup-blocked') {
+        description = 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
+      } else if (error?.code === 'auth/unauthorized-domain') {
+        description = 'This domain is not authorized for Google sign-in. Please contact support.';
+      } else if (error?.code === 'auth/network-request-failed') {
+        description = 'Network error. Please check your connection and try again.';
+      } else if (error?.code === 'auth/operation-not-allowed') {
+        description = 'Google sign-in is not enabled for this app. Please contact support.';
+      }
+
       toast({
         title: t('toasts.loginFailed'),
-        description: error.message || t('common.somethingWentWrong'),
+        description,
         variant: "destructive",
       });
     }
@@ -519,6 +535,8 @@ export default function AuthPage() {
                 <SocialLoginButton
                   provider="google"
                   onClick={handleGoogleLogin}
+                  disabled={!isFirebaseConfigured}
+                  disabledReason="Google sign-in is not configured. Contact the site administrator."
                 >
                   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                     <path
