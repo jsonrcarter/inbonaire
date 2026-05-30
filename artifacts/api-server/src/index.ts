@@ -14,6 +14,9 @@ import { startSupportEscalationJobs } from "./support-escalation-jobs";
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { seedFounderAccounts, migrateFounderIds } from "./seed-founders";
 import { pool } from "./db";
+import { isSentryConfigured } from "./instrument";
+import { isFirebaseStorageAvailable } from "./firebase";
+import { isVapidConfigured } from "./push-notifications";
 
 const rawPort = process.env["PORT"];
 
@@ -125,6 +128,27 @@ process.on("unhandledRejection", (reason) => {
   startVibesJobs();
   startBookingReminderJobs();
   startSupportEscalationJobs();
+
+  // ── Startup service checklist ─────────────────────────────────────────────
+  // Emit one log line per optional service so operators can see at a glance
+  // what is active vs unconfigured without waiting for the first request.
+  const serviceChecklist = {
+    sentry:   isSentryConfigured()         ? "active"       : "unconfigured",
+    firebase: isFirebaseStorageAvailable()  ? "active"       : "unconfigured",
+    webPush:  isVapidConfigured()           ? "active"       : "unconfigured",
+  } as const;
+
+  logger.info("[startup] Service checklist", serviceChecklist);
+
+  if (serviceChecklist.sentry === "unconfigured") {
+    logger.warn("[startup] Sentry not configured — errors will not be reported to Sentry. Set SENTRY_DSN to enable.");
+  }
+  if (serviceChecklist.firebase === "unconfigured") {
+    logger.warn("[startup] Firebase not configured — image storage and push delivery are unavailable. Set VITE_FIREBASE_PROJECT_ID and GOOGLE_APPLICATION_CREDENTIALS_JSON to enable.");
+  }
+  if (serviceChecklist.webPush === "unconfigured") {
+    logger.warn("[startup] Web Push (VAPID) not configured — push notifications are unavailable. Set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY or they will be auto-generated from the database.");
+  }
 
   httpServer.on("error", (error: any) => {
     if (error.code === "EADDRINUSE") {

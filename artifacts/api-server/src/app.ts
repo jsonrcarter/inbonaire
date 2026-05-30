@@ -8,7 +8,9 @@ import { authLimiter, apiLimiter, paymentLimiter, uploadLimiter } from "./rate-l
 import { safeErrorMessage, safeErrorStack } from "./utils/errors";
 import { record, getVitalsSummary, getRecentErrors } from "./lib/performance-store";
 import { authMiddleware, rbacMiddleware } from "./rbac";
-import { probeFirebaseStorage } from "./firebase";
+import { probeFirebaseStorage, isFirebaseStorageAvailable } from "./firebase";
+import { isSentryConfigured } from "./instrument";
+import { isVapidConfigured } from "./push-notifications";
 
 const app: Express = express();
 
@@ -222,19 +224,22 @@ app.get("/api/health", async (_req, res) => {
     _healthProbeCache = { ts: now, storage: storageStatus, email: emailStatus };
   }
 
-  const pushStatus: ServiceStatus =
-    process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? "ok" : "unconfigured";
+  const webPushStatus: ServiceStatus = isVapidConfigured() ? "ok" : "unconfigured";
+  const sentryStatus: ServiceStatus = isSentryConfigured() ? "ok" : "unconfigured";
+  const firebaseStatus: ServiceStatus = isFirebaseStorageAvailable() ? storageStatus : "unconfigured";
 
-  const overallOk = storageStatus === "ok" && emailStatus !== "degraded";
+  const overallOk = storageStatus !== "degraded" && emailStatus !== "degraded";
 
   res.json({
     status: overallOk ? "ok" : "degraded",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     services: {
-      storage: storageStatus,
-      push: pushStatus,
+      sentry: sentryStatus,
+      firebase: firebaseStatus,
+      webPush: webPushStatus,
       email: emailStatus,
+      storage: storageStatus,
     },
   });
 });

@@ -307,3 +307,8 @@ export async function sendNewMessageNotification(recipientId: number, senderName
 export function getVapidPublicKey(): string {
   return vapidPublicKey || '';
 }
+
+/** Returns true if VAPID keys are active (from env, database, or auto-generated). */
+export function isVapidConfigured(): boolean {
+  return vapidConfigured;
+}

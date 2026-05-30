@@ -36,6 +36,13 @@ function scrubObject(obj: Record<string, unknown>): Record<string, unknown> {
   return result;
 }
 
+let _sentryActive = false;
+
+/** Returns true if Sentry was successfully initialized with a DSN. */
+export function isSentryConfigured(): boolean {
+  return _sentryActive;
+}
+
 export function initSentry(): void {
   const dsn = process.env["SENTRY_DSN"];
   if (!dsn) return;
@@ -46,7 +53,7 @@ export function initSentry(): void {
     release: process.env["npm_package_version"],
     // Capture 10% of traces in production to keep volume manageable
     tracesSampleRate: process.env["NODE_ENV"] === "production" ? 0.1 : 0,
-    beforeSend(event) {
+    beforeSend(event: any) {
       // Scrub request body
       if (event.request?.data && typeof event.request.data === "object") {
         event.request.data = scrubObject(event.request.data as Record<string, unknown>);
@@ -64,6 +71,7 @@ export function initSentry(): void {
       return event;
     },
   });
+  _sentryActive = true;
 }
 
 /**
