@@ -5,7 +5,7 @@ import { logger } from "../logger";
 import { sendNotificationToUser, sendNewMessageNotification, getVapidPublicKey } from "../push-notifications";
 import { logRouteError, getAdPricing } from "./shared";
 import { createCharge } from "../cxpayClient";
-import { verifyFirebaseToken } from "../firebase";
+import { verifyFirebaseToken, uploadToFirebaseStorage } from "../firebase";
 export function registerTourRoutes(app: Express): void {
 // ========== Tour Listings Routes ==========
 
@@ -314,7 +314,8 @@ app.post("/api/tour-listings/:id/reviews", async (req, res) => {
     if (isNaN(tourListingId)) return res.status(400).json({ message: "Invalid ID" });
     const { rating, comment } = req.body;
 
-    if (!rating || rating < 1 || rating > 5) {
+    const parsedRating = typeof rating === 'string' ? parseInt(rating, 10) : rating;
+    if (!parsedRating || parsedRating < 1 || parsedRating > 5) {
       return res.status(400).json({ message: "Rating must be between 1 and 5" });
     }
 
@@ -324,11 +325,30 @@ app.post("/api/tour-listings/:id/reviews", async (req, res) => {
       return res.status(400).json({ message: "You have already reviewed this listing" });
     }
 
+    // Handle optional media uploads (up to 3 files under field "media")
+    const mediaUrls: string[] = [];
+    if (req.files && (req.files as any).media) {
+      const mediaInput = (req.files as any).media;
+      const mediaFiles = Array.isArray(mediaInput) ? mediaInput : [mediaInput];
+      const limited = mediaFiles.slice(0, 3);
+      for (const mediaFile of limited) {
+        const isImage = mediaFile.mimetype.startsWith('image/');
+        const isVideo = mediaFile.mimetype.startsWith('video/');
+        if (!isImage && !isVideo) continue;
+        const maxSize = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+        if (mediaFile.size > maxSize) continue;
+        const filePath = `tour-reviews/${tourListingId}/${Date.now()}-${mediaFile.name}`;
+        const fileUrl = await uploadToFirebaseStorage(filePath, mediaFile.data, mediaFile.mimetype);
+        mediaUrls.push(fileUrl);
+      }
+    }
+
     const review = await storage.createTourListingReview({
       tourListingId,
       userId: user.id,
-      rating,
+      rating: parsedRating,
       comment: comment || null,
+      mediaUrls: mediaUrls.length > 0 ? mediaUrls : null,
     });
 
     return res.status(201).json(review);

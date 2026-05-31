@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -10,11 +10,25 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useLocation } from 'wouter';
 import { 
-  MapPin, Star, Navigation, ExternalLink, ChevronDown, 
+  MapPin, Star, Navigation, ExternalLink,
   Compass, Waves, Trees, Building2, Camera, Mountain,
-  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon, Video, Trash2
+  Loader2, Send, ChevronLeft, ChevronRight, X, Image as ImageIcon, Video, Trash2, Plus, Lock
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+const MAX_VIDEO_REVIEW_SECONDS = 10;
+const MAX_REVIEW_MEDIA = 3;
+
+interface UploadFileEntry {
+  file: File;
+  preview: string;
+  status: 'pending' | 'uploading' | 'done' | 'error';
+  error?: string;
+  isVideo?: boolean;
+  videoDuration?: number;
+  trimStart?: number;
+  trimmedBlob?: Blob;
+}
 
 const ATTRACTION_TYPES = ['BEACHES', 'PARKS', 'LOCAL_MONUMENTS', 'TOURISTIC_ATTRACTIONS'];
 
@@ -67,6 +81,7 @@ interface TourListingReview {
   userId: number;
   rating: number;
   comment: string | null;
+  mediaUrls: string[] | null;
   createdAt: string;
   user?: { firstName: string; lastName: string; profileImageUrl: string | null };
 }
@@ -226,25 +241,31 @@ function StarRating({ rating, size = 'md', interactive = false, onRate }: {
   );
 }
 
-function ReviewCard({ review, currentUserId, onDelete }: { review: TourListingReview; currentUserId?: number; onDelete?: (id: number) => void }) {
+function ReviewCard({ review, currentUserId, onDelete, onMediaClick }: { 
+  review: TourListingReview; 
+  currentUserId?: number; 
+  onDelete?: (id: number) => void;
+  onMediaClick?: (urls: string[], index: number) => void;
+}) {
   const displayName = review.user 
     ? `${review.user.firstName || ''} ${review.user.lastName || ''}`.trim() || 'User'
     : 'User';
   const initial = displayName.charAt(0).toUpperCase();
   const timeAgo = getTimeAgo(review.createdAt);
   const canDelete = currentUserId != null && currentUserId === review.userId;
+  const media = review.mediaUrls ?? [];
   
   return (
-    <div className="flex-shrink-0 w-[260px] p-3 rounded-xl bg-muted/50 border border-border space-y-2">
+    <div className="w-full p-3 rounded-xl bg-muted/50 border border-border space-y-2">
       <div className="flex items-center gap-2">
         {review.user?.profileImageUrl ? (
           <img 
             src={review.user.profileImageUrl} 
             alt={displayName}
-            className="w-8 h-8 rounded-full object-cover border border-border"
+            className="w-8 h-8 rounded-full object-cover border border-border flex-shrink-0"
           />
         ) : (
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary border border-border">
+          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary border border-border flex-shrink-0">
             {initial}
           </div>
         )}
@@ -264,7 +285,31 @@ function ReviewCard({ review, currentUserId, onDelete }: { review: TourListingRe
       </div>
       <StarRating rating={review.rating} size="sm" />
       {review.comment && (
-        <p className="text-xs text-muted-foreground line-clamp-3">{review.comment}</p>
+        <p className="text-xs text-muted-foreground">{review.comment}</p>
+      )}
+      {media.length > 0 && (
+        <div className={cn("grid gap-1", media.length === 1 ? "grid-cols-1" : media.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+          {media.map((url, idx) => (
+            isVideoUrl(url) ? (
+              <video
+                key={idx}
+                src={url}
+                controls
+                playsInline
+                className="w-full rounded-md object-cover max-h-36 bg-black"
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : (
+              <button
+                key={idx}
+                onClick={() => onMediaClick?.(media, idx)}
+                className="w-full aspect-square rounded-md overflow-hidden bg-muted hover:opacity-90 transition-opacity"
+              >
+                <img src={url} alt="" className="w-full h-full object-cover" />
+              </button>
+            )
+          ))}
+        </div>
       )}
     </div>
   );
@@ -291,14 +336,27 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
   const [, setLocation] = useLocation();
   const [newRating, setNewRating] = useState(0);
   const [newComment, setNewComment] = useState('');
-  const [showAllReviews, setShowAllReviews] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [galleryStartIndex, setGalleryStartIndex] = useState(0);
+  const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
+
+  // Review media upload state
+  const [uploadFiles, setUploadFiles] = useState<UploadFileEntry[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const revokeAllPreviews = useCallback((files: UploadFileEntry[]) => {
+    files.forEach(f => URL.revokeObjectURL(f.preview));
+  }, []);
 
   useEffect(() => {
     if (!open) {
       setShowGallery(false);
       setGalleryStartIndex(0);
+      setGalleryPhotos([]);
+      revokeAllPreviews(uploadFiles);
+      setUploadFiles([]);
+      setNewRating(0);
+      setNewComment('');
     }
   }, [open, listing?.id]);
 
@@ -321,9 +379,108 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
     enabled: open && !!listing && listing.id > 0,
   });
 
+  const trimVideoClip = (entry: UploadFileEntry): Promise<Blob> => {
+    return new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.src = URL.createObjectURL(entry.file);
+      video.muted = true;
+      video.preload = 'auto';
+      const trimStart = entry.trimStart ?? 0;
+      const duration = Math.min(MAX_VIDEO_REVIEW_SECONDS, (entry.videoDuration ?? MAX_VIDEO_REVIEW_SECONDS) - trimStart);
+      video.oncanplaythrough = () => {
+        const videoWithCapture = video as HTMLVideoElement & { captureStream?: () => MediaStream };
+        const stream = videoWithCapture.captureStream ? videoWithCapture.captureStream() : null;
+        if (!stream) { URL.revokeObjectURL(video.src); resolve(entry.file); return; }
+        let recorder: MediaRecorder;
+        try {
+          const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8'
+            : MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '';
+          recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+        } catch { URL.revokeObjectURL(video.src); resolve(entry.file); return; }
+        const chunks: BlobPart[] = [];
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => { URL.revokeObjectURL(video.src); resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' })); };
+        recorder.onerror = () => { URL.revokeObjectURL(video.src); resolve(entry.file); };
+        video.currentTime = trimStart;
+        video.onseeked = () => {
+          video.play().catch(() => {});
+          try { recorder.start(); } catch { URL.revokeObjectURL(video.src); resolve(entry.file); return; }
+          setTimeout(() => { try { recorder.stop(); } catch {} video.pause(); }, duration * 1000);
+        };
+      };
+      video.onerror = () => { URL.revokeObjectURL(video.src); resolve(entry.file); };
+      video.load();
+    });
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const remaining = MAX_REVIEW_MEDIA - uploadFiles.length;
+    if (remaining <= 0) {
+      toast({ title: 'Max 3 media files', description: 'Remove a file before adding more.', variant: 'destructive' });
+      if (e.target) e.target.value = '';
+      return;
+    }
+    const errors: string[] = [];
+    const pendingEntries: Array<Promise<UploadFileEntry | null>> = [];
+    let added = 0;
+    for (let i = 0; i < files.length; i++) {
+      if (added >= remaining) break;
+      const file = files[i];
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+      if (!isImage && !isVideo) { errors.push(`${file.name} is not supported`); continue; }
+      if (isImage && file.size > 10 * 1024 * 1024) { errors.push(`${file.name} exceeds 10 MB`); continue; }
+      if (isVideo && file.size > 50 * 1024 * 1024) { errors.push(`${file.name} exceeds 50 MB`); continue; }
+      added++;
+      const preview = URL.createObjectURL(file);
+      if (isVideo) {
+        const p = new Promise<UploadFileEntry | null>((resolve) => {
+          const vid = document.createElement('video');
+          vid.preload = 'metadata';
+          const probe = URL.createObjectURL(file);
+          vid.onloadedmetadata = () => { URL.revokeObjectURL(probe); resolve({ file, preview, status: 'pending', isVideo: true, videoDuration: vid.duration, trimStart: 0 }); };
+          vid.onerror = () => { URL.revokeObjectURL(probe); URL.revokeObjectURL(preview); errors.push(`${file.name} could not be read`); resolve(null); };
+          vid.src = probe;
+        });
+        pendingEntries.push(p);
+      } else {
+        pendingEntries.push(Promise.resolve({ file, preview, status: 'pending' as const }));
+      }
+    }
+    Promise.all(pendingEntries).then((entries) => {
+      const valid = entries.filter((e): e is UploadFileEntry => e !== null);
+      if (errors.length > 0) toast({ title: 'Some files skipped', description: errors.join('. '), variant: 'destructive' });
+      if (valid.length > 0) setUploadFiles(prev => [...prev, ...valid]);
+    });
+    if (e.target) e.target.value = '';
+  };
+
+  const removeUploadFile = (index: number) => {
+    setUploadFiles(prev => { const updated = [...prev]; URL.revokeObjectURL(updated[index].preview); updated.splice(index, 1); return updated; });
+  };
+
   const submitReviewMutation = useMutation({
     mutationFn: async (data: { rating: number; comment: string }) => {
+      if (uploadFiles.length > 0) {
+        const formData = new FormData();
+        formData.append('rating', String(data.rating));
+        formData.append('comment', data.comment);
+        for (const entry of uploadFiles) {
+          let blob: Blob = entry.file;
+          if (entry.isVideo && entry.videoDuration && entry.videoDuration > MAX_VIDEO_REVIEW_SECONDS) {
+            blob = await trimVideoClip(entry);
+          }
+          const ext = entry.isVideo ? 'webm' : entry.file.name.split('.').pop() || 'jpg';
+          formData.append('media', blob, `review-media-${Date.now()}.${ext}`);
+        }
+        const res = await fetch(`/api/tour-listings/${listing!.id}/reviews`, { method: 'POST', body: formData, credentials: 'include' });
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.message || 'Failed to submit review'); }
+        return res.json();
+      }
       const res = await apiRequest('POST', `/api/tour-listings/${listing!.id}/reviews`, data);
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.message || 'Failed to submit review'); }
       return res.json();
     },
     onSuccess: () => {
@@ -331,6 +488,8 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings', listing?.id, 'reviews'] });
       setNewRating(0);
       setNewComment('');
+      revokeAllPreviews(uploadFiles);
+      setUploadFiles([]);
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -360,9 +519,6 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length 
     : 0;
 
-  const latestReviews = reviews.slice(0, 5);
-  const remainingReviews = reviews.slice(5);
-
   const handleOpenGoogleMaps = () => {
     if (listing.locationLat && listing.locationLng) {
       window.open(`https://www.google.com/maps?q=${listing.locationLat},${listing.locationLng}`, '_blank');
@@ -388,9 +544,16 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
 
   const handlePhotoClick = (index: number = 0) => {
     if (allPhotos.length > 0) {
+      setGalleryPhotos(allPhotos);
       setGalleryStartIndex(index);
       setShowGallery(true);
     }
+  };
+
+  const handleReviewMediaClick = (urls: string[], index: number) => {
+    setGalleryPhotos(urls);
+    setGalleryStartIndex(index);
+    setShowGallery(true);
   };
 
   const alreadyReviewed = reviews.some(r => r.userId === user?.id);
@@ -552,19 +715,94 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
                     maxLength={500}
                     className="text-sm"
                   />
-                  <Button 
-                    size="sm" 
-                    onClick={handleSubmitReview}
-                    disabled={submitReviewMutation.isPending || newRating === 0}
-                    className="w-full"
-                  >
-                    {submitReviewMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+
+                  {/* Media upload strip */}
+                  {uploadFiles.length > 0 && (
+                    <div className="flex gap-2 flex-wrap">
+                      {uploadFiles.map((entry, idx) => (
+                        <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border bg-muted flex-shrink-0">
+                          {entry.isVideo ? (
+                            <video src={entry.preview} className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={entry.preview} alt="" className="w-full h-full object-cover" />
+                          )}
+                          {entry.isVideo && entry.videoDuration && entry.videoDuration > MAX_VIDEO_REVIEW_SECONDS && (
+                            <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-1 py-0.5">
+                              <p className="text-[9px] text-yellow-300 text-center leading-tight">
+                                {Math.round(entry.videoDuration)}s — will trim to {MAX_VIDEO_REVIEW_SECONDS}s
+                              </p>
+                              <input
+                                type="range"
+                                min={0}
+                                max={Math.max(0, (entry.videoDuration ?? MAX_VIDEO_REVIEW_SECONDS) - MAX_VIDEO_REVIEW_SECONDS)}
+                                step={0.1}
+                                value={entry.trimStart ?? 0}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  setUploadFiles(prev => prev.map((f, i) => i === idx ? { ...f, trimStart: val } : f));
+                                }}
+                                className="w-full h-1 mt-0.5 accent-yellow-400"
+                              />
+                            </div>
+                          )}
+                          <button
+                            onClick={() => removeUploadFile(idx)}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 flex items-center justify-center hover:bg-destructive transition-colors"
+                          >
+                            <X className="h-2.5 w-2.5 text-white" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    {uploadFiles.length < MAX_REVIEW_MEDIA ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex-shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Add Photos / Videos
+                      </Button>
                     ) : (
-                      <Send className="h-4 w-4 mr-2" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        title="Maximum 3 media files per review"
+                        className="flex-shrink-0 opacity-50 cursor-not-allowed"
+                      >
+                        <Lock className="h-3.5 w-3.5 mr-1" />
+                        Max 3 media
+                      </Button>
                     )}
-                    Submit Review
-                  </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,video/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleFileSelect}
+                    />
+                    <Button 
+                      size="sm" 
+                      onClick={handleSubmitReview}
+                      disabled={submitReviewMutation.isPending || newRating === 0}
+                      className="flex-1"
+                    >
+                      {submitReviewMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4 mr-2" />
+                      )}
+                      Submit Review
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -583,35 +821,17 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
               ) : reviews.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-3">No reviews yet. Be the first!</p>
               ) : (
-                <>
-                  <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                    {latestReviews.map((review) => (
-                      <ReviewCard key={review.id} review={review} currentUserId={user?.id} onDelete={(id) => deleteReviewMutation.mutate(id)} />
-                    ))}
-                  </div>
-
-                  {remainingReviews.length > 0 && (
-                    <>
-                      {!showAllReviews ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowAllReviews(true)}
-                          className="w-full text-muted-foreground"
-                        >
-                          <ChevronDown className="h-4 w-4 mr-1" />
-                          Show {remainingReviews.length} more review{remainingReviews.length !== 1 ? 's' : ''}
-                        </Button>
-                      ) : (
-                        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                          {remainingReviews.map((review) => (
-                            <ReviewCard key={review.id} review={review} currentUserId={user?.id} onDelete={(id) => deleteReviewMutation.mutate(id)} />
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </>
+                <div className="flex flex-col gap-3">
+                  {reviews.map((review) => (
+                    <ReviewCard
+                      key={review.id}
+                      review={review}
+                      currentUserId={user?.id}
+                      onDelete={(id) => deleteReviewMutation.mutate(id)}
+                      onMediaClick={handleReviewMediaClick}
+                    />
+                  ))}
+                </div>
               )}
             </div>
           </div>
@@ -619,7 +839,7 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
       </Dialog>
 
       <PhotoGalleryViewer
-        photos={allPhotos}
+        photos={galleryPhotos}
         initialIndex={galleryStartIndex}
         open={showGallery}
         onClose={() => setShowGallery(false)}

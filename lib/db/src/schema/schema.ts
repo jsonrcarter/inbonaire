@@ -3448,6 +3448,7 @@ export const tourListingReviews = pgTable("tour_listing_reviews", {
   userId: integer("user_id").notNull(),
   rating: integer("rating").notNull(),
   comment: text("comment"),
+  mediaUrls: text("media_urls").array(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
