@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch, Share2, X } from "lucide-react";
+import { CountdownTimer } from "@/components/countdown-timer";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
@@ -187,9 +188,14 @@ export function SpecialOfferDetailModal({
               )}
             </div>
             {deal.validUntil && (
-              <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
-                <Clock className="w-4 h-4" />
-                <span>{t('businessProfile.availability', 'Valid until')} {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
+              <div className="flex flex-col gap-1 items-end">
+                {!isExpired && (
+                  <CountdownTimer targetDate={deal.validUntil} prefix="Ends in " />
+                )}
+                <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
+                  <Clock className="w-4 h-4" />
+                  <span>{t('businessProfile.availability', 'Valid until')} {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
+                </div>
               </div>
             )}
           </div>

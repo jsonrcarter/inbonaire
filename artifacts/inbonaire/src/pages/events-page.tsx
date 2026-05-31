@@ -415,17 +415,12 @@ function EventCard({
               )
               : null;
           })()}
-          {distance !== null && (
-            <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
-              {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
-            </Badge>
-          )}
-          <Badge className="absolute top-2 left-2 text-xs bg-black/60 text-white border-none mt-0" style={distance !== null ? { top: '28px' } : {}}>
+          <Badge className="absolute bottom-2 left-2 text-xs bg-black/60 text-white border-none">
             {event.attendeeCount} going
           </Badge>
           <Badge
             variant="secondary"
-            className="absolute bottom-2 left-2 text-xs px-2 py-1"
+            className="absolute bottom-2 right-2 text-xs px-2 py-1"
           >
             {getEventCategoryLabel(event.category)}
           </Badge>
@@ -2715,6 +2710,9 @@ export default function EventsPage() {
                       Happy Hour
                     </Badge>
                   </div>
+                  <div className="absolute bottom-3 left-3">
+                    <HappyHourCountdownBadge listing={selectedHappyHour} />
+                  </div>
                   {selectedHappyHour.discountPercentage && (
                     <div className="absolute top-3 right-3">
                       <Badge variant="secondary" className="text-sm px-3 py-1 bg-green-500 text-white border-none">
@@ -3104,22 +3102,64 @@ export default function EventsPage() {
                     />
                   )}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
-                  <div className="absolute top-3 left-3">
+                  <div className="absolute top-3 left-3 flex flex-col gap-1">
                     <Badge 
                       variant="secondary"
                       className="text-sm px-3 py-1"
                     >
                       {getEventCategoryLabel(selectedEvent.category)}
                     </Badge>
+                    {(() => {
+                      const dist = userLocation ? calculateDistance(
+                        userLocation.lat, userLocation.lng,
+                        selectedEvent.lat, selectedEvent.lng
+                      ) : null;
+                      return dist !== null ? (
+                        <Badge className="text-xs bg-blue-500 hover:bg-blue-600 self-start">
+                          {dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}
+                        </Badge>
+                      ) : null;
+                    })()}
                   </div>
                   <Badge className="absolute bottom-3 left-3 text-xs bg-black/60 text-white border-none">
                     {selectedEvent.attendeeCount} going
                   </Badge>
-                  {((selectedEvent.capacity && selectedEvent.capacity > 0 && selectedEvent.attendeeCount >= selectedEvent.capacity) || !selectedEvent.ticketsAvailable) && (
+                  {((selectedEvent.capacity && selectedEvent.capacity > 0 && selectedEvent.attendeeCount >= selectedEvent.capacity) || !selectedEvent.ticketsAvailable) ? (
                     <div className="absolute top-3 right-3">
                       <Badge className="bg-red-600 text-white border-none">Sold Out</Badge>
                     </div>
-                  )}
+                  ) : (() => {
+                    const now = new Date();
+                    const startTarget = selectedEvent.startDate
+                      ? new Date(selectedEvent.startDate)
+                      : selectedEvent.date instanceof Date
+                        ? (() => {
+                            const d = new Date(selectedEvent.date);
+                            if (selectedEvent.time && selectedEvent.time !== 'TBD') {
+                              const parsed = new Date(`1970-01-01 ${selectedEvent.time}`);
+                              if (!isNaN(parsed.getTime())) {
+                                d.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
+                              }
+                            }
+                            return d;
+                          })()
+                        : null;
+                    const endTarget = selectedEvent.endDate ? new Date(selectedEvent.endDate) : null;
+                    const target = startTarget && startTarget > now ? startTarget
+                      : endTarget && endTarget > now ? endTarget
+                      : null;
+                    return target ? (
+                      <div className="absolute top-3 right-3">
+                        <FlashSaleTimer
+                          endTime={target}
+                          variant="badge"
+                          icon={Clock}
+                          hideOnExpire
+                          className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm"
+                        />
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
 
                 <div className="flex-1 space-y-6">
@@ -3459,13 +3499,22 @@ export default function EventsPage() {
                   />
                   {/* Fade-out gradient on right edge (only on md+ screens) */}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
-                  <div className="absolute top-3 left-3">
+                  <div className="absolute top-3 left-3 flex flex-col gap-1">
                     <Badge 
                       variant={selectedChallenge.status === 'ACTIVE' ? 'default' : 'secondary'}
-                      className="text-sm px-3 py-1"
+                      className="text-sm px-3 py-1 self-start"
                     >
                       {selectedChallenge.status}
                     </Badge>
+                    {selectedChallenge.status === 'ACTIVE' && selectedChallenge.endDate > new Date() && (
+                      <FlashSaleTimer
+                        endTime={selectedChallenge.endDate}
+                        variant="badge"
+                        icon={Trophy}
+                        hideOnExpire
+                        className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm self-start"
+                      />
+                    )}
                   </div>
                 </div>
 
