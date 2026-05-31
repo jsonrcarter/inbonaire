@@ -302,7 +302,7 @@ export function POSSystem({ businessAccount, business, businessType }: POSSystem
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-200px)] min-h-[600px]">
+    <div className="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-200px-var(--bottom-nav-height))] lg:min-h-[600px]">
       <div className="flex-1 flex flex-col gap-4">
         <CustomerProfileLookup
           onCustomerSelect={(customer) => setSelectedCustomer(customer)}

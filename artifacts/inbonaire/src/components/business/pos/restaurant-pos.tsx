@@ -1365,7 +1365,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         </Card>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-350px-var(--bottom-nav-height))] min-h-[500px]">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:h-[calc(100vh-350px-var(--bottom-nav-height))] lg:min-h-[500px]">
         <div className="lg:col-span-2 flex flex-col">
           <Card className="flex-1 flex flex-col">
             <CardHeader className="pb-2">
@@ -1522,7 +1522,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           </Card>
         </div>
 
-        <Card className="flex flex-col">
+        <Card className="flex flex-col pb-nav-safe lg:pb-0">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">

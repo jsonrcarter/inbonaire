@@ -1478,7 +1478,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
         {/* Order Section */}
         <div className="space-y-4">
-          <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px-var(--bottom-nav-height))]">
+          <div className="bg-card border rounded-lg flex flex-col lg:h-[calc(100vh-220px-var(--bottom-nav-height))] pb-nav-safe lg:pb-0">
             <div className="p-4 border-b">
               <div className="flex items-center justify-between">
                 {checkoutView === "payment" ? (
