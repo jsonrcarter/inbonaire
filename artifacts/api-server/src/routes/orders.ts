@@ -26,8 +26,20 @@ export function registerOrderRoutes(app: Express): void {
     let validatedLoyaltyRewardId: number | null = null;
     let orderCreated = false;
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId, customerId: posCustomerId } = req.body;
-      
+      const { businessId, items, serviceType: rawServiceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId, locationId, promoCodeId, promoDealId, promoCodeStr, status: requestedStatus, orderType, idempotencyKey, splitPayments, poolShareId, poolShareCode, giftCardCode, giftCardAmount, loyaltyRewardId, customerId: posCustomerId } = req.body;
+
+      // POS screens send `orderType` (e.g. 'DINE-IN', 'RETAIL_POS') but the DB
+      // column is `serviceType`. Derive serviceType from orderType when absent so
+      // all POS payment methods (cash, card, wallet) succeed without a schema error.
+      const serviceType: string = rawServiceType ?? (() => {
+        const t = String(orderType ?? '').toUpperCase().replace(/-/g, '_');
+        if (t === 'DINE_IN') return 'DINE_IN';
+        if (t === 'PICKUP' || t === 'TAKEOUT') return 'PICKUP';
+        if (t === 'DELIVERY') return 'DELIVERY';
+        if (t === 'SERVICE') return 'SERVICE';
+        return 'PICKUP'; // safe default for RETAIL_POS, EVENT_TICKET, and any unknown type
+      })();
+
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
       }

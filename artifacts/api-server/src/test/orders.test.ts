@@ -608,6 +608,25 @@ describe('Order lifecycle — real PostgreSQL', () => {
       // it's not rejected for stock reasons.
       expect(res.status).not.toBe(409);
     });
+
+    it('POS order with orderType but no serviceType is not rejected by the server (regression: missing serviceType caused DB enum 500)', async () => {
+      // POS screens send `orderType` (e.g. 'DINE-IN') but omit `serviceType`.
+      // The route must derive serviceType from orderType so the DB insert succeeds.
+      const item = await insertMenuItem({ quantityMode: 'NEUTRAL', availableQuantity: null, inStock: true });
+
+      const res = await authAgent.post('/api/orders').send({
+        businessId: testBusinessId,
+        items: [{ id: item.id, quantity: 1, price: '10.00' }],
+        orderType: 'DINE-IN', // POS field — no serviceType
+        paymentMethod: 'cash',
+      });
+
+      // Must not 500 (DB constraint) or 400 (unknown body field rejection).
+      // A 409 (stock/promo) or 2xx is fine — we're verifying the serviceType
+      // derivation doesn't throw before those business-logic checks.
+      expect(res.status).not.toBe(500);
+      expect(res.status).not.toBe(400);
+    });
   });
 
   describe('COMPLETED → POS return restores inventoryItem.currentStock', () => {
