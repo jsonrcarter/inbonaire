@@ -257,7 +257,7 @@ export function PoolWindow({
         <ScrollArea className="flex-1 -mx-6 px-6">
           <div className="space-y-4 pb-4">
             {/* Pool Code & Table Info */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg border border-green-200 dark:border-green-800">
                 <Label className="text-green-700 dark:text-green-300 flex items-center gap-1 mb-2">
                   <QrCode className="h-4 w-4" />

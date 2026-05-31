@@ -802,8 +802,8 @@ export function ConsumerPoolWindow({
                     >
                       <div className="bg-background rounded-[10px] p-4">
                         <div className="flex items-center gap-4">
-                          {/* Profile Photo - 2.2x larger (h-14 w-14 = 56px → ~123px) */}
-                          <Avatar className="h-[123px] w-[123px] border-4 border-white dark:border-gray-800 shadow-lg">
+                          {/* Profile Photo */}
+                          <Avatar className="h-14 w-14 flex-shrink-0 sm:h-[123px] sm:w-[123px] border-4 border-white dark:border-gray-800 shadow-lg">
                             {p.profilePhoto ? (
                               <AvatarImage src={p.profilePhoto} alt={p.name} />
                             ) : null}
@@ -817,7 +817,7 @@ export function ConsumerPoolWindow({
                             <div className="flex items-center justify-between gap-2">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <p className={`font-semibold text-2xl ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
+                                  <p className={`font-semibold text-base sm:text-2xl ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
                                     {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
                                   </p>
                                   {/* Show Host badge for consumer who created the pool */}
@@ -865,7 +865,7 @@ export function ConsumerPoolWindow({
                                 <p className="text-xs text-muted-foreground font-medium mb-2">
                                   Record payment for {p.name || 'this member'} ({formatCurrency(pRemaining)} left)
                                 </p>
-                                <div className="grid grid-cols-4 gap-1.5">
+                                <div className="grid grid-cols-2 gap-1.5">
                                   <Button
                                     size="sm"
                                     className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0 text-xs px-2 py-1 h-8"

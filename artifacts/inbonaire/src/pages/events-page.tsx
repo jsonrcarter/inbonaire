@@ -2747,7 +2747,7 @@ export default function EventsPage() {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
                         <h4 className="font-medium text-sm text-foreground">{t('events.time')}</h4>
@@ -3003,7 +3003,7 @@ export default function EventsPage() {
                     <Label>{t('events.organizer', 'Organizer')}</Label>
                     <Input value={editEventData.organizer} onChange={(e) => setEditEventData(prev => ({ ...prev, organizer: e.target.value }))} placeholder={t('events.organizer', 'Organizer')} />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>{t('events.price')} ($)</Label>
                       <Input type="number" min="0" step="0.01" value={editEventData.price} onChange={(e) => setEditEventData(prev => ({ ...prev, price: e.target.value }))} placeholder="0 for free" />
@@ -3013,7 +3013,7 @@ export default function EventsPage() {
                       <Input value={editEventData.ticketLink} onChange={(e) => setEditEventData(prev => ({ ...prev, ticketLink: e.target.value }))} placeholder="https://..." />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>{t('events.capacity', 'Capacity (max attendees)')}</Label>
                       <Input type="number" min="0" step="1" value={editEventData.capacity} onChange={(e) => setEditEventData(prev => ({ ...prev, capacity: e.target.value }))} placeholder="Unlimited" />
@@ -3056,7 +3056,7 @@ export default function EventsPage() {
                                   <SelectItem value="VIP">{t('events.ticketTypeVIP', 'VIP')}</SelectItem>
                                 </SelectContent>
                               </Select>
-                              <div className="grid grid-cols-3 gap-2">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                 <div>
                                   <Label className="text-xs">Price ($)</Label>
                                   <Input className="h-8 text-xs" type="number" min="0" step="0.01" value={tier.price} onChange={(e) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, price: e.target.value } : t))} />
@@ -3192,7 +3192,7 @@ export default function EventsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
                         <h4 className="font-medium text-sm text-foreground">{t('events.dateTime')}</h4>
@@ -3549,7 +3549,7 @@ export default function EventsPage() {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
                         <h4 className="font-medium text-sm text-foreground">{t('events.location')}</h4>
