@@ -249,23 +249,26 @@ app.post("/api/business/:businessId/staff", async (req, res) => {
     const staffData = { ...req.body, businessId };
     const staff = await storage.createBusinessStaff(staffData);
 
-    // Auto-create a linked business_employee record so employees and booking staff stay in sync
+    // Auto-create a linked business_employee record so employees and booking staff stay in sync,
+    // and ensure business_staff.linkedEmployeeId always points back to that record.
     try {
       const staffUserId = staffData.userId || staffData.user_id;
       if (typeof staffUserId === 'number' || typeof staffUserId === 'string') {
         const parsedStaffUserId = typeof staffUserId === 'number' ? staffUserId : parseInt(staffUserId, 10);
         if (!isNaN(parsedStaffUserId)) {
           const existingEmp = await storage.getBusinessEmployeeByUserId(businessId, parsedStaffUserId);
-          if (!existingEmp) {
-            await storage.createBusinessEmployee({
-              businessId,
-              userId: parsedStaffUserId,
-              position: staffData.name || staffData.position || 'Team Member',
-              posRole: staffData.posRole || 'CASHIER',
-              status: 'ACTIVE',
-              hourlyRate: staffData.hourlyRate || null,
-              notes: staffData.notes || null,
-            });
+          const employee = existingEmp ?? await storage.createBusinessEmployee({
+            businessId,
+            userId: parsedStaffUserId,
+            position: staffData.name || staffData.position || 'Team Member',
+            posRole: staffData.posRole || 'CASHIER',
+            status: 'ACTIVE',
+            hourlyRate: staffData.hourlyRate || null,
+            notes: staffData.notes || null,
+          });
+          // Keep business_staff.linkedEmployeeId in sync so My Work section can find this user
+          if (!staff.linkedEmployeeId) {
+            await storage.updateBusinessStaff(staff.id, { linkedEmployeeId: employee.id });
           }
         }
       }

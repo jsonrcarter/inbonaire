@@ -158,15 +158,15 @@ export function EmployeeTimeOffSection() {
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"leave" | "schedule" | "bookings">("leave");
 
-  const { data: employments = [], isLoading: employmentsLoading } = useQuery<Employment[]>({
+  const { data: employments = [], isLoading: employmentsLoading, isError: employmentsError, refetch: refetchEmployments } = useQuery<Employment[]>({
     queryKey: ["/api/teams/my-employments"],
     queryFn: async () => {
       const res = await fetch("/api/teams/my-employments", { credentials: "include" });
       if (res.status === 403 || res.status === 401) return [];
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error(`Failed to load work data (${res.status})`);
       return res.json();
     },
-    retry: false,
+    retry: 1,
   });
 
   const { data: timeOffData, isLoading: requestsLoading } = useQuery<{ requests: TimeOffRequest[]; balances: LeaveBalance[] }>({
@@ -272,6 +272,21 @@ export function EmployeeTimeOffSection() {
   });
 
   if (employmentsLoading) return null;
+  if (employmentsError) {
+    return (
+      <Card className="border-red-200 bg-red-50">
+        <CardContent className="py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-red-700">
+            <Briefcase className="h-4 w-4 shrink-0" />
+            <p className="text-sm">Couldn't load your work info.</p>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0 text-xs border-red-300 text-red-700 hover:bg-red-100" onClick={() => refetchEmployments()}>
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
   if (employments.length === 0) return null;
 
   const today = new Date().toISOString().split("T")[0];

@@ -2196,6 +2196,27 @@ export function registerTeamsRoutes(app: Express): void {
     try {
       const userId = req.user!.id;
       const employments = await storage.getEmployeesByUserId(userId);
+
+      // Repair sync: if a business_staff record links to one of these employee rows but
+      // its linkedEmployeeId is unset (orphaned from a prior creation path), fix it now.
+      if (employments.length > 0) {
+        await Promise.all(employments.map(async (emp) => {
+          try {
+            const staffRecord = await storage.getStaffMemberByLinkedEmployee(emp.id);
+            if (!staffRecord) {
+              // Check if there's a staff record at this business missing its link
+              const allStaff = await storage.getBusinessStaff(emp.businessId);
+              const orphan = allStaff.find(s => !s.linkedEmployeeId && (s.email === req.user!.email));
+              if (orphan) {
+                await storage.updateBusinessStaff(orphan.id, { linkedEmployeeId: emp.id });
+              }
+            }
+          } catch {
+            // Non-critical repair — ignore failures
+          }
+        }));
+      }
+
       const enriched = await Promise.all(employments.map(async (emp) => {
         const business = await storage.getBusiness(emp.businessId);
         const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
