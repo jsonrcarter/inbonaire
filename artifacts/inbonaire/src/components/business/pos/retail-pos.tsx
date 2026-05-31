@@ -667,7 +667,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   };
 
   const processPayment = () => {
-    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+    const effectivePaymentMethod = !isOnline ? 'cash' : paymentMethod;
+    if (effectivePaymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
       toast({ title: t('pos.insufficientPayment', 'Insufficient payment amount'), variant: "destructive" });
       return;
     }
@@ -681,7 +682,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         ageVerified: item.ageVerified || false,
       })),
       subtotal: subtotal.toFixed(2), tax: tax.toFixed(2), totalAmount: total.toFixed(2),
-      paymentMethod: !isOnline ? 'cash' : paymentMethod, orderType: 'RETAIL_POS',
+      paymentMethod: effectivePaymentMethod, orderType: 'RETAIL_POS',
       customerName: customerName || null, customerPhone: customerPhone || null, status: 'COMPLETED',
       locationId: business?.locationId || null
     };
