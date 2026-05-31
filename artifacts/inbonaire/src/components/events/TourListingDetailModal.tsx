@@ -315,6 +315,75 @@ function ReviewCard({ review, currentUserId, onDelete, onMediaClick }: {
   );
 }
 
+function VideoTrimThumbnail({ entry, idx, onTrimChange, onRemove }: {
+  entry: UploadFileEntry;
+  idx: number;
+  onTrimChange: (idx: number, val: number) => void;
+  onRemove: (idx: number) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const needsTrim = (entry.videoDuration ?? 0) > MAX_VIDEO_REVIEW_SECONDS;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !needsTrim) return;
+    const seek = () => { video.currentTime = entry.trimStart ?? 0; };
+    if (video.readyState >= 1) seek();
+    else video.addEventListener('loadedmetadata', seek, { once: true });
+  }, [entry.trimStart, needsTrim]);
+
+  const durationLabel = entry.videoDuration !== undefined
+    ? `${Math.round(entry.videoDuration)}s`
+    : null;
+
+  return (
+    <div className={cn(
+      "relative rounded-lg overflow-hidden border border-border bg-muted flex-shrink-0",
+      needsTrim ? "w-32 h-28" : "w-20 h-20"
+    )}>
+      <video
+        ref={videoRef}
+        src={entry.preview}
+        className="w-full h-full object-cover"
+        muted
+        playsInline
+      />
+      {/* Duration badge — always shown for videos */}
+      {durationLabel && !needsTrim && (
+        <span className="absolute bottom-1 left-1 text-[9px] bg-black/60 text-white rounded px-1 py-0.5 leading-none">
+          {durationLabel}
+        </span>
+      )}
+      {/* Trim controls for long videos */}
+      {needsTrim && (
+        <div className="absolute bottom-0 left-0 right-0 bg-black/75 px-1.5 py-1 space-y-0.5">
+          <p className="text-[9px] text-yellow-300 leading-tight">
+            {durationLabel} — trim to {MAX_VIDEO_REVIEW_SECONDS}s
+          </p>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, (entry.videoDuration ?? MAX_VIDEO_REVIEW_SECONDS) - MAX_VIDEO_REVIEW_SECONDS)}
+            step={0.1}
+            value={entry.trimStart ?? 0}
+            onChange={(e) => onTrimChange(idx, parseFloat(e.target.value))}
+            className="w-full h-1.5 accent-yellow-400"
+          />
+          <p className="text-[9px] text-white/70 leading-tight">
+            start: {(entry.trimStart ?? 0).toFixed(1)}s
+          </p>
+        </div>
+      )}
+      <button
+        onClick={() => onRemove(idx)}
+        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 flex items-center justify-center hover:bg-destructive transition-colors"
+      >
+        <X className="h-2.5 w-2.5 text-white" />
+      </button>
+    </div>
+  );
+}
+
 function getTimeAgo(dateStr: string): string {
   const now = new Date();
   const date = new Date(dateStr);
@@ -425,14 +494,15 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
     const errors: string[] = [];
     const pendingEntries: Array<Promise<UploadFileEntry | null>> = [];
     let added = 0;
+    let limitSkipped = 0;
     for (let i = 0; i < files.length; i++) {
-      if (added >= remaining) break;
       const file = files[i];
       const isVideo = file.type.startsWith('video/');
       const isImage = file.type.startsWith('image/');
       if (!isImage && !isVideo) { errors.push(`${file.name} is not supported`); continue; }
       if (isImage && file.size > 10 * 1024 * 1024) { errors.push(`${file.name} exceeds 10 MB`); continue; }
       if (isVideo && file.size > 50 * 1024 * 1024) { errors.push(`${file.name} exceeds 50 MB`); continue; }
+      if (added >= remaining) { limitSkipped++; continue; }
       added++;
       const preview = URL.createObjectURL(file);
       if (isVideo) {
@@ -451,7 +521,9 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
     }
     Promise.all(pendingEntries).then((entries) => {
       const valid = entries.filter((e): e is UploadFileEntry => e !== null);
-      if (errors.length > 0) toast({ title: 'Some files skipped', description: errors.join('. '), variant: 'destructive' });
+      const allErrors = [...errors];
+      if (limitSkipped > 0) allErrors.push(`${limitSkipped} file${limitSkipped !== 1 ? 's' : ''} not added — max ${MAX_REVIEW_MEDIA} media per review`);
+      if (allErrors.length > 0) toast({ title: 'Some files skipped', description: allErrors.join('. '), variant: 'destructive' });
       if (valid.length > 0) setUploadFiles(prev => [...prev, ...valid]);
     });
     if (e.target) e.target.value = '';
@@ -720,38 +792,25 @@ export function TourListingDetailModal({ open, onOpenChange, listing }: TourList
                   {uploadFiles.length > 0 && (
                     <div className="flex gap-2 flex-wrap">
                       {uploadFiles.map((entry, idx) => (
-                        <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border bg-muted flex-shrink-0">
-                          {entry.isVideo ? (
-                            <video src={entry.preview} className="w-full h-full object-cover" />
-                          ) : (
+                        entry.isVideo ? (
+                          <VideoTrimThumbnail
+                            key={idx}
+                            entry={entry}
+                            idx={idx}
+                            onTrimChange={(i, val) => setUploadFiles(prev => prev.map((f, fi) => fi === i ? { ...f, trimStart: val } : f))}
+                            onRemove={removeUploadFile}
+                          />
+                        ) : (
+                          <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border bg-muted flex-shrink-0">
                             <img src={entry.preview} alt="" className="w-full h-full object-cover" />
-                          )}
-                          {entry.isVideo && entry.videoDuration && entry.videoDuration > MAX_VIDEO_REVIEW_SECONDS && (
-                            <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-1 py-0.5">
-                              <p className="text-[9px] text-yellow-300 text-center leading-tight">
-                                {Math.round(entry.videoDuration)}s — will trim to {MAX_VIDEO_REVIEW_SECONDS}s
-                              </p>
-                              <input
-                                type="range"
-                                min={0}
-                                max={Math.max(0, (entry.videoDuration ?? MAX_VIDEO_REVIEW_SECONDS) - MAX_VIDEO_REVIEW_SECONDS)}
-                                step={0.1}
-                                value={entry.trimStart ?? 0}
-                                onChange={(e) => {
-                                  const val = parseFloat(e.target.value);
-                                  setUploadFiles(prev => prev.map((f, i) => i === idx ? { ...f, trimStart: val } : f));
-                                }}
-                                className="w-full h-1 mt-0.5 accent-yellow-400"
-                              />
-                            </div>
-                          )}
-                          <button
-                            onClick={() => removeUploadFile(idx)}
-                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 flex items-center justify-center hover:bg-destructive transition-colors"
-                          >
-                            <X className="h-2.5 w-2.5 text-white" />
-                          </button>
-                        </div>
+                            <button
+                              onClick={() => removeUploadFile(idx)}
+                              className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 flex items-center justify-center hover:bg-destructive transition-colors"
+                            >
+                              <X className="h-2.5 w-2.5 text-white" />
+                            </button>
+                          </div>
+                        )
                       ))}
                     </div>
                   )}
