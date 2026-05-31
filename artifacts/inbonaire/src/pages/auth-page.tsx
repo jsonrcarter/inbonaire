@@ -348,8 +348,8 @@ export default function AuthPage() {
           className="w-full max-w-md mx-auto"
         >
           <TabsList className="grid w-full grid-cols-2 mb-6 bg-muted">
-            <TabsTrigger value="login" className="data-[state=active]:bg-background text-foreground data-[state=active]:text-foreground">Login</TabsTrigger>
-            <TabsTrigger value="register" className="data-[state=active]:bg-background text-foreground data-[state=active]:text-foreground">Register</TabsTrigger>
+            <TabsTrigger value="login" className="data-[state=active]:bg-background text-foreground data-[state=active]:text-foreground truncate">{t('auth.loginTab', 'Login')}</TabsTrigger>
+            <TabsTrigger value="register" className="data-[state=active]:bg-background text-foreground data-[state=active]:text-foreground truncate">{t('auth.registerTab', 'Register')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login">
@@ -363,10 +363,10 @@ export default function AuthPage() {
                   name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-foreground font-medium">Username, Email, or Account ID</FormLabel>
+                      <FormLabel className="text-foreground font-medium">{t('auth.usernameOrEmail', 'Username, Email, or Account ID')}</FormLabel>
                       <FormControl>
                         <Input 
-                          placeholder="Enter username, email, or account ID" 
+                          placeholder={t('auth.usernameOrEmailPlaceholder', 'Enter username, email, or account ID')} 
                           {...field} 
                           data-testid="input-login-identifier"
                           className="text-foreground placeholder:text-muted-foreground bg-background border-border"
@@ -381,10 +381,10 @@ export default function AuthPage() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-foreground font-medium">Password</FormLabel>
+                      <FormLabel className="text-foreground font-medium">{t('auth.password', 'Password')}</FormLabel>
                       <FormControl>
                         <PasswordInput
-                          placeholder="Enter your password"
+                          placeholder={t('auth.passwordPlaceholder', 'Enter your password')}
                           {...field}
                           className="text-foreground placeholder:text-muted-foreground bg-background border-border"
                         />
@@ -409,7 +409,7 @@ export default function AuthPage() {
                         </FormControl>
                         <div className="space-y-1 leading-none">
                           <FormLabel className="text-sm font-normal cursor-pointer text-foreground">
-                            Keep me logged in for 30 days
+                            {t('auth.keepLoggedIn', 'Keep me logged in for 30 days')}
                           </FormLabel>
                         </div>
                       </FormItem>
@@ -422,7 +422,7 @@ export default function AuthPage() {
                   disabled={loginMutation.isPending}
                 >
                   <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white to-transparent opacity-0 group-hover:opacity-20 group-hover:animate-shimmer"></span>
-                  {loginMutation.isPending ? "Logging in..." : "Login"}
+                  {loginMutation.isPending ? t('auth.loggingIn', 'Logging in...') : t('auth.loginTab', 'Login')}
                 </Button>
               </form>
             </Form>
@@ -433,9 +433,9 @@ export default function AuthPage() {
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                   <div className="flex-1">
-                    <p className="font-medium text-blue-800 dark:text-blue-300">You signed up with Google</p>
+                    <p className="font-medium text-blue-800 dark:text-blue-300">{t('auth.signedUpWithGoogle', 'You signed up with Google')}</p>
                     <p className="text-blue-700 dark:text-blue-400 mt-0.5">
-                      This account doesn't have a password. Use <strong>Continue with Google</strong> below to sign in.
+                      {t('auth.googleAccountNoPassword', "This account doesn't have a password. Use Continue with Google below to sign in.")}
                     </p>
                   </div>
                 </div>
@@ -448,13 +448,13 @@ export default function AuthPage() {
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                   <div className="flex-1">
-                    <p className="font-medium text-amber-800 dark:text-amber-300">Email verification required</p>
+                    <p className="font-medium text-amber-800 dark:text-amber-300">{t('auth.emailVerificationRequired', 'Email verification required')}</p>
                     <p className="text-amber-700 dark:text-amber-400 mt-0.5">
-                      Please check your inbox and click the verification link before logging in.
+                      {t('auth.checkInboxVerify', 'Please check your inbox and click the verification link before logging in.')}
                     </p>
                     {verificationResent && resendCooldown === 0 ? (
                       <p className="mt-2 text-green-700 dark:text-green-400 font-medium">
-                        Verification email resent — please check your inbox.
+                        {t('auth.verificationResent', 'Verification email resent — please check your inbox.')}
                       </p>
                     ) : (
                       <Button
@@ -466,10 +466,10 @@ export default function AuthPage() {
                         disabled={isResendingVerification || resendCooldown > 0}
                       >
                         {isResendingVerification
-                          ? "Sending..."
+                          ? t('auth.sending', 'Sending...')
                           : resendCooldown > 0
-                          ? `Resend in ${resendCooldown}s`
-                          : "Resend verification email"}
+                          ? `${t('auth.resendVerificationEmail', 'Resend verification email')} (${resendCooldown}s)`
+                          : t('auth.resendVerificationEmail', 'Resend verification email')}
                       </Button>
                     )}
                     {devResendUrl && (
@@ -501,7 +501,7 @@ export default function AuthPage() {
                   <span className="w-full border-t border-border" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground font-medium">Or continue with</span>
+                  <span className="bg-background px-2 text-muted-foreground font-medium">{t('auth.orContinueWith', 'Or continue with')}</span>
                 </div>
               </div>
 
@@ -510,7 +510,7 @@ export default function AuthPage() {
                   provider="google"
                   onClick={handleGoogleLogin}
                   disabled={!googleProvider}
-                  disabledReason="Google sign-in is not configured. Contact the site administrator."
+                  disabledReason={t('auth.googleNotConfigured', 'Google sign-in is not configured. Contact the site administrator.')}
                 >
                   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                     <path
@@ -530,20 +530,20 @@ export default function AuthPage() {
                       fill="#34A853"
                     />
                   </svg>
-                  Continue with Google
+                  {t('auth.continueWithGoogle', 'Continue with Google')}
                 </SocialLoginButton>
               </div>
             </div>
 
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Don't have an account?{" "}
+                {t('auth.noAccount', "Don't have an account?")}{" "}
                 <Button
                   variant="link"
                   className="p-0 text-primary hover:text-primary/80"
                   onClick={() => setActiveTab("register")}
                 >
-                  Register
+                  {t('auth.register', 'Register')}
                 </Button>
               </p>
             </div>
@@ -553,7 +553,7 @@ export default function AuthPage() {
             <div className="space-y-6">
               {/* Account Type Selection */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-center text-foreground">Choose Account Type</h3>
+                <h3 className="text-lg font-semibold text-center text-foreground">{t('auth.chooseAccountType', 'Choose Account Type')}</h3>
 
                 {/* User Account Button */}
                 <Button
@@ -566,8 +566,8 @@ export default function AuthPage() {
                 >
                   <User className="h-6 w-6 text-primary" />
                   <div className="text-center">
-                    <div className="font-medium text-foreground">User Account</div>
-                    <div className="text-xs text-muted-foreground">Personal account for customers</div>
+                    <div className="font-medium text-foreground">{t('auth.userAccount', 'User Account')}</div>
+                    <div className="text-xs text-muted-foreground">{t('auth.userAccountDesc', 'Personal account for customers')}</div>
                   </div>
                 </Button>
 
@@ -582,21 +582,21 @@ export default function AuthPage() {
                 >
                   <Building2 className="h-6 w-6 text-primary" />
                   <div className="text-center">
-                    <div className="font-medium">Business Account</div>
-                    <div className="text-xs text-muted-foreground">Business account for local entrepreneurs</div>
+                    <div className="font-medium">{t('auth.businessAccount', 'Business Account')}</div>
+                    <div className="text-xs text-muted-foreground">{t('auth.businessAccountDesc', 'Business account for local entrepreneurs')}</div>
                   </div>
                 </Button>
               </div>
 
               <div className="mt-6 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Already have an account?{" "}
+                  {t('auth.alreadyHaveAccount', 'Already have an account?')}{" "}
                   <Button
                     variant="link"
                     className="p-0 text-primary hover:text-primary/80"
                     onClick={() => setActiveTab("login")}
                   >
-                    Login
+                    {t('auth.loginTab', 'Login')}
                   </Button>
                 </p>
               </div>

@@ -70,7 +70,7 @@ export function BottomNavigation() {
             data-testid="nav-profile"
           >
             <User className={iconClass('/business-profile')} />
-            <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
+            <span className="font-medium text-[10px] block w-full text-center leading-none truncate" title={t('navigation.profile', 'Profile')}>{t('navigation.profile', 'Profile')}</span>
             <span className={dotClass('/business-profile')} />
           </Link>
 
@@ -81,7 +81,7 @@ export function BottomNavigation() {
             data-testid="nav-dashboard"
           >
             <LayoutDashboard className={iconClass('/business-dashboard')} />
-            <span className="font-medium">{t('navigation.dashboard', 'Dashboard')}</span>
+            <span className="font-medium text-[10px] block w-full text-center leading-none truncate" title={t('navigation.dashboard', 'Dashboard')}>{t('navigation.dashboard', 'Dashboard')}</span>
             <span className={dotClass('/business-dashboard')} />
           </Link>
 
@@ -92,7 +92,7 @@ export function BottomNavigation() {
             data-testid="nav-orders"
           >
             <ShoppingCart className={iconClass('/orders')} />
-            <span className="font-medium">{t('navigation.orders', 'P.O.S')}</span>
+            <span className="font-medium text-[10px] block w-full text-center leading-none truncate" title={t('navigation.orders', 'P.O.S')}>{t('navigation.orders', 'P.O.S')}</span>
             <span className={dotClass('/orders')} />
           </Link>
 
@@ -103,7 +103,7 @@ export function BottomNavigation() {
             data-testid="nav-mypeople"
           >
             <Users className={iconClass('/my-people')} />
-            <span className="font-medium">{t('navigation.mypeople', 'My People')}</span>
+            <span className="font-medium text-[10px] block w-full text-center leading-none truncate" title={t('navigation.mypeople', 'My People')}>{t('navigation.mypeople', 'My People')}</span>
             <span className={dotClass('/my-people')} />
           </Link>
 
@@ -114,7 +114,7 @@ export function BottomNavigation() {
             data-testid="nav-mybusiness"
           >
             <Building2 className={iconClass('/my-business')} />
-            <span className="font-medium">{t('navigation.myBusiness', 'My Business')}</span>
+            <span className="font-medium text-[10px] block w-full text-center leading-none truncate" title={t('navigation.myBusiness', 'My Business')}>{t('navigation.myBusiness', 'My Business')}</span>
             <span className={dotClass('/my-business')} />
           </Link>
         </div>
@@ -134,7 +134,7 @@ export function BottomNavigation() {
           data-testid="nav-food"
         >
           <UtensilsCrossed className={iconClass('/')} />
-          <span className="font-medium">{t('navigation.food', 'Food')}</span>
+          <span className="font-medium block w-full text-center leading-none truncate" title={t('navigation.food', 'Food')}>{t('navigation.food', 'Food')}</span>
           <span className={dotClass('/')} />
         </Link>
 
@@ -145,7 +145,7 @@ export function BottomNavigation() {
           data-testid="nav-shopping"
         >
           <ShoppingBag className={iconClass('/shopping')} />
-          <span className="font-medium">{t('navigation.shopping', 'Shopping')}</span>
+          <span className="font-medium block w-full text-center leading-none truncate" title={t('navigation.shopping', 'Shopping')}>{t('navigation.shopping', 'Shopping')}</span>
           <span className={dotClass('/shopping')} />
         </Link>
 
@@ -156,7 +156,7 @@ export function BottomNavigation() {
           data-testid="nav-services"
         >
           <Handshake className={iconClass('/services')} />
-          <span className="font-medium">{t('navigation.services', 'Services')}</span>
+          <span className="font-medium block w-full text-center leading-none truncate" title={t('navigation.services', 'Services')}>{t('navigation.services', 'Services')}</span>
           <span className={dotClass('/services')} />
         </Link>
 
@@ -167,7 +167,7 @@ export function BottomNavigation() {
           data-testid="nav-events"
         >
           <Calendar className={iconClass('/events')} />
-          <span className="font-medium">{t('navigation.events', 'Events')}</span>
+          <span className="font-medium block w-full text-center leading-none truncate" title={t('navigation.events', 'Events')}>{t('navigation.events', 'Events')}</span>
           <span className={dotClass('/events')} />
         </Link>
 

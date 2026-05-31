@@ -2308,7 +2308,7 @@ export default function ProfilePage() {
             {isInBonaireUser ? (
               <TabsTrigger value="content-hub" data-testid="tab-content-hub" className="flex flex-col sm:flex-row items-center gap-1 py-2 text-teal-600 data-[state=active]:text-teal-700">
                 <Sparkles className="h-4 w-4" />
-                <span className="text-xs sm:text-sm">Content Hub</span>
+                <span className="text-xs sm:text-sm">{t('profile.contentHub', 'Content Hub')}</span>
               </TabsTrigger>
             ) : (
               <TabsTrigger value="wallet" data-testid="tab-wallet" className="flex flex-col sm:flex-row items-center gap-1 py-2">

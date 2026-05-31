@@ -1072,14 +1072,14 @@ export default function EventsPage() {
     },
     onSuccess: () => {
       toast({
-        title: "Joined Challenge!",
-        description: "You've successfully joined the challenge.",
+        title: t('events.joinedChallenge', 'Joined Challenge!'),
+        description: t('events.joinedChallengeDesc', "You've successfully joined the challenge."),
       });
       queryClient.invalidateQueries({ queryKey: ["/api/challenges/active"] });
     },
     onError: (error: Error) => {
       toast({
-        title: "Could not join challenge",
+        title: t('events.couldNotJoinChallenge', 'Could not join challenge'),
         description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
@@ -1109,7 +1109,7 @@ export default function EventsPage() {
         setShowInsufficientFundsDialog(true);
       } else {
         toast({
-          title: "Could not send gift",
+          title: t('events.couldNotSendGift', 'Could not send gift'),
           description: msg,
           variant: "destructive",
         });
@@ -1158,8 +1158,8 @@ export default function EventsPage() {
       });
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to check wallet balance",
+        title: t('common.error', 'Error'),
+        description: t('events.failedCheckWallet', 'Failed to check wallet balance'),
         variant: "destructive",
       });
     }
@@ -1326,8 +1326,8 @@ export default function EventsPage() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
       toast({
-        title: data.wasFavorite ? "Removed from Favorites" : "Added to Favorites",
-        description: data.wasFavorite ? "Event removed from your favorites" : "Event added to your favorites",
+        title: data.wasFavorite ? t('events.removedFromFavorites', 'Removed from Favorites') : t('events.addedToFavorites', 'Added to Favorites'),
+        description: data.wasFavorite ? t('events.eventRemovedFromFavorites', 'Event removed from your favorites') : t('events.eventAddedToFavorites', 'Event added to your favorites'),
       });
     },
     onError: (_err, _businessId, context: any) => {
@@ -1335,8 +1335,8 @@ export default function EventsPage() {
         queryClient.setQueryData(['/api/favorites'], context.previousFavorites);
       }
       toast({
-        title: "Error",
-        description: "Failed to update favorites",
+        title: t('common.error', 'Error'),
+        description: t('events.failedUpdateFavorites', 'Failed to update favorites'),
         variant: "destructive",
       });
     },
@@ -1344,7 +1344,7 @@ export default function EventsPage() {
 
   const handleToggleFavorite = (businessId: number) => {
     if (!user) {
-      toast({ title: "Login Required", description: "Please log in to manage favorites.", variant: "destructive" });
+      toast({ title: t('events.loginRequired', 'Login Required'), description: t('events.loginRequiredFavorites', 'Please log in to manage favorites.'), variant: "destructive" });
       return;
     }
     toggleFavoriteMutation.mutate(businessId);
@@ -1399,9 +1399,9 @@ export default function EventsPage() {
     },
     onSuccess: (_, eventId) => {
       queryClient.invalidateQueries({ queryKey: ["/api/waitlist/my"] });
-      toast({ title: "Removed from waitlist" });
+      toast({ title: t('events.removedFromWaitlist', 'Removed from waitlist') });
     },
-    onError: () => toast({ title: "Failed to leave waitlist", variant: "destructive" }),
+    onError: () => toast({ title: t('events.failedLeaveWaitlist', 'Failed to leave waitlist'), variant: "destructive" }),
   });
 
   const { data: myWaitlistEntries = [] } = useQuery<any[]>({
@@ -1548,20 +1548,20 @@ export default function EventsPage() {
   const handleEventImageUpload = async (file: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast({ title: "Error", description: "Please select an image file", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('events.selectImageFile', 'Please select an image file'), variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Error", description: "Image must be under 5MB", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('events.imageMustBeUnder5MB', 'Image must be under 5MB'), variant: "destructive" });
       return;
     }
     setIsUploadingEventImage(true);
     try {
       const url = await uploadToServer(file, 'events');
       setEditEventData(prev => ({ ...prev, imageUrl: url }));
-      toast({ title: "Image uploaded successfully" });
+      toast({ title: t('events.imageUploadedSuccessfully', 'Image uploaded successfully') });
     } catch {
-      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+      toast({ title: t('common.error', 'Error'), description: t('events.failedUploadImage', 'Failed to upload image'), variant: "destructive" });
     } finally {
       setIsUploadingEventImage(false);
     }
@@ -1656,21 +1656,21 @@ export default function EventsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
       toast({
-        title: "Added to Wishlist",
-        description: "Event has been added to your wishlist"
+        title: t('events.addedToWishlist', 'Added to Wishlist'),
+        description: t('events.eventAddedToWishlist', 'Event has been added to your wishlist'),
       });
     },
     onError: (error: any) => {
       const message = error?.message || '';
       if (message.includes('already') || message.includes('duplicate')) {
         toast({
-          title: "Already in Wishlist",
-          description: "This event is already in your wishlist"
+          title: t('events.alreadyInWishlist', 'Already in Wishlist'),
+          description: t('events.eventAlreadyInWishlist', 'This event is already in your wishlist'),
         });
       } else {
         toast({
-          title: "Error",
-          description: "Failed to add event to wishlist. Please try again.",
+          title: t('common.error', 'Error'),
+          description: t('events.failedAddToWishlist', 'Failed to add event to wishlist. Please try again.'),
           variant: "destructive"
         });
       }
@@ -1704,8 +1704,8 @@ export default function EventsPage() {
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to send some invites. Please try again.",
+        title: t('common.error', 'Error'),
+        description: t('events.failedSendInvites', 'Failed to send some invites. Please try again.'),
         variant: "destructive",
       });
     },
@@ -1713,7 +1713,7 @@ export default function EventsPage() {
 
   const handleSendInvites = () => {
     if (selectedFriends.length === 0) {
-      toast({ title: "No friends selected", description: "Please select at least one friend to invite.", variant: "destructive" });
+      toast({ title: t('events.noFriendsSelected', 'No friends selected'), description: t('events.noFriendsSelectedDesc', 'Please select at least one friend to invite.'), variant: "destructive" });
       return;
     }
     sendInvitesMutation.mutate(selectedFriends);
@@ -2153,8 +2153,8 @@ export default function EventsPage() {
                   <div className="col-span-full">
                     <LoadingFallback
                       type="error"
-                      title="Unable to load events"
-                      description="Please check your connection and try again."
+                      title={t('events.unableToLoadEvents', 'Unable to load events')}
+                      description={t('events.checkConnectionRetry', 'Please check your connection and try again.')}
                       onRetry={() => refetchEvents()}
                     />
                   </div>
@@ -2321,18 +2321,18 @@ export default function EventsPage() {
                   className={happeningNowFilter ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
                 >
                   <div className={`h-2 w-2 rounded-full mr-2 ${happeningNowFilter ? 'bg-white animate-pulse' : 'bg-green-500'}`} />
-                  Happening Now
+                  {t('events.happeningNow', 'Happening Now')}
                 </Button>
                 {happeningNowFilter && filteredHappyHourEvents.length === 0 && happyHourEvents.length > 0 && (
-                  <p className="text-xs text-muted-foreground">No happy hours active right now</p>
+                  <p className="text-xs text-muted-foreground">{t('events.noHappyHoursActive', 'No happy hours active right now')}</p>
                 )}
               </div>
 
               {happyHourError ? (
                 <LoadingFallback
                   type="error"
-                  title="Unable to load happy hour listings"
-                  description="Please check your connection and try again."
+                  title={t('events.unableToLoadHappyHours', 'Unable to load happy hour listings')}
+                  description={t('events.checkConnectionRetry', 'Please check your connection and try again.')}
                   onRetry={() => refetchHappyHour()}
                 />
               ) : loadingHappyHour ? (
@@ -2457,16 +2457,16 @@ export default function EventsPage() {
                   {filteredHappyHourEvents.length === 0 && (
                     <div className="text-center py-12 text-muted-foreground">
                       <Beer className="h-12 w-12 mx-auto mb-3 opacity-40" />
-                      <p>{happeningNowFilter ? 'No happy hours happening right now' : t('events.noHappyHourListings')}</p>
-                      <p className="text-sm mt-1">{happeningNowFilter ? 'Try removing the filter to see all listings' : t('events.checkBackSoon')}</p>
+                      <p>{happeningNowFilter ? t('events.noHappyHoursNow', 'No happy hours happening right now') : t('events.noHappyHourListings')}</p>
+                      <p className="text-sm mt-1">{happeningNowFilter ? t('events.tryRemovingFilter', 'Try removing the filter to see all listings') : t('events.checkBackSoon')}</p>
                       <div className="flex gap-2 justify-center mt-4">
                         <Button variant="outline" size="sm" onClick={() => setActiveEventTab('events')}>
                           <Calendar className="h-4 w-4 mr-1" />
-                          Browse Events
+                          {t('dashboard.browseEvents', 'Browse Events')}
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => navigate('/food')}>
                           <Utensils className="h-4 w-4 mr-1" />
-                          Browse Restaurants
+                          {t('events.browseRestaurants', 'Browse Restaurants')}
                         </Button>
                       </div>
                     </div>
@@ -2488,7 +2488,7 @@ export default function EventsPage() {
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <h2 className="text-xl font-bold">{t('events.communityChallenges', 'Community Challenges')}</h2>
-                    <p className="text-sm text-muted-foreground">Join local business challenges and win prizes!</p>
+                    <p className="text-sm text-muted-foreground">{t('events.joinChallengesSubtitle', 'Join local business challenges and win prizes!')}</p>
                   </div>
                   <Button variant="ghost" size="icon" onClick={() => navigate('/leaderboard')}>
                     <Trophy className="h-7 w-7 text-primary" />
@@ -2500,7 +2500,7 @@ export default function EventsPage() {
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search challenges..."
+                      placeholder={t('events.searchChallengesPlaceholder', 'Search challenges...')}
                       value={challengeSearchQuery}
                       onChange={(e) => setChallengeSearchQuery(e.target.value)}
                       className="pl-9"
@@ -2508,23 +2508,23 @@ export default function EventsPage() {
                   </div>
                   <Select value={challengeTypeFilter} onValueChange={setChallengeTypeFilter}>
                     <SelectTrigger className="w-44">
-                      <SelectValue placeholder="All Types" />
+                      <SelectValue placeholder={t('admin.allTypes', 'All Types')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Types</SelectItem>
-                      <SelectItem value="PHOTO_CONTEST">Photo Contest</SelectItem>
-                      <SelectItem value="CHECK_IN">Check-in</SelectItem>
-                      <SelectItem value="PURCHASE_GOAL">Purchase Goal</SelectItem>
-                      <SelectItem value="REVIEW_CHALLENGE">Reviews</SelectItem>
-                      <SelectItem value="LOYALTY_POINTS">Loyalty Points</SelectItem>
-                      <SelectItem value="COMMUNITY_GOAL">Community Goal</SelectItem>
-                      <SelectItem value="TRIVIA">Trivia</SelectItem>
-                      <SelectItem value="SCAVENGER_HUNT">Scavenger Hunt</SelectItem>
-                      <SelectItem value="OTHER">Other</SelectItem>
+                      <SelectItem value="all">{t('admin.allTypes', 'All Types')}</SelectItem>
+                      <SelectItem value="PHOTO_CONTEST">{t('business.challenges.typePhotoContest', 'Photo Contest')}</SelectItem>
+                      <SelectItem value="CHECK_IN">{t('business.challenges.typeCheckIn', 'Check-in')}</SelectItem>
+                      <SelectItem value="PURCHASE_GOAL">{t('business.challenges.typePurchaseGoal', 'Purchase Goal')}</SelectItem>
+                      <SelectItem value="REVIEW_CHALLENGE">{t('business.challenges.typeReview', 'Reviews')}</SelectItem>
+                      <SelectItem value="LOYALTY_POINTS">{t('business.challenges.typeLoyaltyPoints', 'Loyalty Points')}</SelectItem>
+                      <SelectItem value="COMMUNITY_GOAL">{t('business.challenges.typeCommunityGoal', 'Community Goal')}</SelectItem>
+                      <SelectItem value="TRIVIA">{t('business.challenges.typeTrivia', 'Trivia')}</SelectItem>
+                      <SelectItem value="SCAVENGER_HUNT">{t('business.challenges.typeScavengerHunt', 'Scavenger Hunt')}</SelectItem>
+                      <SelectItem value="OTHER">{t('business.challenges.typeOther', 'Other')}</SelectItem>
                       <SelectItem value="REFERRAL">
                         <div className="flex items-center gap-2">
-                          <span>Referral</span>
-                          <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-amber-100 text-amber-700">Planned</Badge>
+                          <span>{t('business.challenges.typeReferral', 'Referral')}</span>
+                          <Badge variant="secondary" className="text-[8px] h-3 px-1 bg-amber-100 text-amber-700">{t('common.planned', 'Planned')}</Badge>
                         </div>
                       </SelectItem>
                     </SelectContent>
@@ -2534,9 +2534,9 @@ export default function EventsPage() {
                 {/* All / Active / My Challenges tabs */}
                 <Tabs value={challengeFilterTab} onValueChange={setChallengeFilterTab}>
                   <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="all">All Challenges</TabsTrigger>
-                    <TabsTrigger value="active">Active</TabsTrigger>
-                    <TabsTrigger value="joined">My Challenges</TabsTrigger>
+                    <TabsTrigger value="all" className="truncate">{t('business.challenges.allChallenges', 'All Challenges')}</TabsTrigger>
+                    <TabsTrigger value="active" className="truncate">{t('business.challenges.active', 'Active')}</TabsTrigger>
+                    <TabsTrigger value="joined" className="truncate">{t('business.challenges.myChallenges', 'My Challenges')}</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </div>
@@ -2545,8 +2545,8 @@ export default function EventsPage() {
               {challengesError ? (
                 <LoadingFallback
                   type="error"
-                  title="Unable to load challenges"
-                  description="Please check your connection and try again."
+                  title={t('events.unableToLoadChallenges', 'Unable to load challenges')}
+                  description={t('events.checkConnectionRetry', 'Please check your connection and try again.')}
                   onRetry={() => refetchChallenges()}
                 />
               ) : !apiChallenges ? (
@@ -2583,12 +2583,12 @@ export default function EventsPage() {
                   <Trophy className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
                   <h3 className="text-lg font-semibold mb-2">
                     {challengeSearchQuery || challengeTypeFilter !== 'all'
-                      ? 'No Challenges Found'
+                      ? t('events.noChallengesFound', 'No Challenges Found')
                       : t('events.noChallenges', 'No Active Challenges')}
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {challengeSearchQuery || challengeTypeFilter !== 'all'
-                      ? 'Try adjusting your search or filters.'
+                      ? t('events.tryAdjustingFilters', 'Try adjusting your search or filters.')
                       : t('events.checkBackSoon', 'Check back soon for new challenges!')}
                   </p>
                 </div>
@@ -2861,7 +2861,7 @@ export default function EventsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Event Image</Label>
+                    <Label>{t('events.eventImage', 'Event Image')}</Label>
                     {editEventData.imageUrl ? (
                       <div className="relative rounded-lg overflow-hidden h-32 bg-muted">
                         <img src={editEventData.imageUrl} alt="Event preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
@@ -2910,11 +2910,11 @@ export default function EventsPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Start Date *</Label>
+                      <Label>{t('events.startDate', 'Start Date')} *</Label>
                       <Input type="datetime-local" value={editEventData.startDate} onChange={(e) => setEditEventData(prev => ({ ...prev, startDate: e.target.value }))} />
                     </div>
                     <div className="space-y-2">
-                      <Label>End Date</Label>
+                      <Label>{t('events.endDate', 'End Date')}</Label>
                       <Input type="datetime-local" value={editEventData.endDate} onChange={(e) => setEditEventData(prev => ({ ...prev, endDate: e.target.value }))} />
                     </div>
                   </div>
@@ -2923,7 +2923,7 @@ export default function EventsPage() {
                       <Label>{t('events.category')}</Label>
                       <Select value={editEventData.category} onValueChange={(val) => setEditEventData(prev => ({ ...prev, category: val }))}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select category" />
+                          <SelectValue placeholder={t('events.selectCategory', 'Select category')} />
                         </SelectTrigger>
                         <SelectContent>
                           {EVENT_CATEGORIES.map((cat) => (
@@ -2933,10 +2933,10 @@ export default function EventsPage() {
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label>Status</Label>
+                      <Label>{t('common.status', 'Status')}</Label>
                       <Select value={editEventData.status} onValueChange={(val) => setEditEventData(prev => ({ ...prev, status: val }))}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
+                          <SelectValue placeholder={t('common.status', 'Status')} />
                         </SelectTrigger>
                         <SelectContent>
                           {["active", "draft", "cancelled", "completed"].map((s) => (
@@ -3002,8 +3002,8 @@ export default function EventsPage() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>Organizer</Label>
-                    <Input value={editEventData.organizer} onChange={(e) => setEditEventData(prev => ({ ...prev, organizer: e.target.value }))} placeholder="Event organizer" />
+                    <Label>{t('events.organizer', 'Organizer')}</Label>
+                    <Input value={editEventData.organizer} onChange={(e) => setEditEventData(prev => ({ ...prev, organizer: e.target.value }))} placeholder={t('events.organizer', 'Organizer')} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -3022,9 +3022,9 @@ export default function EventsPage() {
                     </div>
                     <div className="space-y-2 flex flex-col justify-end">
                       <div className="flex items-center gap-3">
-                        <Label>Tickets Available</Label>
+                        <Label>{t('events.ticketsAvailable', 'Tickets Available')}</Label>
                         <Switch checked={editEventData.ticketsAvailable} onCheckedChange={(checked) => setEditEventData(prev => ({ ...prev, ticketsAvailable: checked }))} />
-                        <span className="text-sm text-muted-foreground">{editEventData.ticketsAvailable ? "Available" : "Sold Out"}</span>
+                        <span className="text-sm text-muted-foreground">{editEventData.ticketsAvailable ? t('common.available', 'Available') : t('events.soldOut', 'Sold Out')}</span>
                       </div>
                     </div>
                   </div>
@@ -3053,9 +3053,9 @@ export default function EventsPage() {
                               <Select value={tier.ticketType} onValueChange={(val) => setEditTicketTiers(prev => prev.map((t, idx) => idx === actualIndex ? { ...t, ticketType: val } : t))} disabled={!!tier.id}>
                                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="EARLY_BIRD">Early Bird</SelectItem>
-                                  <SelectItem value="GENERAL">General</SelectItem>
-                                  <SelectItem value="VIP">VIP</SelectItem>
+                                  <SelectItem value="EARLY_BIRD">{t('events.ticketTypeEarlyBird', 'Early Bird')}</SelectItem>
+                                  <SelectItem value="GENERAL">{t('events.ticketTypeGeneral', 'General')}</SelectItem>
+                                  <SelectItem value="VIP">{t('events.ticketTypeVIP', 'VIP')}</SelectItem>
                                 </SelectContent>
                               </Select>
                               <div className="grid grid-cols-3 gap-2">
@@ -3174,7 +3174,7 @@ export default function EventsPage() {
                       </div>
                       {selectedEvent.organizer && (
                         <div>
-                          <h4 className="font-medium text-sm text-foreground">Organizer</h4>
+                          <h4 className="font-medium text-sm text-foreground">{t('events.organizer', 'Organizer')}</h4>
                           <p className="text-sm text-muted-foreground">{selectedEvent.organizer}</p>
                         </div>
                       )}
@@ -3639,7 +3639,7 @@ export default function EventsPage() {
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <Gift className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>No wishlist items yet</p>
+                <p>{t('events.noWishlistItems', 'No wishlist items yet')}</p>
               </div>
             )}
           </div>
@@ -3663,43 +3663,43 @@ export default function EventsPage() {
       <AlertDialog open={showInsufficientFundsDialog} onOpenChange={setShowInsufficientFundsDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Insufficient funds in inWallet account.</AlertDialogTitle>
+            <AlertDialogTitle>{t('wallet.insufficientFunds', 'Insufficient funds in inWallet account.')}</AlertDialogTitle>
             <AlertDialogDescription>
               {giftTransactionDetails && (
                 <div className="space-y-3 mt-4">
                   <div className="p-4 bg-muted rounded-lg space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span>Gift Item:</span>
+                      <span>{t('wallet.giftItem', 'Gift Item')}:</span>
                       <span className="font-semibold">{giftTransactionDetails.item.name}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span>Subtotal:</span>
+                      <span>{t('checkout.subtotal', 'Subtotal')}:</span>
                       <span className="font-semibold">${giftTransactionDetails.subtotal.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span>Transaction Fee (Online):</span>
+                      <span>{t('checkout.transactionFee', 'Transaction Fee')} ({t('common.online', 'Online')}):</span>
                       <span className="font-semibold">${giftTransactionDetails.transactionFee.toFixed(2)}</span>
                     </div>
                     <Separator />
                     <div className="flex justify-between font-bold">
-                      <span>Total Required:</span>
+                      <span>{t('wallet.totalRequired', 'Total Required')}:</span>
                       <span className="text-primary">${giftTransactionDetails.total.toFixed(2)}</span>
                     </div>
                   </div>
                   <div className="p-4 bg-destructive/10 rounded-lg space-y-2 border border-destructive/20">
                     <div className="flex justify-between text-sm">
-                      <span>Current Balance:</span>
+                      <span>{t('wallet.currentBalance', 'Current Balance')}:</span>
                       <span className="font-semibold">${giftTransactionDetails.currentBalance.toFixed(2)}</span>
                     </div>
                     {giftTransactionDetails.shortfall && (
                       <div className="flex justify-between text-sm text-destructive font-bold">
-                        <span>Shortfall:</span>
+                        <span>{t('wallet.shortfall', 'Shortfall')}:</span>
                         <span>-${giftTransactionDetails.shortfall.toFixed(2)}</span>
                       </div>
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Please add funds to your inWallet account to send this gift.
+                    {t('wallet.insufficientFundsDesc', 'Please add funds to your inWallet account to send this gift.')}
                   </p>
                 </div>
               )}
