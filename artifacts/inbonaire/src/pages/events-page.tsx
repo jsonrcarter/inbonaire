@@ -3124,11 +3124,12 @@ export default function EventsPage() {
                   <Badge className="absolute bottom-3 left-3 text-xs bg-black/60 text-white border-none">
                     {selectedEvent.attendeeCount} going
                   </Badge>
-                  {((selectedEvent.capacity && selectedEvent.capacity > 0 && selectedEvent.attendeeCount >= selectedEvent.capacity) || !selectedEvent.ticketsAvailable) ? (
+                  {((selectedEvent.capacity && selectedEvent.capacity > 0 && selectedEvent.attendeeCount >= selectedEvent.capacity) || !selectedEvent.ticketsAvailable) && (
                     <div className="absolute top-3 right-3">
                       <Badge className="bg-red-600 text-white border-none">Sold Out</Badge>
                     </div>
-                  ) : (() => {
+                  )}
+                  {(() => {
                     const now = new Date();
                     const startTarget = selectedEvent.startDate
                       ? new Date(selectedEvent.startDate)
@@ -3149,7 +3150,7 @@ export default function EventsPage() {
                       : endTarget && endTarget > now ? endTarget
                       : null;
                     return target ? (
-                      <div className="absolute top-3 right-3">
+                      <div className="absolute bottom-3 right-3">
                         <FlashSaleTimer
                           endTime={target}
                           variant="badge"
