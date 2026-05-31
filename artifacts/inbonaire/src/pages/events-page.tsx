@@ -2682,7 +2682,7 @@ export default function EventsPage() {
 
       {/* Happy Hour Details Modal */}
       <Dialog open={showHappyHourDetails} onOpenChange={setShowHappyHourDetails}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedHappyHour && (
             <>
               <DialogHeader>
@@ -2830,7 +2830,7 @@ export default function EventsPage() {
 
       {/* Event Details Modal */}
       <Dialog open={showEventDetails} onOpenChange={(open) => { setShowEventDetails(open); if (!open) setEditingEvent(false); }}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedEvent && (
             <>
               <DialogHeader>
@@ -3481,7 +3481,7 @@ export default function EventsPage() {
 
       {/* Challenge Details Modal */}
       <Dialog open={showChallengeDetails} onOpenChange={setShowChallengeDetails}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedChallenge && (
             <>
               <DialogHeader>

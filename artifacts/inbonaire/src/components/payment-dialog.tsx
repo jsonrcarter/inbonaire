@@ -679,7 +679,7 @@ export function PaymentDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-        <DialogContent className="max-w-[600px] max-h-modal-safe overflow-y-auto" data-testid="payment-dialog">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-[600px] max-h-modal-safe overflow-y-auto" data-testid="payment-dialog">
           <DialogHeader>
             <DialogTitle data-testid="payment-dialog-title">Process Payment</DialogTitle>
             <DialogDescription>{getDialogSubtitle()}</DialogDescription>

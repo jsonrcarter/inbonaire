@@ -1068,7 +1068,7 @@ export default function BusinessDetailPage() {
         />
       ) : (
         <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+          <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-auto">
             <DialogHeader>
               <DialogTitle>Book with {business?.name}</DialogTitle>
             </DialogHeader>

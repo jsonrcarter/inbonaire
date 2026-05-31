@@ -1996,7 +1996,7 @@ export function RestaurantLayout({
 
       {ownerVerified && (
         <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingMenuItem ? t('businessProfile.editMenuItem', 'Edit Menu Item') : t('businessProfile.addMenuItem', 'Add Menu Item')}</DialogTitle>
             </DialogHeader>
@@ -2062,7 +2062,7 @@ export function RestaurantLayout({
 
       {/* Menu Item Details Dialog */}
       <Dialog open={showMenuItemDetails} onOpenChange={setShowMenuItemDetails}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedMenuItem && (
             <>
               <DialogHeader className="flex flex-row items-center justify-between">
@@ -2542,7 +2542,7 @@ export function RestaurantLayout({
 
       {/* Photo Gallery Popup */}
       <Dialog open={showPhotoGallery} onOpenChange={setShowPhotoGallery}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
           <GalleryContent 
             photos={photoGallery} 
             selectedIndex={selectedPhotoIndex}
@@ -2553,7 +2553,7 @@ export function RestaurantLayout({
 
       {/* Video Popup Dialog */}
       <Dialog open={showVideoPopup} onOpenChange={setShowVideoPopup}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
           <DialogHeader className="px-6 pt-6 pb-4">
             <DialogTitle className="text-xl font-bold">
               {business.name} - Video
@@ -2582,7 +2582,7 @@ export function RestaurantLayout({
 
       {/* Write Review Dialog */}
       <Dialog open={showReviewForm} onOpenChange={setShowReviewForm}>
-        <DialogContent className="max-w-2xl bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-2xl bg-background text-foreground border">
           <DialogHeader>
             <DialogTitle className="text-xl text-foreground font-bold">
               {t('businessProfile.writeReview', 'Write a Review')} - {business.name}

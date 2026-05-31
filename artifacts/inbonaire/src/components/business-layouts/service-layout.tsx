@@ -1319,7 +1319,7 @@ export function ServiceLayout({
 
       {/* Service Details Dialog - Large Popup Similar to Community Challenges */}
       <Dialog open={showServiceDetails} onOpenChange={setShowServiceDetails}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedService && (
             <>
               <DialogHeader>
@@ -1525,7 +1525,7 @@ export function ServiceLayout({
 
       {/* Product Details Dialog */}
       <Dialog open={showProductDetails} onOpenChange={setShowProductDetails}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedProduct && (
             <>
               <DialogHeader>

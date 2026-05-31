@@ -397,7 +397,7 @@ export default function BusinessProfilePage() {
         />
       )}
       <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+        <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>
             <DialogTitle>{t('businessDetail.bookAt', 'Book at')} {business.name}</DialogTitle>
           </DialogHeader>

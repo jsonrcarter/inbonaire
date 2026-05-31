@@ -1524,7 +1524,7 @@ export function CheckoutWizard({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-2xl max-h-modal-safe overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
+      <DialogContent className="w-[calc(100%-2rem)] sm:w-auto max-w-2xl max-h-modal-safe overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
         <DialogHeader className="p-6 pb-0 shrink-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
