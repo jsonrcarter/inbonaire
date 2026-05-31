@@ -352,15 +352,6 @@ export function EmployeeTimeOffSection() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1 text-green-700 border-green-300 hover:bg-green-50"
-                    onClick={(e) => { e.stopPropagation(); setShowForm(true); setOpen(true); }}
-                  >
-                    <Plus className="h-4 w-4" />
-                    Request Leave
-                  </Button>
                   {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
                 </div>
               </div>
@@ -636,6 +627,16 @@ export function EmployeeTimeOffSection() {
                       <p className="text-sm text-muted-foreground">No schedule set yet. Ask your manager to set up your shifts.</p>
                     </div>
                   )}
+
+                  <div className="pt-4 border-t">
+                    <Button
+                      className="w-full gap-2 bg-green-600 hover:bg-green-700 text-white"
+                      onClick={() => setShowForm(true)}
+                    >
+                      <Plus className="h-4 w-4" />
+                      Request Leave
+                    </Button>
+                  </div>
                 </div>
               )}
 

@@ -1352,20 +1352,8 @@ export function registerTeamsRoutes(app: Express): void {
           timestamp: new Date()
         });
 
-        return res.json({
-          action: 'CLOCK_IN',
-          message: 'You have been clocked in successfully',
-          session: {
-            id: newSession.id,
-            businessId: businessId,
-            businessName: business?.name,
-            businessType: business?.businessType,
-            employeeId: employee!.id,
-            position: employee!.position,
-            clockInTime: newSession.clockInTime
-          },
-          portalAccess: true
-        });
+        // Broadcast real-time update BEFORE responding so the floating indicator
+        // on the client appears immediately after the QR scan completes.
         broadcastToUser(userId, {
           type: 'teams:clock-update',
           data: {
@@ -1392,6 +1380,20 @@ export function registerTeamsRoutes(app: Express): void {
             },
           });
         }
+        return res.json({
+          action: 'CLOCK_IN',
+          message: 'You have been clocked in successfully',
+          session: {
+            id: newSession.id,
+            businessId: businessId,
+            businessName: business?.name,
+            businessType: business?.businessType,
+            employeeId: employee!.id,
+            position: employee!.position,
+            clockInTime: newSession.clockInTime
+          },
+          portalAccess: true
+        });
       }
     } catch (error: any) {
       logRouteError('Error processing clock scan', error, req);

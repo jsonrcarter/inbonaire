@@ -3546,6 +3546,9 @@ export default function ProfilePage() {
                 />
               </DialogContent>
             </Dialog>
+
+            {/* My Work — schedule, leave balance, and bookings for staff members */}
+            <EmployeeTimeOffSection />
           </TabsContent>
 
           {/* TAB 2: MY PROFILE (Personal Info + Favorites + Wishlist + Challenges + Events) */}
@@ -4239,8 +4242,7 @@ export default function ProfilePage() {
               <InBonaireMedia isOwner={true} />
             )}
 
-            {/* Employee Time Off — visible only when the user is a staff member */}
-            <EmployeeTimeOffSection />
+            {/* My Work moved to the Dashboard tab */}
 
             {/* inBonaire Feedback — at the bottom */}
             {isInBonaireUser && (
