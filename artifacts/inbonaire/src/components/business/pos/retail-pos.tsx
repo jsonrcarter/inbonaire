@@ -9,7 +9,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +55,6 @@ import {
   Scale,
   Tag,
   Package,
-  QrCode,
   Loader2,
   RotateCcw,
   ShieldAlert,
@@ -72,7 +70,6 @@ import {
   DoorOpen,
   Menu,
   ChevronDown,
-  ArrowLeft,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -81,7 +78,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -172,7 +168,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showCheckout, setShowCheckout] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
   const [promoCode, setPromoCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
@@ -212,7 +208,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [overrideError, setOverrideError] = useState("");
   const [lastVerifiedPin, setLastVerifiedPin] = useState("");
 
-  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "receipt">("cart");
+  const [checkoutView, setCheckoutView] = useState<"cart" | "receipt">("cart");
   const [showShiftSummary, setShowShiftSummary] = useState(false);
   const [shiftOpenedAt, setShiftOpenedAt] = React.useState<string>(() => {
     return sessionStorage.getItem('pos-shift-start') || new Date().toISOString();
@@ -658,10 +654,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   }, [cart, subtotal, tax, total, checkoutView, business, broadcastCustomerDisplay, taxRateValue, discountAmount]);
 
   const handleCheckout = () => {
-    if (cart.length === 0) {
-      toast({ title: t('pos.cartIsEmpty', 'Cart is empty'), variant: "destructive" });
-      return;
-    }
+    if (cart.length === 0) return;
     const hasUnverifiedRestricted = cart.some(item => {
       const prod = products.find(p => p.id === item.id);
       return prod?.ageRestricted && !item.ageVerified;
@@ -670,11 +663,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
       toast({ title: "Age verification required for restricted items", variant: "destructive" });
       return;
     }
-    if (!isOnline) {
-      setPaymentMethod("cash");
-    }
-    setShowCheckout(true);
-    setCheckoutView("payment");
+    processPayment();
   };
 
   const processPayment = () => {
@@ -1074,7 +1063,12 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           <Card className="flex flex-col pb-nav-safe lg:pb-0">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                {checkoutView === "cart" ? (
+                {checkoutView === "receipt" ? (
+                  <CardTitle className="flex items-center gap-2 text-base text-green-600">
+                    <CheckCircle className="h-4 w-4" />
+                    {t('pos.saleComplete', 'Sale Complete')}
+                  </CardTitle>
+                ) : (
                   <CardTitle className="flex items-center gap-2 text-base">
                     <ShoppingCart className="h-4 w-4" />
                     {t('pos.cart', 'Cart')}
@@ -1082,20 +1076,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                       <span className="text-xs font-normal text-muted-foreground">({cart.reduce((sum, i) => sum + i.quantity, 0)})</span>
                     )}
                   </CardTitle>
-                ) : checkoutView === "payment" ? (
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Button variant="ghost" size="icon" className="h-6 w-6 -ml-1" onClick={() => { setCheckoutView("cart"); setShowCheckout(false); }}>
-                      <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                    {t('pos.payment', 'Payment')}
-                  </CardTitle>
-                ) : (
-                  <CardTitle className="flex items-center gap-2 text-base text-green-600">
-                    <CheckCircle className="h-4 w-4" />
-                    {t('pos.saleComplete', 'Sale Complete')}
-                  </CardTitle>
                 )}
-                {checkoutView === "cart" && cart.length > 0 && (
+                {checkoutView !== "receipt" && cart.length > 0 && (
                   <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => requirePermission('canVoid', clearCart)}>
                     {t('pos.clear', 'Clear')}
                   </Button>
@@ -1140,132 +1122,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                   </Button>
                 </div>
               </CardContent>
-            ) : checkoutView === "payment" ? (
+            ) : (
+              // ── Unified cart + payment panel ──────────────────────────────────────
               <CardContent className="flex-1 flex flex-col overflow-hidden">
                 <ScrollArea className="flex-1">
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs">{t('pos.customerNameOptional', 'Name (optional)')}</Label>
-                        <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t('pos.namePlaceholder', 'Name')} className="h-8 text-sm" />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">{t('pos.phoneOptional', 'Phone (optional)')}</Label>
-                        <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder={t('pos.phonePlaceholder', 'Phone')} className="h-8 text-sm" />
-                      </div>
-                    </div>
+                  <div className="space-y-4 pb-1">
 
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('pos.paymentMethod', 'Payment Method')}</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {([
-                          { value: "cash" as const, label: t('pos.cash', 'Cash'), icon: <Banknote className="h-4 w-4" />, disabled: false },
-                          { value: "card" as const, label: t('pos.card', 'Card'), icon: <CreditCard className="h-4 w-4" />, disabled: !isOnline },
-                          { value: "wallet" as const, label: "inWallet", icon: <Wallet className="h-4 w-4" />, disabled: !isOnline },
-                          { value: "bank" as const, label: t('pos.localBank', 'Bank Transfer'), icon: <QrCode className="h-4 w-4" />, disabled: !isOnline },
-                        ]).map(method => (
-                          <Button
-                            key={method.value}
-                            variant={paymentMethod === method.value ? "default" : "outline"}
-                            size="sm"
-                            className="justify-start gap-2 h-9"
-                            disabled={method.disabled}
-                            onClick={() => setPaymentMethod(method.value)}
-                          >
-                            {method.icon}
-                            {method.label}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {paymentMethod === "cash" && (
-                      <div className="space-y-2">
-                        <Label className="text-xs">{t('pos.amountReceived', 'Amount Received')}</Label>
-                        <Input type="number" step="0.01" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)} placeholder="0.00" className="h-9" />
-                        {parseFloat(amountReceived) >= total && (
-                          <p className="text-sm font-medium text-green-600">{t('pos.change', 'Change')}: ${change.toFixed(2)}</p>
-                        )}
-                      </div>
-                    )}
-                    {paymentMethod === "card" && (
-                      <p className="text-sm text-muted-foreground text-center py-2">{t('pos.cardPaymentViaCardTerminal', 'Process via card terminal')}</p>
-                    )}
-                    {paymentMethod === "wallet" && (
-                      <p className="text-sm text-muted-foreground text-center py-2">{t('pos.inWalletPayment', 'InWallet payment')}</p>
-                    )}
-                    {paymentMethod === "bank" && (
-                      <div className="flex flex-col items-center p-4 bg-muted/30 rounded-lg border border-dashed">
-                        <div className="w-32 h-32 bg-white p-1 rounded-lg shadow-sm flex items-center justify-center">
-                          <QRCodeSVG value={`bank-pay|${business?.name}|${total.toFixed(2)}|${Date.now()}`} size={120} level="H" includeMargin={true} />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">{t('pos.scanForLocalBankPayment', 'Scan to pay')}</p>
-                        <p className="font-semibold">${total.toFixed(2)}</p>
-                      </div>
-                    )}
-
-                    {!isOnline && (
-                      <div className="flex items-center gap-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded border border-amber-200 dark:border-amber-800 text-xs">
-                        <WifiOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span className="text-amber-800 dark:text-amber-200">Offline — cash only</span>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
-                      onClick={() => setShowPromoInput(!showPromoInput)}
-                    >
-                      <Tag className="h-3 w-3" />
-                      {showPromoInput ? t('pos.hidePromo', 'Hide promo code') : t('pos.havePromoCode', 'Have a promo code?')}
-                    </button>
-                    {showPromoInput && (
-                      <div className="flex gap-2">
-                        <Input placeholder={t('pos.enterPromoCode', 'Enter code')} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} className="h-8 text-sm" />
-                        <Button type="button" variant="outline" size="sm" onClick={() => requirePermission('canDiscount', handleApplyPromo)} disabled={isValidatingPromo || !isOnline}>
-                          {isValidatingPromo ? <Loader2 className="h-3 w-3 animate-spin" /> : t('pos.apply', 'Apply')}
-                        </Button>
-                      </div>
-                    )}
-
-                    <Separator />
-                    <div className="space-y-1.5 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t('pos.subtotal', 'Subtotal')}</span>
-                        <span>${subtotal.toFixed(2)}</span>
-                      </div>
-                      {discountAmount > 0 && (
-                        <div className="flex justify-between text-green-600">
-                          <span>Discount</span>
-                          <span>-${discountAmount.toFixed(2)}</span>
-                        </div>
-                      )}
-                      {tax > 0 && (
-                        <div className="flex justify-between text-muted-foreground">
-                          <span>{t('pos.tax', 'Tax')}</span>
-                          <span>${tax.toFixed(2)}</span>
-                        </div>
-                      )}
-                      <Separator />
-                      <div className="flex justify-between font-bold text-lg">
-                        <span>{t('pos.total', 'Total')}</span>
-                        <span>${total.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </ScrollArea>
-                <Button className="w-full mt-3 shrink-0" size="lg" onClick={processPayment} disabled={createOrderMutation.isPending}>
-                  {createOrderMutation.isPending ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('pos.processing', 'Processing...')}</>
-                  ) : (
-                    `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`
-                  )}
-                </Button>
-              </CardContent>
-            ) : (
-              <>
-                <CardContent className="flex-1 overflow-hidden">
-                  <ScrollArea className="h-full">
+                    {/* Cart items */}
                     {cart.length === 0 ? (
                       <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
                         <ShoppingCart className="h-10 w-10 mb-2 opacity-50" />
@@ -1305,47 +1168,160 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                         ))}
                       </div>
                     )}
-                  </ScrollArea>
-                </CardContent>
-                <CardFooter className="flex-col border-t pt-3">
-                  <div className="w-full space-y-1.5 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t('pos.subtotal', 'Subtotal')}</span>
-                      <span>${subtotal.toFixed(2)}</span>
+
+                    {/* Order summary */}
+                    <div className="space-y-1.5 text-sm">
+                      <Separator />
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">{t('pos.subtotal', 'Subtotal')}</span>
+                        <span>${subtotal.toFixed(2)}</span>
+                      </div>
+                      {permissions.canDiscount && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">Discount</span>
+                          <Input
+                            type="number" step="0.01" min="0" placeholder="0.00"
+                            value={discountAmount || ""}
+                            onChange={(e) => setDiscountAmount(Math.max(0, parseFloat(e.target.value) || 0))}
+                            className="h-6 w-20 text-right text-xs"
+                          />
+                        </div>
+                      )}
+                      {discountAmount > 0 && (
+                        <div className="flex justify-between text-green-600">
+                          <span>Discount</span>
+                          <span>-${discountAmount.toFixed(2)}</span>
+                        </div>
+                      )}
+                      {tax > 0 && (
+                        <div className="flex justify-between text-muted-foreground text-xs">
+                          <span>{t('pos.tax', 'Tax')}</span>
+                          <span>${tax.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <Separator />
+                      <div className="flex justify-between font-bold text-lg">
+                        <span>{t('pos.total', 'Total')}</span>
+                        <span>${total.toFixed(2)}</span>
+                      </div>
                     </div>
-                    {permissions.canDiscount && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">Discount</span>
-                        <Input
-                          type="number" step="0.01" min="0" placeholder="0.00"
-                          value={discountAmount || ""} onChange={(e) => setDiscountAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                          className="h-6 w-20 text-right text-xs"
-                        />
+
+                    {/* Customer fields */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t('pos.customerNameOptional', 'Name (optional)')}</Label>
+                        <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t('pos.namePlaceholder', 'Name')} className="h-8 text-sm" />
                       </div>
-                    )}
-                    {discountAmount > 0 && (
-                      <div className="flex justify-between text-green-600">
-                        <span>Discount</span>
-                        <span>-${discountAmount.toFixed(2)}</span>
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t('pos.phoneOptional', 'Phone (optional)')}</Label>
+                        <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder={t('pos.phonePlaceholder', 'Phone')} className="h-8 text-sm" />
                       </div>
-                    )}
-                    {tax > 0 && (
-                      <div className="flex justify-between text-muted-foreground text-xs">
-                        <span>{t('pos.tax', 'Tax')}</span>
-                        <span>${tax.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <Separator />
-                    <div className="flex justify-between font-bold text-base">
-                      <span>{t('pos.total', 'Total')}</span>
-                      <span>${total.toFixed(2)}</span>
                     </div>
+
+                    {/* Payment method — color-coded buttons */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('pos.paymentMethod', 'Payment Method')}</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        <Button
+                          size="sm"
+                          className={`justify-start gap-2 h-9 border font-medium ${
+                            paymentMethod === 'cash'
+                              ? 'bg-green-600 hover:bg-green-700 text-white border-green-600'
+                              : 'bg-transparent hover:bg-green-50 text-green-700 border-green-500 dark:hover:bg-green-950'
+                          }`}
+                          onClick={() => setPaymentMethod('cash')}
+                        >
+                          <Banknote className="h-4 w-4 shrink-0" />
+                          {t('pos.cash', 'Cash')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          className={`justify-start gap-2 h-9 border font-medium ${
+                            paymentMethod === 'card'
+                              ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
+                              : 'bg-transparent hover:bg-blue-50 text-blue-700 border-blue-500 dark:hover:bg-blue-950'
+                          }`}
+                          disabled={!isOnline}
+                          onClick={() => setPaymentMethod('card')}
+                        >
+                          <CreditCard className="h-4 w-4 shrink-0" />
+                          {t('pos.card', 'Card')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          className={`justify-start gap-2 h-9 border font-medium ${
+                            paymentMethod === 'wallet'
+                              ? 'bg-orange-500 hover:bg-orange-600 text-white border-orange-500'
+                              : 'bg-transparent hover:bg-orange-50 text-orange-600 border-orange-400 dark:hover:bg-orange-950'
+                          }`}
+                          disabled={!isOnline}
+                          onClick={() => setPaymentMethod('wallet')}
+                        >
+                          <Wallet className="h-4 w-4 shrink-0" />
+                          inWallet
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Payment-method details */}
+                    {paymentMethod === 'cash' && (
+                      <div className="space-y-2">
+                        <Label className="text-xs">{t('pos.amountReceived', 'Amount Received')}</Label>
+                        <Input type="number" step="0.01" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)} placeholder="0.00" className="h-9" />
+                        {parseFloat(amountReceived) >= total && (
+                          <p className="text-sm font-medium text-green-600">{t('pos.change', 'Change')}: ${change.toFixed(2)}</p>
+                        )}
+                      </div>
+                    )}
+                    {paymentMethod === 'card' && (
+                      <p className="text-sm text-muted-foreground text-center py-2">{t('pos.cardPaymentViaCardTerminal', 'Process via card terminal')}</p>
+                    )}
+                    {paymentMethod === 'wallet' && (
+                      <p className="text-sm text-muted-foreground text-center py-2">{t('pos.inWalletPayment', 'InWallet payment')}</p>
+                    )}
+
+                    {/* Offline warning */}
+                    {!isOnline && (
+                      <div className="flex items-center gap-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded border border-amber-200 dark:border-amber-800 text-xs">
+                        <WifiOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <span className="text-amber-800 dark:text-amber-200">Offline — cash only</span>
+                      </div>
+                    )}
+
+                    {/* Promo code */}
+                    <button
+                      type="button"
+                      className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                      onClick={() => setShowPromoInput(!showPromoInput)}
+                    >
+                      <Tag className="h-3 w-3" />
+                      {showPromoInput ? t('pos.hidePromo', 'Hide promo code') : t('pos.havePromoCode', 'Have a promo code?')}
+                    </button>
+                    {showPromoInput && (
+                      <div className="flex gap-2">
+                        <Input placeholder={t('pos.enterPromoCode', 'Enter code')} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} className="h-8 text-sm" />
+                        <Button type="button" variant="outline" size="sm" onClick={() => requirePermission('canDiscount', handleApplyPromo)} disabled={isValidatingPromo || !isOnline}>
+                          {isValidatingPromo ? <Loader2 className="h-3 w-3 animate-spin" /> : t('pos.apply', 'Apply')}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <Button className="w-full mt-3" size="lg" disabled={cart.length === 0} onClick={handleCheckout}>
-                    {t('pos.checkout', 'Checkout')} ${total.toFixed(2)}
-                  </Button>
-                </CardFooter>
-              </>
+                </ScrollArea>
+
+                {/* Pay button — always at bottom, enabled only when cart is non-empty */}
+                <Button
+                  className="w-full mt-3 shrink-0"
+                  size="lg"
+                  disabled={cart.length === 0 || createOrderMutation.isPending}
+                  onClick={handleCheckout}
+                >
+                  {createOrderMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('pos.processing', 'Processing...')}</>
+                  ) : (
+                    `${t('pos.pay', 'Pay')} $${total.toFixed(2)}`
+                  )}
+                </Button>
+              </CardContent>
             )}
           </Card>
         </div>
