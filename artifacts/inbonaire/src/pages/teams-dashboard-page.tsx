@@ -565,6 +565,10 @@ export default function TeamsDashboardPage() {
 
     const updateElapsed = () => {
       const clockInTime = new Date(portalData.session.clockInTime);
+      if (isNaN(clockInTime.getTime())) {
+        setElapsedTime('');
+        return;
+      }
       const now = new Date();
       const diff = now.getTime() - clockInTime.getTime();
       

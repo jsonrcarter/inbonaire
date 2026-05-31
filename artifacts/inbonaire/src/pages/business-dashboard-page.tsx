@@ -861,7 +861,8 @@ export default function BusinessDashboardPage() {
   const { data: businessOrders = [] } = useQuery<any[]>({
     queryKey: ['/api/business/orders', business?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/business/orders/${business!.id}`, { credentials: 'include' });
+      if (!business?.id) return [];
+      const res = await fetch(`/api/business/orders/${business.id}`, { credentials: 'include' });
       if (!res.ok) return [];
       return res.json();
     },

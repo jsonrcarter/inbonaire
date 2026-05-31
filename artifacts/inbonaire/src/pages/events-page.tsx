@@ -920,7 +920,7 @@ export default function EventsPage() {
 
   const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'], staleTime: 30_000, refetchOnMount: 'always' });
   const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
-  const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'] });
+  const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'], enabled: !!user });
   const { data: happyHourListings = [], isLoading: loadingHappyHour, isError: happyHourError, refetch: refetchHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });
   const { data: favorites = [], isError: favoritesError } = useQuery<any[]>({ queryKey: ['/api/favorites'] });
   const { data: favoriteEvents = [] } = useQuery<any[]>({

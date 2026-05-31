@@ -80,7 +80,9 @@ app.get('/api/trading/options', async (req, res) => {
   });
 });
 
-  app.get('/api/trading/items', authMiddleware, async (req, res) => {
+  // Public browse endpoint — listings are viewable without login (no req.user used).
+  // Mirrors the other public marketplace listings (businesses, deals, rentals, ads).
+  app.get('/api/trading/items', async (req, res) => {
   try {
     const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
     const items = await storage.getTradingItems(userId);
