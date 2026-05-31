@@ -73,6 +73,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { calculateOnlineFee } from "@shared/pricing";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
+import { ImageLightbox } from "@/components/image-lightbox";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { EVENT_CATEGORIES, getEventCategoryLabel, normalizeEventCategory } from "@shared/constants";
 import { getUserFriendlyErrorMessage } from "@/lib/error-utils";
@@ -272,6 +273,7 @@ interface EventCardProps {
   setSelectedEventId?: (id: number | null) => void;
   isPast?: boolean;
   t: (key: string, fallback?: string) => string;
+  onImageClick?: (url: string, alt: string) => void;
 }
 
 function EventCard({
@@ -298,6 +300,7 @@ function EventCard({
   setSelectedEventId,
   isPast = false,
   t,
+  onImageClick,
 }: EventCardProps) {
   const distance = userLocation ? calculateDistance(
     userLocation.lat, userLocation.lng,
@@ -327,8 +330,9 @@ function EventCard({
               alt={event.title}
               loading="lazy"
               decoding="async"
-              className="relative w-full object-cover aspect-square"
+              className="relative w-full object-cover aspect-square cursor-pointer"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+              onClick={(e) => { e.stopPropagation(); onImageClick?.(event.imageUrl, event.title); }}
             />
           )}
           {/* Right fade overlay on image */}
@@ -811,6 +815,8 @@ export default function EventsPage() {
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [showEventDetails, setShowEventDetails] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [lightboxAlt, setLightboxAlt] = useState('');
   const [pendingRating, setPendingRating] = useState(0);
 
   useEffect(() => {
@@ -2179,6 +2185,7 @@ export default function EventsPage() {
                       setShowInviteDialog={setShowInviteDialog}
                       setSelectedEventId={setSelectedEventId}
                       t={t}
+                      onImageClick={(url, alt) => { setLightboxSrc(url); setLightboxAlt(alt); }}
                     />
                   ))}
                     {showPastEvents && pastEvents.map((event) => (
@@ -2206,6 +2213,7 @@ export default function EventsPage() {
                           setSelectedEventId={setSelectedEventId}
                           isPast
                           t={t}
+                          onImageClick={(url, alt) => { setLightboxSrc(url); setLightboxAlt(alt); }}
                         />
                       </div>
                     ))}
@@ -2278,6 +2286,7 @@ export default function EventsPage() {
                           setShowInviteDialog={setShowInviteDialog}
                           setSelectedEventId={setSelectedEventId}
                           t={t}
+                          onImageClick={(url, alt) => { setLightboxSrc(url); setLightboxAlt(alt); }}
                         />
                       ))}
                     </div>
@@ -3097,8 +3106,9 @@ export default function EventsPage() {
                     <img 
                       src={selectedEvent.imageUrl} 
                       alt={selectedEvent.title}
-                      className="relative w-full h-full object-cover"
+                      className="relative w-full h-full object-cover cursor-pointer"
                       onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      onClick={() => { setLightboxSrc(selectedEvent.imageUrl); setLightboxAlt(selectedEvent.title); }}
                     />
                   )}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
@@ -3765,6 +3775,12 @@ export default function EventsPage() {
       <div className="mt-4">
         <LegalFooterLinks />
       </div>
+
+      <ImageLightbox
+        src={lightboxSrc}
+        alt={lightboxAlt}
+        onClose={() => setLightboxSrc(null)}
+      />
     </div>
   );
 }
