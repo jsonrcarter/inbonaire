@@ -651,13 +651,15 @@ export function registerSupportMiscRoutes(app: Express): void {
         notes
       });
 
-      // Record payment
+      // Record payment. createPayment expects `paymentMethod`/`transactionId`/`status`
+      // (not `method`/`processedAt`). 'PAID' is the valid completed-state for the
+      // new_payment_status enum — 'COMPLETED' is not a valid value and fails the insert.
       const payment = await storage.createPayment({
         orderId: order.id,
         amount: totalAmount.toString(),
-        method: paymentMethod,
-        status: 'COMPLETED',
-        processedAt: new Date()
+        paymentMethod,
+        status: 'PAID',
+        transactionId: `pos_${Date.now()}_${businessId}`,
       });
 
       // Generate receipt number

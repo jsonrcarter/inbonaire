@@ -3641,7 +3641,7 @@ export class MemStorage {
 
     // Find payments for these orders
     return Array.from(this.payments.values())
-      .filter(payment => businessOrders.includes(payment.orderId))
+      .filter(payment => payment.orderId != null && businessOrders.includes(payment.orderId))
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
       .slice(0, limit);
   }
@@ -3675,12 +3675,12 @@ export class MemStorage {
   async getBusinessRevenue(businessId: number): Promise<{ totalRevenue: number; platformFees: number; merchantAmount: number; }> {
     // Get all orders for this business with completed payment status
     const businessOrders = Array.from(this.orders.values())
-      .filter(order => order.businessId === businessId && order.paymentStatus === ('COMPLETED' as any))
+      .filter(order => order.businessId === businessId && order.paymentStatus === ('PAID' as any))
       .map(order => order.id);
 
     // Find payments for these orders
     const payments = Array.from(this.payments.values())
-      .filter(payment => businessOrders.includes(payment.orderId) && payment.status === 'PAID');
+      .filter(payment => payment.orderId != null && businessOrders.includes(payment.orderId) && payment.status === 'PAID');
 
     // Calculate totals
     const totalRevenue = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
@@ -13122,7 +13122,7 @@ export class DatabaseStorage {
     const orderIds = businessOrders.map(o => o.id);
     if (orderIds.length === 0) return 0;
     const [result] = await db.select({ total: sum(payments.amount) }).from(payments)
-      .where(and(inArray(payments.orderId, orderIds), eq(payments.status as any, 'COMPLETED')));
+      .where(and(inArray(payments.orderId, orderIds), eq(payments.status as any, 'PAID')));
     return Number(result?.total || 0);
   }
 

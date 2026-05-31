@@ -2,3 +2,4 @@
 - [routes.ts as-any patterns](routes-as-any-patterns.md) — remaining as-any categories and why they can't be removed without schema changes.
 - [routes.ts split pattern](routes-split-pattern.md) — 36k-line routes.ts split into 45 sub-modules; pattern, pitfalls, and remaining hot spots.
 - [API server test patterns](api-server-test-patterns.md) — enum values, mock block, known route bugs, and createOrderDelivery pattern for new integration tests.
+- [Payments status & order_id](payment-status-and-order-id.md) — payment status uses 'PAID' not 'COMPLETED'; payments.order_id is nullable (POS sends Date.now()).

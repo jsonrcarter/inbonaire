@@ -15,6 +15,24 @@ import { logSuperadminBusinessEdit } from "../lib/audit";
 import { safeErrorMessage } from "../utils/errors";
 import { z } from "zod";
 
+// The dietary_tag Postgres enum is UPPER_SNAKE_CASE. Clients may send friendlier
+// values like 'vegan' or 'gluten-free'; normalize them (uppercase, hyphens/spaces
+// → underscores) and drop anything that isn't a valid enum value so a bad tag can
+// never abort menu-item creation with an enum-violation 500.
+const VALID_DIETARY_TAGS = new Set([
+  'VEGAN', 'VEGETARIAN', 'GLUTEN_FREE', 'DAIRY_FREE', 'NUT_FREE', 'HALAL',
+  'KOSHER', 'SPICY', 'ORGANIC', 'LOCAL', 'PESCATARIAN', 'HEALTHY',
+]);
+
+function normalizeDietaryTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const normalized = tags
+    .filter((t): t is string => typeof t === 'string')
+    .map((t) => t.trim().toUpperCase().replace(/[-\s]+/g, '_'))
+    .filter((t) => VALID_DIETARY_TAGS.has(t));
+  return Array.from(new Set(normalized));
+}
+
 export function registerMenuRoutes(app: Express): void {
   // Menu item management endpoints
   
@@ -178,14 +196,12 @@ export function registerMenuRoutes(app: Express): void {
 
       const menuItem = await storage.createMenuItem(menuItemData as any);
 
-      // Add dietary tags if provided
-      if (dietaryTags && Array.isArray(dietaryTags)) {
-        for (const tag of dietaryTags) {
-          await storage.createMenuItemDietaryTag({
-            menuItemId: menuItem.id,
-            tag: tag as any
-          });
-        }
+      // Add dietary tags if provided (normalized to the dietary_tag enum)
+      for (const tag of normalizeDietaryTags(dietaryTags)) {
+        await storage.createMenuItemDietaryTag({
+          menuItemId: menuItem.id,
+          tag: tag as any
+        });
       }
 
       // Get the tags for response
@@ -274,16 +290,16 @@ export function registerMenuRoutes(app: Express): void {
         }
       }
 
-      // Update dietary tags if provided
+      // Update dietary tags if provided (normalized to the dietary_tag enum)
       if (dietaryTags && Array.isArray(dietaryTags)) {
         // Remove existing tags
         const existingTags = await storage.getMenuItemDietaryTags(menuItemId);
         for (const tag of existingTags) {
           await storage.deleteMenuItemDietaryTag(menuItemId, tag.tag);
         }
-        
+
         // Add new tags
-        for (const tag of dietaryTags) {
+        for (const tag of normalizeDietaryTags(dietaryTags)) {
           await storage.createMenuItemDietaryTag({
             menuItemId: menuItemId,
             tag: tag as any

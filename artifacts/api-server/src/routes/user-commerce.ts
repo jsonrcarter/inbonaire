@@ -1829,8 +1829,21 @@ export function registerUserCommerceRoutes(app: Express): void {
       const normalizedAmount = ensureDollarAmount(Number(amount));
       const userId = req.user!.id;
       let transactionId: string;
-      let status = 'COMPLETED';
+      // 'PAID' is the valid completed-state for the new_payment_status enum
+      // (PENDING | PAID | FAILED | REFUNDED | PARTIAL). 'COMPLETED' is NOT a
+      // valid enum value and was causing every payment INSERT to fail.
+      let status = 'PAID';
       let paymentUrl: string | null = null;
+
+      // The payments.order_id column is a 4-byte integer FK. Some POS flows pass a
+      // client-generated timestamp id (e.g. Date.now()) that is not a real order row
+      // and overflows int4, which made the INSERT fail. Only keep order_id when it is
+      // a valid positive 32-bit integer; otherwise store null.
+      const parsedOrderId = Number(orderId);
+      const safeOrderId =
+        Number.isInteger(parsedOrderId) && parsedOrderId > 0 && parsedOrderId <= 2147483647
+          ? parsedOrderId
+          : null;
 
       logSecurityEvent('payment.initiated', {
         event: 'PAYMENT_INITIATED',
@@ -1914,7 +1927,7 @@ export function registerUserCommerceRoutes(app: Express): void {
 
       const payment = await storage.createPayment({
         userId,
-        orderId: orderId || null,
+        orderId: safeOrderId,
         amount: normalizedAmount.toString(),
         paymentMethod,
         status,

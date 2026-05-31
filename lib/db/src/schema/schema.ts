@@ -1344,7 +1344,10 @@ export const insertNewOrderSchema = createInsertSchema(newOrders).omit({
 // Payments schema
 export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),
-  orderId: integer("order_id").notNull().unique(),
+  // Nullable: ad-hoc / POS payments are not always tied to a persisted order row.
+  // UNIQUE still applies to non-null values (Postgres treats NULLs as distinct),
+  // so order-linked payments stay 1:1 while standalone payments store null.
+  orderId: integer("order_id").unique(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull().default('3.50'), // Default $3.50 fee per transaction
   merchantAmount: decimal("merchant_amount", { precision: 10, scale: 2 }).notNull(),
