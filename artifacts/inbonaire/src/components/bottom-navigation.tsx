@@ -10,15 +10,16 @@ import { useEffectiveRole } from '@/hooks/use-effective-role';
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
-
-  // Hide navigation when the user is forced to change their password
-  if (user?.passwordResetRequired) {
-    return null;
-  }
   const effectiveRole = useEffectiveRole();
   const { business, isLoading: isBusinessLoading } = useBusinessAccount();
   const { t } = useLanguage();
   const urlTab = useUrlTab();
+
+  // Hide navigation when the user is forced to change their password
+  // (guard is placed AFTER all hooks to satisfy React's Rules of Hooks)
+  if (user?.passwordResetRequired) {
+    return null;
+  }
 
   const isActive = (path: string, queryCheck?: string) => {
     if (path === '/') {
