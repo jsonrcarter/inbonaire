@@ -49,7 +49,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     try {
       setConnectionStatus('connecting');
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const wsUrl = `${protocol}//${window.location.host}/api/ws`;
       
       wsRef.current = new WebSocket(wsUrl);
 

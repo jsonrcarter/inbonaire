@@ -121,7 +121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ── WebSocket server ─────────────────────────────────────────────────────
   const httpServer = createServer(app);
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const wss = new WebSocketServer({ server: httpServer, path: '/api/ws' });
   setGlobalWss(wss);
 
   wss.on('error', (err: unknown) => {
