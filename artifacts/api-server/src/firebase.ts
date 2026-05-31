@@ -121,7 +121,26 @@ export async function uploadToFirebaseStorage(
     return downloadUrl;
   } catch (error: any) {
     logger.error(`[FirebaseStorage] Upload failed for ${filePath}:`, error?.message || error);
-    throw new Error(`Failed to upload file to storage: ${error?.message || 'Unknown error'}`);
+    const statusCode = error?.code || error?.response?.status || error?.statusCode;
+    const msg: string = error?.message || '';
+    const isPermissionError =
+      statusCode === 403 || statusCode === 401 ||
+      msg.includes('403') || msg.includes('401') ||
+      msg.toLowerCase().includes('permission') ||
+      msg.toLowerCase().includes('forbidden') ||
+      msg.toLowerCase().includes('unauthorized') ||
+      msg.toLowerCase().includes('access denied');
+    const isNetworkError =
+      error?.code === 'ECONNREFUSED' || error?.code === 'ENOTFOUND' ||
+      error?.code === 'ETIMEDOUT' || error?.code === 'ECONNRESET' ||
+      msg.toLowerCase().includes('network') || msg.toLowerCase().includes('socket');
+    if (isPermissionError) {
+      throw new Error('Storage permission denied — check Firebase Storage rules and service account credentials.');
+    } else if (isNetworkError) {
+      throw new Error('Network error while uploading to storage — please check your connection and try again.');
+    } else {
+      throw new Error(`Failed to upload file to storage: ${msg || 'Unknown error'}`);
+    }
   }
 }
 

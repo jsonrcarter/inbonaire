@@ -30,6 +30,7 @@ import {
   Pencil,
   Edit2,
   Check,
+  Lock,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
@@ -85,6 +86,7 @@ interface AlbumDetails {
     id: number;
     title: string;
     startDate: string;
+    endDate?: string | null;
     location: string;
     category: string;
     organizer: string;
@@ -131,6 +133,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const [editingCaptionId, setEditingCaptionId] = useState<number | null>(null);
   const [editCaptionText, setEditCaptionText] = useState('');
   const [historyPhotoId, setHistoryPhotoId] = useState<number | null>(null);
+  const [hoverRating, setHoverRating] = useState(0);
 
   const touchStartXRef = useRef<number | null>(null);
 
@@ -220,6 +223,44 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const isUnlimited = photoCountData ? photoCountData.max >= 999999 : false;
   const isHostBusiness = photoCountData?.isHostBusiness === true;
   const hasUploadPermission = photoCountData?.canUpload === true;
+
+  const eventId = album?.event?.id;
+  const eventEnded = album?.event?.endDate
+    ? new Date(album.event.endDate) <= new Date()
+    : false;
+
+  const { data: myRatingData, refetch: refetchMyRating } = useQuery<{ rating: number | null }>({
+    queryKey: ['/api/events', eventId, 'my-rating'],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${eventId}/my-rating`, { credentials: 'include' });
+      if (!res.ok) return { rating: null };
+      return res.json();
+    },
+    enabled: open && !!user && !!eventId,
+    staleTime: 30000,
+  });
+
+  const rateEventMutation = useMutation({
+    mutationFn: async (rating: number) => {
+      const res = await apiRequest('POST', `/api/events/${eventId}/rate`, { rating });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to submit rating');
+      }
+      return res.json() as Promise<{ rating: number; averageRating: number; ratingCount: number }>;
+    },
+    onSuccess: (data) => {
+      toast({ title: "Rating submitted!", description: `You rated this event ${data.rating}/5 stars.` });
+      refetchMyRating();
+      queryClient.setQueryData<AlbumDetails>(['/api/vibes', albumId], (old) => {
+        if (!old) return old;
+        return { ...old, averageRating: data.averageRating, ratingCount: data.ratingCount };
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not submit rating", description: err.message, variant: "destructive" });
+    },
+  });
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -390,12 +431,12 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
           if (entry.isVideo && entry.videoDuration && entry.videoDuration > MAX_VIDEO_CLIP_SECONDS) {
             if (trimmingUnsupported) {
               setUploadFiles(prev => prev.map((f, i) => {
-                if (i === idx) return { ...f, status: 'error' as const, error: 'Your browser does not support video trimming. Please trim the video to 15s before uploading.' };
+                if (i === idx) return { ...f, status: 'error' as const, error: 'Trim your video to 15 seconds or less in your camera app, then upload.' };
                 if (f.status === 'uploading') return { ...f, status: 'pending' as const };
                 return f;
               }));
               setIsUploading(false);
-              toast({ title: "Trim not supported", description: "Your browser cannot trim videos. Please trim this clip to 15 seconds or less before uploading.", variant: "destructive" });
+              toast({ title: "Video too long", description: "Trim your video to 15 seconds or less in your camera app, then upload.", variant: "destructive" });
               return;
             }
             const trimmedBlob = await trimVideoClip(entry);
@@ -937,22 +978,58 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 mb-4">
-                      <div className="flex items-center">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`h-4 w-4 ${
-                              star <= (album.averageRating || 0)
-                                ? 'fill-yellow-400 text-yellow-400'
-                                : 'fill-muted text-muted-foreground'
-                            }`}
-                          />
-                        ))}
+                    <div className="flex flex-col gap-1.5 mb-4">
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => {
+                            const userRating = myRatingData?.rating ?? 0;
+                            const displayRating = hoverRating || userRating;
+                            const canRate = !!user && eventEnded && (hasUploadPermission || isAdminOrSuperAdmin);
+                            const starFilled = star <= (canRate || userRating > 0 ? displayRating : (album.averageRating || 0));
+                            return (
+                              <button
+                                key={star}
+                                type="button"
+                                title={
+                                  !user ? 'Log in to rate this event' :
+                                  !eventEnded ? 'Rating opens after the event ends' :
+                                  !hasUploadPermission && !isAdminOrSuperAdmin ? 'Only registered attendees or ticket holders can rate' :
+                                  undefined
+                                }
+                                disabled={!canRate || rateEventMutation.isPending}
+                                onClick={() => canRate && rateEventMutation.mutate(star)}
+                                onMouseEnter={() => { if (canRate) setHoverRating(star); }}
+                                onMouseLeave={() => setHoverRating(0)}
+                                className={`p-0.5 rounded transition-transform ${canRate ? 'cursor-pointer hover:scale-125 active:scale-110' : 'cursor-default'}`}
+                              >
+                                <Star
+                                  className={`h-5 w-5 transition-colors ${
+                                    starFilled ? 'fill-yellow-400 text-yellow-400' : 'fill-muted text-muted-foreground'
+                                  } ${!canRate ? 'opacity-70' : ''}`}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <span className="text-sm text-muted-foreground">
+                          {album.averageRating ? album.averageRating.toFixed(1) : '—'} ({album.ratingCount || 0} ratings)
+                        </span>
                       </div>
-                      <span className="text-sm text-muted-foreground">
-                        {album.averageRating ? album.averageRating.toFixed(1) : '—'} ({album.ratingCount || 0} ratings)
-                      </span>
+                      {user && myRatingData?.rating && (
+                        <p className="text-xs text-muted-foreground">
+                          Your rating: {myRatingData.rating}/5 stars
+                          {!eventEnded && ' · Rating opens after the event ends'}
+                        </p>
+                      )}
+                      {user && !myRatingData?.rating && eventEnded && (hasUploadPermission || isAdminOrSuperAdmin) && (
+                        <p className="text-xs text-muted-foreground">Tap the stars to rate this event</p>
+                      )}
+                      {user && !eventEnded && (
+                        <p className="text-xs text-muted-foreground/60 italic">Rating opens after the event ends</p>
+                      )}
+                      {user && eventEnded && !hasUploadPermission && !isAdminOrSuperAdmin && (
+                        <p className="text-xs text-muted-foreground/60 italic">Only registered attendees can rate</p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -1025,7 +1102,17 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         Add Media
                       </Button>
                     ) : photoCountData && !hasUploadPermission ? (
-                      <span className="text-xs text-muted-foreground italic">Only event attendees can upload photos</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        className="gap-1.5 opacity-50 cursor-not-allowed"
+                        title="Only registered attendees or ticket holders can upload"
+                      >
+                        <Camera className="h-4 w-4" />
+                        Add Media
+                        <Lock className="h-3 w-3" />
+                      </Button>
                     ) : null}
                   </div>
 
