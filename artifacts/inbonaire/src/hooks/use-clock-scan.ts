@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { queryClient } from '@/lib/queryClient';
 
 export interface ClockScanResult {
   action: 'CLOCK_IN' | 'CLOCK_OUT';
@@ -60,6 +61,7 @@ export function useClockScan(onClose?: () => void) {
         setState('success-out');
       }
       setResult(data);
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/clock-status'] });
     },
     onError: (error: unknown) => {
       const typedErr = error as Error & { code?: string; sessionData?: OrphanedSessionData };
@@ -95,6 +97,7 @@ export function useClockScan(onClose?: () => void) {
         setState('error');
         return;
       }
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/clock-status'] });
       if (pendingToken) {
         setState('processing');
         setOrphanedData(null);
@@ -120,6 +123,7 @@ export function useClockScan(onClose?: () => void) {
         credentials: 'include',
         body: JSON.stringify({ action: 'resume' }),
       });
+      queryClient.invalidateQueries({ queryKey: ['/api/teams/clock-status'] });
     } catch {
     } finally {
       setIsResolvingOrphan(false);

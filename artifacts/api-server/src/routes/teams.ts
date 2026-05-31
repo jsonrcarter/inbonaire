@@ -1200,7 +1200,7 @@ export function registerTeamsRoutes(app: Express): void {
     return { valid: true, businessId, type: type as 'CLOCK_IN' | 'CLOCK_OUT' };
   }
 
-  app.post('/api/teams/clock-scan', authMiddleware, requireSubscriptionTier('INBONAIRE_TEAMS'), async (req, res) => {
+  app.post('/api/teams/clock-scan', authMiddleware, async (req, res) => {
     try {
       const validationResult = clockQrSchema.safeParse(req.body);
       if (!validationResult.success) {
@@ -1254,7 +1254,17 @@ export function registerTeamsRoutes(app: Express): void {
       // Check for active session
       const activeSession = await storage.getActiveClockSessionForBusiness(userId, businessId);
       const business = await storage.getBusiness(businessId);
-      
+
+      // Verify the business has the INBONAIRE_TEAMS subscription (inline check — consumers bypass
+      // the requireSubscriptionTier middleware because they have no employee record before first scan)
+      if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any).role)) {
+        const bizTier = (business as any)?.subscriptionTier || 'BASIC';
+        const tierOrder = ['BASIC', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
+        if (tierOrder.indexOf(bizTier) < tierOrder.indexOf('INBONAIRE_TEAMS')) {
+          return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: 'This feature requires the INBONAIRE_TEAMS plan.' });
+        }
+      }
+
       // If using new QR codes, enforce the action type
       if (actionType === 'CLOCK_OUT' && !activeSession) {
         return res.status(400).json({ error: 'You are not clocked in. Please scan the Clock In QR code first.' });
