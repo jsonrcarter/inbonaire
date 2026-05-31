@@ -11,6 +11,8 @@ import { eq, and, lt, gt, desc, sql, ilike } from "drizzle-orm";
 import { broadcastToUser } from "./realtime";
 import { sendNotificationToUser } from "../push-notifications";
 import { syncManager } from "../sync-manager";
+import { withDbRetry, isTransientDbError } from "../utils/db-retry";
+import { safeErrorCode, safeErrorMessage } from "../utils/errors";
 
 export function registerCronJobRoutes(app: Express): void {
   // ============================================================================
@@ -18,26 +20,30 @@ export function registerCronJobRoutes(app: Express): void {
   // ============================================================================
   const runGiftExpirationJob = async () => {
     try {
-      const expiredGifts = await storage.getExpiredGiftOrders();
+      const expiredGifts = await withDbRetry(
+        () => storage.getExpiredGiftOrders(),
+        { label: 'GiftExpiration' },
+      );
       let processedCount = 0;
 
       for (const gift of expiredGifts) {
-        // Release the wallet hold
+        // Release the wallet hold. Each DB call is retried individually so a
+        // transient retry never re-runs a different, already-committed write.
         if (gift.holdId) {
-          await storage.releaseWalletHold(gift.holdId);
+          await withDbRetry(() => storage.releaseWalletHold(gift.holdId!), { label: 'GiftExpiration.releaseWalletHold' });
         }
 
         // Update gift status to EXPIRED
-        await storage.updateGiftOrderStatus(gift.id, 'EXPIRED');
+        await withDbRetry(() => storage.updateGiftOrderStatus(gift.id, 'EXPIRED'), { label: 'GiftExpiration.updateStatus' });
 
         // Notify sender via database notification (frontend polls /api/gifts/notifications)
         if (gift.senderUserId) {
-          await storage.createGiftNotification({
+          await withDbRetry(() => storage.createGiftNotification({
             giftId: gift.id,
-            userId: gift.senderUserId,
+            userId: gift.senderUserId!,
             type: 'GIFT_EXPIRED',
             message: `Your gift order ${gift.giftCode} expired. Funds have been released.`
-          });
+          }), { label: 'GiftExpiration.createNotification' });
         }
 
         // Note: Gift notifications rely on frontend polling with authenticated HTTP requests
@@ -50,7 +56,16 @@ export function registerCronJobRoutes(app: Express): void {
         logger.info(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
       }
     } catch (error) {
-      logRouteError('[Gift Expiration Job] Error', error);
+      // A transient connection blip that survived retries is logged quietly —
+      // the next cycle (10 min later) will pick up any gifts we missed.
+      if (isTransientDbError(error)) {
+        logger.warn('[Gift Expiration Job] Skipped cycle due to transient DB connectivity; will retry next interval', {
+          code: safeErrorCode(error),
+          message: safeErrorMessage(error),
+        });
+      } else {
+        logRouteError('[Gift Expiration Job] Error', error);
+      }
     }
   };
 
@@ -68,34 +83,43 @@ export function registerCronJobRoutes(app: Express): void {
       const fourMinutesAgo = new Date(now.getTime() - 4 * 60 * 1000);
       const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000);
 
-      const expiredItems = await db
-        .select({
-          id: poolItemsTable.id,
-          poolId: poolItemsTable.poolId,
-          itemName: poolItemsTable.itemName,
-        })
-        .from(poolItemsTable)
-        .where(and(
-          lt(poolItemsTable.createdAt, fourMinutesAgo),
-          gt(poolItemsTable.createdAt, thirtyMinutesAgo)
-        ));
+      const expiredItems = await withDbRetry(
+        () => db
+          .select({
+            id: poolItemsTable.id,
+            poolId: poolItemsTable.poolId,
+            itemName: poolItemsTable.itemName,
+          })
+          .from(poolItemsTable)
+          .where(and(
+            lt(poolItemsTable.createdAt, fourMinutesAgo),
+            gt(poolItemsTable.createdAt, thirtyMinutesAgo)
+          )),
+        { label: 'PoolItemExpiry' },
+      );
 
       for (const item of expiredItems) {
         if (notifiedPoolItemIds.has(item.id)) continue;
         notifiedPoolItemIds.add(item.id);
 
-        const poolRow = await db
-          .select({ businessId: poolShares.businessId, creatorId: poolShares.creatorId })
-          .from(poolShares)
-          .where(eq(poolShares.id, item.poolId))
-          .limit(1);
+        const poolRow = await withDbRetry(
+          () => db
+            .select({ businessId: poolShares.businessId, creatorId: poolShares.creatorId })
+            .from(poolShares)
+            .where(eq(poolShares.id, item.poolId))
+            .limit(1),
+          { label: 'PoolItemExpiry.poolShare' },
+        );
         if (!poolRow[0]) continue;
 
-        const bizRow = await db
-          .select({ ownerId: businesses.ownerId })
-          .from(businesses)
-          .where(eq(businesses.id, poolRow[0].businessId))
-          .limit(1);
+        const bizRow = await withDbRetry(
+          () => db
+            .select({ ownerId: businesses.ownerId })
+            .from(businesses)
+            .where(eq(businesses.id, poolRow[0].businessId))
+            .limit(1),
+          { label: 'PoolItemExpiry.business' },
+        );
         if (!bizRow[0]) continue;
 
         const ownerId = bizRow[0].ownerId!;
@@ -116,7 +140,17 @@ export function registerCronJobRoutes(app: Express): void {
       // Prevent unbounded growth of in-memory set
       if (notifiedPoolItemIds.size > 50000) notifiedPoolItemIds.clear();
     } catch (e) {
-      logger.warn('[PoolItemExpiry] Scheduler error:', e);
+      // Transient connection blips (survived retries) are expected with the
+      // serverless driver and self-heal on the next 60s cycle — log quietly.
+      // Genuine errors keep their full error-level visibility.
+      if (isTransientDbError(e)) {
+        logger.debug('[PoolItemExpiry] Skipped cycle due to transient DB connectivity; will retry next interval', {
+          code: safeErrorCode(e),
+          message: safeErrorMessage(e),
+        });
+      } else {
+        logger.error('[PoolItemExpiry] Scheduler error:', e);
+      }
     }
   };
 
