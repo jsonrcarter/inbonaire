@@ -395,6 +395,9 @@ export function registerBusinessCreditsRoutes(app: Express): void {
       // and that have not been suspended by an admin (isActive !== false).
       businesses = businesses.filter((b: any) => isBusinessActive(b));
 
+      // Onboarding filter: exclude businesses that have not completed onboarding (step < 5).
+      businesses = businesses.filter((b: any) => (b.onboardingStep ?? 5) >= 5);
+
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
         const categories = await storage.getBusinessCategories(business.id);

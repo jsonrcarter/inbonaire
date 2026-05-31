@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
-import { Store } from "lucide-react";
+import { Store, Rocket } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
@@ -27,14 +27,34 @@ import {
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useJsonLd } from "@/hooks/use-json-ld";
 import { buildBusinessJsonLd } from "@/lib/json-ld";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function BusinessProfilePage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
+  const { toast } = useToast();
 
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
@@ -50,6 +70,9 @@ export default function BusinessProfilePage() {
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+
+  const [showGoLiveSheet, setShowGoLiveSheet] = useState(false);
+  const [showGoLiveConfirm, setShowGoLiveConfirm] = useState(false);
 
   const { data: businessData, isLoading } = useQuery<{ businessAccount: any; business: any }>({
     queryKey: ["/api/user/business"],
@@ -174,6 +197,36 @@ export default function BusinessProfilePage() {
     validUntil: deal.validUntil ? new Date(deal.validUntil).toLocaleDateString() : 'Limited time',
     color: deal.colorTheme || 'primary',
   }));
+
+  const goLiveMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}/go-live`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to go live');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      toast({
+        title: '🎉 You\'re live! Welcome to inBonaire Business.',
+        description: 'Your business is now visible to customers across Bonaire.',
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        title: 'Could not go live',
+        description: err.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const isNotYetLive = (biz?.onboardingStep ?? 5) < 5;
 
   if (isLoading) {
     return (
@@ -311,6 +364,90 @@ export default function BusinessProfilePage() {
           />
         </div>
       )}
+
+      {/* Floating Go Live button — only shown before launch */}
+      {isNotYetLive && (
+        <button
+          onClick={() => setShowGoLiveSheet(true)}
+          className="fixed bottom-24 right-4 z-50 flex items-center gap-2 px-5 py-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow-lg shadow-emerald-500/40 animate-pulse hover:animate-none hover:scale-105 transition-transform"
+          aria-label="Go Live"
+        >
+          <Rocket className="h-4 w-4" />
+          Go Live
+        </button>
+      )}
+
+      {/* Go Live info sheet */}
+      <Sheet open={showGoLiveSheet} onOpenChange={setShowGoLiveSheet}>
+        <SheetContent side="bottom" className="rounded-t-2xl pb-10">
+          <SheetHeader className="text-left mb-4">
+            <div className="flex items-center gap-3 mb-1">
+              <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                <Rocket className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <SheetTitle className="text-xl">Ready to go live?</SheetTitle>
+            </div>
+            <SheetDescription className="text-base text-foreground/80">
+              Going live publishes your business on inBonaire so customers across Bonaire can discover and contact you.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="space-y-3 mb-6">
+            {[
+              { emoji: '👥', text: 'Visible to all inBonaire customers' },
+              { emoji: '🔍', text: 'Appears in search & category listings' },
+              { emoji: '💬', text: 'Customers can message and book you' },
+              { emoji: '📣', text: 'You can run deals, challenges & ads' },
+            ].map(({ emoji, text }) => (
+              <div key={text} className="flex items-center gap-3 text-sm">
+                <span className="text-lg">{emoji}</span>
+                <span className="text-foreground/80">{text}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Button
+              className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-semibold"
+              onClick={() => {
+                setShowGoLiveSheet(false);
+                setShowGoLiveConfirm(true);
+              }}
+            >
+              <Rocket className="h-4 w-4 mr-2" />
+              Launch my business
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setShowGoLiveSheet(false)}>
+              Not yet
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Go Live confirmation dialog */}
+      <AlertDialog open={showGoLiveConfirm} onOpenChange={setShowGoLiveConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Launch {business.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your business will be published immediately and visible to all customers on inBonaire. You can update your profile at any time after going live.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white"
+              onClick={() => {
+                setShowGoLiveConfirm(false);
+                goLiveMutation.mutate();
+              }}
+              disabled={goLiveMutation.isPending}
+            >
+              {goLiveMutation.isPending ? 'Launching…' : '🚀 Yes, go live!'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AboutEditor 
         open={isAboutEditorOpen}

@@ -45,6 +45,7 @@ import { registerBudgetSystemRoutes } from "./budget-system";
 import { registerBusinessCreditsRoutes } from "./business-credits";
 import { registerAdsDealsRoutes } from "./ads-deals";
 import { registerKnowledgeMessagesRoutes } from "./knowledge-messages";
+import { registerGoLiveRoutes } from "./go-live";
 import { registerAnalyticsRoutes } from "./analytics";
 import { registerMenuRoutes } from "./menu";
 import { registerFavoritesPoolsRoutes } from "./favorites-pools";
@@ -402,6 +403,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerBusinessCreditsRoutes(app);
   registerAdsDealsRoutes(app);
   registerKnowledgeMessagesRoutes(app);
+  registerGoLiveRoutes(app);
   registerAnalyticsRoutes(app);
   registerMenuRoutes(app);
   registerFavoritesPoolsRoutes(app);
