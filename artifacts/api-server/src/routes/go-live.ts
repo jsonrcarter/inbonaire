@@ -46,9 +46,21 @@ export function registerGoLiveRoutes(app: Express): void {
           const welcomeMessage = await storage.createMessage({
             senderId: supportUser.id,
             recipientId: ownerId,
-            content: `🎉 Welcome to inBonaire Business, ${business.name}!\n\nYour business is now live and visible to thousands of residents and visitors across the island. Here's what's next:\n\n✅ Your profile is published\n📸 Add great photos to attract more customers\n📣 Create your first deal or challenge\n💬 Respond to customer messages quickly\n\nIf you need any help getting started, just reply here — our team is here for you!\n\nWelcome to the community! 🌴`,
+            content: `🎉 Welcome to inBonaire Business, ${business.name}!\n\nYour business is now live and visible to thousands of residents and visitors across the island.\n\nReply here any time — we're always happy to help. Welcome to the community! 🌴`,
             messageType: "TEXT",
             isRead: false,
+            metadata: {
+              illustration: {
+                type: "welcome_business",
+                title: "How inBonaire works for you",
+                steps: [
+                  { icon: "search", title: "Customers discover you", desc: "Thousands browse Food, Services & more every day on inBonaire" },
+                  { icon: "message", title: "Orders & messages arrive", desc: "Manage everything from your Business Dashboard in real time" },
+                  { icon: "star", title: "Build your reputation", desc: "Collect reviews, run deals, and launch challenges to grow faster" },
+                  { icon: "support", title: "We're here for you", desc: "Reply here any time — our support team responds within hours" },
+                ],
+              },
+            },
           });
 
           broadcastToUser(ownerId, {

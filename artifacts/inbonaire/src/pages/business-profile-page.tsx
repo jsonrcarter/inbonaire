@@ -369,7 +369,7 @@ export default function BusinessProfilePage() {
       {isNotYetLive && (
         <button
           onClick={() => setShowGoLiveSheet(true)}
-          className="fixed bottom-24 right-4 z-50 flex items-center gap-2 px-5 py-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow-lg shadow-emerald-500/40 animate-pulse hover:animate-none hover:scale-105 transition-transform"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow-lg shadow-emerald-500/40 animate-pulse hover:animate-none hover:scale-105 transition-transform whitespace-nowrap"
           aria-label="Go Live"
         >
           <Rocket className="h-4 w-4" />

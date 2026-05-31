@@ -78,6 +78,7 @@ interface ChatMessage {
   notDelivered?: boolean;
   fileUrl?: string;
   duration?: number;
+  metadata?: any;
 }
 
 interface ConversationChat {
@@ -946,7 +947,7 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
                     ) : (
                       <div
                         className={cn(
-                          "px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm",
+                          "rounded-2xl text-sm leading-relaxed shadow-sm overflow-hidden",
                           isEmoji ? "bg-transparent shadow-none px-1 py-0.5 text-3xl" : isMe
                             ? (msg.failed || msg.notDelivered)
                               ? "bg-primary/40 text-primary-foreground rounded-br-sm opacity-70"
@@ -954,7 +955,37 @@ function ChatView({ currentChat, selectedChat, onBack, currentMessages, messages
                             : "bg-card text-foreground border rounded-bl-sm"
                         )}
                       >
-                        {sanitizePlainText(msg.text)}
+                        <div className={cn(!isEmoji && "px-4 py-2.5")}>
+                          {sanitizePlainText(msg.text)}
+                        </div>
+                        {msg.metadata?.illustration?.type === 'welcome_business' && (
+                          <div className="mx-3 mb-3 mt-1 rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800/50 bg-gradient-to-b from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30">
+                            <div className="px-3 py-2 border-b border-emerald-200 dark:border-emerald-800/50">
+                              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
+                                {msg.metadata.illustration.title}
+                              </p>
+                            </div>
+                            <div className="divide-y divide-emerald-100 dark:divide-emerald-900/40">
+                              {(msg.metadata.illustration.steps as Array<{ icon: string; title: string; desc: string }>).map((step) => {
+                                const iconMap: Record<string, string> = {
+                                  search: '🔍',
+                                  message: '💬',
+                                  star: '⭐',
+                                  support: '🤝',
+                                };
+                                return (
+                                  <div key={step.title} className="flex items-start gap-2.5 px-3 py-2">
+                                    <span className="text-base leading-none mt-0.5 shrink-0">{iconMap[step.icon] ?? '✅'}</span>
+                                    <div>
+                                      <p className="text-[11px] font-semibold text-foreground leading-tight">{step.title}</p>
+                                      <p className="text-[10px] text-muted-foreground leading-snug mt-0.5">{step.desc}</p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                     <div className={cn("flex items-center gap-1", isMe ? "flex-row-reverse" : "flex-row")}>
@@ -1524,6 +1555,7 @@ export default function ChatPage() {
           notDelivered: notDeliveredMessageIds.has(msg.id),
           fileUrl: msg.fileUrl || undefined,
           duration: msg.metadata?.duration || undefined,
+          metadata: msg.metadata || undefined,
         }));
     })();
     const failedItems: ChatMessage[] = failedMessageItems
