@@ -793,6 +793,7 @@ export interface IStorage {
   getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined>;
   getStaffMemberByUserId(userId: number): Promise<BusinessStaff | undefined>;
   getStaffMemberByLinkedEmployee(linkedEmployeeId: number): Promise<BusinessStaff | undefined>;
+  getOrphanedStaffByEmail(email: string): Promise<BusinessStaff[]>;
   getBookingsByStaffMember(staffId: number): Promise<any[]>;
   createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff>;
   updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff>;
@@ -9806,6 +9807,14 @@ export class DatabaseStorage {
       .where(eq(businessStaff.linkedEmployeeId, linkedEmployeeId))
       .limit(1);
     return staff || undefined;
+  }
+
+  async getOrphanedStaffByEmail(email: string): Promise<BusinessStaff[]> {
+    return await db.select().from(businessStaff)
+      .where(and(
+        eq(businessStaff.email, email),
+        isNull(businessStaff.linkedEmployeeId)
+      ));
   }
 
   async getBookingsByStaffMember(staffId: number): Promise<any[]> {

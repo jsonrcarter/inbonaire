@@ -16,6 +16,7 @@ import {
   Sun, AlertTriangle, ChevronDown, ChevronUp, Briefcase, BookOpen,
   CalendarDays, DollarSign, Ban, Users
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Employment = {
   employeeId: number;
@@ -271,7 +272,21 @@ export function EmployeeTimeOffSection() {
     },
   });
 
-  if (employmentsLoading) return null;
+  if (employmentsLoading) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-9 w-9 rounded-full" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+    );
+  }
   if (employmentsError) {
     return (
       <Card className="border-red-200 bg-red-50">

@@ -2195,18 +2195,49 @@ export function registerTeamsRoutes(app: Express): void {
   app.get('/api/teams/my-employments', authMiddleware, async (req, res) => {
     try {
       const userId = req.user!.id;
+      const userEmail = req.user!.email;
+
+      // Pre-query repair: find business_staff records matching this user's email that have
+      // no linked business_employee row yet (orphaned from creation paths that omitted userId).
+      // Runs unconditionally so it catches users whose business_employees table is still empty.
+      if (userEmail) {
+        try {
+          const orphanedStaff = await storage.getOrphanedStaffByEmail(userEmail);
+          await Promise.all(orphanedStaff.map(async (s) => {
+            try {
+              // Check if a business_employee row now exists for this user+business
+              const existing = await storage.getBusinessEmployeeByUserId(s.businessId, userId);
+              const employee = existing ?? await storage.createBusinessEmployee({
+                businessId: s.businessId,
+                userId,
+                position: s.name || 'Team Member',
+                posRole: 'CASHIER',
+                status: 'ACTIVE',
+                hourlyRate: null,
+                notes: null,
+              });
+              // Link the staff record back to the employee row
+              await storage.updateBusinessStaff(s.id, { linkedEmployeeId: employee.id });
+            } catch {
+              // Non-critical — ignore individual failures
+            }
+          }));
+        } catch {
+          // Non-critical repair step — continue even if it fails
+        }
+      }
+
       const employments = await storage.getEmployeesByUserId(userId);
 
-      // Repair sync: if a business_staff record links to one of these employee rows but
-      // its linkedEmployeeId is unset (orphaned from a prior creation path), fix it now.
-      if (employments.length > 0) {
+      // Secondary repair: for existing employee rows whose business_staff counterpart is
+      // missing the linkedEmployeeId back-link, fix the link using email matching.
+      if (employments.length > 0 && userEmail) {
         await Promise.all(employments.map(async (emp) => {
           try {
             const staffRecord = await storage.getStaffMemberByLinkedEmployee(emp.id);
             if (!staffRecord) {
-              // Check if there's a staff record at this business missing its link
               const allStaff = await storage.getBusinessStaff(emp.businessId);
-              const orphan = allStaff.find(s => !s.linkedEmployeeId && (s.email === req.user!.email));
+              const orphan = allStaff.find(s => !s.linkedEmployeeId && s.email === userEmail);
               if (orphan) {
                 await storage.updateBusinessStaff(orphan.id, { linkedEmployeeId: emp.id });
               }
