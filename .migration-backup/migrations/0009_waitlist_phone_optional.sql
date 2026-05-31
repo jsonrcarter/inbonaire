@@ -1,1 +1,0 @@
-ALTER TABLE "dine_in_waitlist" ALTER COLUMN "customer_phone" DROP NOT NULL;

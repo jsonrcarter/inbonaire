@@ -6,3 +6,9 @@ id = "4vUdOiN8ihTcB6wNVbgW3"
 uri = "file://exports/inbonaire-complete-ui-list.pdf"
 type = "pdf"
 title = "inBonaire — Complete UI & Feature List (PDF)"
+
+[[outputs]]
+id = "wbQ_RIkLELfbcMurMTNTN"
+uri = "file://exports/inbonaire-production-readiness-audit.md"
+type = "text"
+title = "inBonaire — Production Readiness Audit Report"

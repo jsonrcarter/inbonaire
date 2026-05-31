@@ -47,3 +47,11 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Stale migration backup (contained committed secrets — removed)
+.migration-backup/
+
+# Credential/session artifacts — never commit
+*cookies.txt
+*-adminsdk-*.json
+firebaseConfig.js
