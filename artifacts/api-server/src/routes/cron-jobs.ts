@@ -59,7 +59,7 @@ export function registerCronJobRoutes(app: Express): void {
       // A transient connection blip that survived retries is logged quietly —
       // the next cycle (10 min later) will pick up any gifts we missed.
       if (isTransientDbError(error)) {
-        logger.warn('[Gift Expiration Job] Skipped cycle due to transient DB connectivity; will retry next interval', {
+        logger.debug('[Gift Expiration Job] Skipped cycle due to transient DB connectivity; will retry next interval', {
           code: safeErrorCode(error),
           message: safeErrorMessage(error),
         });
@@ -100,7 +100,6 @@ export function registerCronJobRoutes(app: Express): void {
 
       for (const item of expiredItems) {
         if (notifiedPoolItemIds.has(item.id)) continue;
-        notifiedPoolItemIds.add(item.id);
 
         const poolRow = await withDbRetry(
           () => db
@@ -110,7 +109,9 @@ export function registerCronJobRoutes(app: Express): void {
             .limit(1),
           { label: 'PoolItemExpiry.poolShare' },
         );
-        if (!poolRow[0]) continue;
+        // Missing related row is a genuine "not found" (not a transient error,
+        // which would have thrown); mark it so we don't re-query it every cycle.
+        if (!poolRow[0]) { notifiedPoolItemIds.add(item.id); continue; }
 
         const bizRow = await withDbRetry(
           () => db
@@ -120,7 +121,7 @@ export function registerCronJobRoutes(app: Express): void {
             .limit(1),
           { label: 'PoolItemExpiry.business' },
         );
-        if (!bizRow[0]) continue;
+        if (!bizRow[0]) { notifiedPoolItemIds.add(item.id); continue; }
 
         const ownerId = bizRow[0].ownerId!;
         broadcastToUser(ownerId, {
@@ -135,6 +136,10 @@ export function registerCronJobRoutes(app: Express): void {
           `The 4-minute removal window for "${item.itemName}" has passed.`,
           `/my-business`
         ).catch(() => {});
+
+        // Mark as notified only after dispatch succeeds, so a transient DB
+        // failure above (which throws) leaves the item to be retried next cycle.
+        notifiedPoolItemIds.add(item.id);
       }
 
       // Prevent unbounded growth of in-memory set

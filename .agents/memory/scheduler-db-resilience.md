@@ -1,33 +1,31 @@
 ---
 name: Scheduler DB resilience (Neon serverless)
-description: Why background schedulers wrap DB calls in withDbRetry, and how to apply it safely.
+description: Why background schedulers retry transient DB errors, and the safety rules for doing so.
 ---
 
 # Scheduler DB resilience
 
-The api-server connects to Postgres via `@neondatabase/serverless` over WebSocket
-(`artifacts/api-server/src/db.ts`). Idle WebSocket connections can be silently
-dropped by intermediate proxies and then reused from the pool, surfacing as
-**transient** connection errors ("Connection terminated due to connection timeout",
-ECONNRESET, 08006, etc.) — NOT schema/query bugs.
+The api-server talks to Postgres via `@neondatabase/serverless` over WebSocket.
+Idle WS connections get silently dropped by proxies and reused from the pool,
+surfacing as **transient** connection errors ("Connection terminated due to
+connection timeout", ECONNRESET, SQLSTATE 08006, etc.) — these are NOT
+schema/query bugs and self-heal on the next attempt.
 
-Background schedulers in `routes/cron-jobs.ts` run on short intervals and used to
-log these as errors every cycle, creating noise and skipping a whole cycle on a
-single blip.
+**Decision:** background schedulers retry only transient connection errors with
+bounded backoff and re-throw genuine errors immediately; transient failures that
+survive retries are logged quietly (debug), real errors keep full error-level
+visibility.
 
-**Rule:** Wrap scheduler DB calls in `withDbRetry(fn, { label })`
-(`artifacts/api-server/src/utils/db-retry.ts`). It retries only transient
-connection errors (exponential backoff + jitter, default 3 attempts) and re-throws
-genuine errors immediately. In catch blocks, branch on `isTransientDbError(e)`:
-log transient-survived-retries quietly (debug/warn with `code`+`message`), keep
-full error-level logging for real errors.
+**Why:** treating self-healing blips as errors buries genuine failures and floods
+logs every cycle; failing the whole cycle skips real work.
 
-**Why:** transient drops self-heal on the next interval; treating them as errors
-buries genuine failures and inflates logs.
-
-**How to apply:** wrap each write call *individually* (not a multi-write block) so
-a transient retry never re-executes an already-committed sibling write
-(e.g. don't retry releaseWalletHold + updateGiftOrderStatus as one unit). Reads
-are safe to retry freely. Keep `isTransientDbError` patterns specific to
-connection-level failures — avoid bare substrings like "timeout"/"websocket" that
-could match genuine query errors.
+**How to apply (safety rules):**
+- Retry each **write individually**, never a multi-write block — a retry must
+  never re-execute an already-committed sibling write (idempotency hazard).
+- Reads are safe to retry freely.
+- In dedupe/once-only schedulers, mark an item "done" **only after** dispatch
+  succeeds; marking before the DB work means a transient failure permanently
+  skips it. Genuine not-found rows (empty result, not a thrown error) *should*
+  be marked to avoid re-querying every cycle.
+- Keep transient-error classification specific to connection-level signatures;
+  avoid bare substrings like "timeout"/"websocket" that match real query errors.
