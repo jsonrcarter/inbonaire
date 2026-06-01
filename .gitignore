@@ -55,3 +55,7 @@ Thumbs.db
 *cookies.txt
 *-adminsdk-*.json
 firebaseConfig.js
+
+# Playwright test output
+test-results/
+playwright-report/

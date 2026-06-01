@@ -1,11 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "fs";
 
 const BASE_URL = process.env.E2E_BASE_URL || "http://localhost:80";
 
-// Use Nix-provided Chromium when the Playwright-downloaded binary is unavailable
-const NIX_CHROMIUM =
-  "/nix/store/5afrhwm7zqn1vb7p5z1mc2rkh2grsfgz-ungoogled-chromium-138.0.7204.100/bin/chromium";
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || NIX_CHROMIUM;
+// Allow an env override for the Chromium binary; otherwise let Playwright
+// use its own managed browser (no hardcoded Nix store path).
+const NIX_CHROMIUM = process.env.PLAYWRIGHT_NIX_CHROMIUM || "";
+const executablePath =
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
+  (NIX_CHROMIUM && existsSync(NIX_CHROMIUM) ? NIX_CHROMIUM : undefined);
 
 export default defineConfig({
   testDir: "./e2e",

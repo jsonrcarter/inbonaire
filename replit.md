@@ -146,10 +146,15 @@ Without SPF/DKIM, transactional emails (order confirmations, password resets) ma
 ## E2E Tests
 
 ```bash
+E2E_BASE_URL=http://localhost:80 \
+PLAYWRIGHT_NIX_CHROMIUM="/nix/store/5afrhwm7zqn1vb7p5z1mc2rkh2grsfgz-ungoogled-chromium-138.0.7204.100/bin/chromium" \
 pnpm --filter @workspace/inbonaire run test:e2e
 ```
 
 Runs Playwright end-to-end tests for the top 3 revenue journeys (wallet top-up, food order, POS sale). Requires both the API server and frontend dev server to be running. Tests live in `artifacts/inbonaire/e2e/`.
+
+- `PLAYWRIGHT_NIX_CHROMIUM` — path to the Nix-provided Chromium binary (Replit dev environment). Set to empty string to let Playwright use its own managed browser instead.
+- `E2E_BUSINESS_EMAIL` / `E2E_BUSINESS_PASSWORD` — optional: set to a real business account to run the POS sale tests (otherwise those 2 tests are skipped).
 
 ## Pointers
 
