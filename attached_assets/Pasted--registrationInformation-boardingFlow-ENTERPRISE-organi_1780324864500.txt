@@ -1,0 +1,98 @@
+{
+  "registrationInformation": {
+    "boardingFlow": "ENTERPRISE"
+  },
+  "organizationInformation": {
+    "organizationId": "yourmerchantorgidhere",
+    "parentOrganizationId": "yourportfolioorgidhere",
+    "type": "MERCHANT",
+    "configurable": true,
+    "businessInformation": {
+      "name": "NetworkTokenMerchant",
+      "address": {
+        "country": "US",
+        "address1": "123456 SandMarket",
+        "locality": "ORMOND BEACH",
+        "administrativeArea": "FL",
+        "postalCode": "32176"
+      },
+      "websiteUrl": "https://www.NetworkTokenMerchant.com",
+      "businessContact": {
+        "firstName": "Token",
+        "lastName": "Man",
+        "phoneNumber": "6574567813",
+        "email": "networktokenman@visa.com"
+      }
+    }
+  },
+  "productInformation": {
+    "selectedProducts": {
+      "commerceSolutions": {
+        "tokenManagement": {
+          "subscriptionInformation": {
+            "enabled": true
+          },
+          "configurationInformation": {
+            "configurations": {
+              "vault": {
+                "location": "GDC",
+                "defaultTokenType": "CUSTOMER",
+                "tokenFormats": {
+                  "customer": "32_HEX",
+                  "paymentInstrument": "32_HEX",
+                  "instrumentIdentifierCard": "19_DIGIT_LAST_4",
+                  "instrumentIdentifierBankAccount": "32_HEX"
+                },
+                "sensitivePrivileges": {
+                  "cardNumberMaskingFormat": "FIRST_6_LAST_4"
+                },
+                "networkTokenServices": {
+                  "notifications": {
+                    "enabled": true
+                  },
+                  "paymentCredentials": {
+                    "enabled": true
+                  },
+                  "synchronousProvisioning": {
+                    "enabled": false
+                  },
+                  "visaTokenService": {
+                    "enableService": true,
+                    "enableTransactionalTokens": true
+                  },
+                  "mastercardDigitalEnablementService": {
+                    "enableService": true,
+                    "enableTransactionalTokens": true
+                  }
+                }
+              },
+              "networkTokenEnrollment": {
+                "businessInformation": {
+                  "name": "NetworkTokenMerchant",
+                  "doingBusinessAs": "NetworkTokenCo1",
+                  "address": {
+                    "country": "US",
+                    "locality": "ORMOND BEACH"
+                  },
+                  "websiteUrl": "https://www.NetworkTokenMerchant.com",
+                  "acquirer": {
+                    "acquirerId": "40010052242",
+                    "acquirerMerchantId": "MerchantOrgID"
+                  }
+                },
+                "networkTokenServices": {
+                  "visaTokenService": {
+                    "enrollment": true
+                  },
+                  "mastercardDigitalEnablementService": {
+                    "enrollment": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+} 

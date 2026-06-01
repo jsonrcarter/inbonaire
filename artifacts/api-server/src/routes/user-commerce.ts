@@ -1145,7 +1145,10 @@ export function registerUserCommerceRoutes(app: Express): void {
     const hasCxpayRest = !!(process.env.CXPAY_MERCHANT_ID && process.env.CXPAY_REST_KEY_ID && process.env.CXPAY_REST_SHARED_SECRET);
     const hasCxpayLegacy = !!process.env.CXPAY_API_KEY;
     const cxpayBaseUrl = process.env.CXPAY_BASE_URL || 'api.cybersource.com';
-    const cxpayMode: 'live' | 'sandbox' | 'unknown' = cxpayBaseUrl.includes('sandbox') ? 'sandbox' : (hasCxpayRest || hasCxpayLegacy) ? 'live' : 'unknown';
+    // CyberSource's REST sandbox host is `apitest.cybersource.com` (no "sandbox" substring),
+    // so also treat `apitest`/`sandbox`/`test` hosts as sandbox mode.
+    const cxpayIsSandbox = /sandbox|apitest|\btest\b/i.test(cxpayBaseUrl);
+    const cxpayMode: 'live' | 'sandbox' | 'unknown' = cxpayIsSandbox ? 'sandbox' : (hasCxpayRest || hasCxpayLegacy) ? 'live' : 'unknown';
 
     if (hasCxpayRest || hasCxpayLegacy) {
       const cxpayStart = Date.now();

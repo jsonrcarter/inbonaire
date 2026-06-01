@@ -1,51 +1,53 @@
 modules = ["nodejs-24", "python-3.11", "postgresql-16"]
 
-[deployment]
-router = "application"
-deploymentTarget = "autoscale"
+  [deployment]
+  router = "application"
+  deploymentTarget = "autoscale"
 
-[deployment.postBuild]
-args = ["pnpm", "store", "prune"]
-env = { "CI" = "true" }
+  [deployment.postBuild]
+  args = ["pnpm", "store", "prune"]
+  env = { "CI" = "true" }
 
-[workflows]
-runButton = "Project"
+  [workflows]
+  runButton = "Project"
 
-[agent]
-stack = "PNPM_WORKSPACE"
-expertMode = true
+  [agent]
+  stack = "PNPM_WORKSPACE"
+  expertMode = true
 
-[postMerge]
-path = "scripts/post-merge.sh"
-timeoutMs = 20000
+  [postMerge]
+  path = "scripts/post-merge.sh"
+  timeoutMs = 20000
 
-[[ports]]
-localPort = 8080
-externalPort = 8080
+  [[ports]]
+  localPort = 8080
+  externalPort = 8080
 
-[[ports]]
-localPort = 8081
-externalPort = 80
+  [[ports]]
+  localPort = 8081
+  externalPort = 80
 
-[[ports]]
-localPort = 8082
-externalPort = 3001
+  [[ports]]
+  localPort = 8082
+  externalPort = 3001
 
-[[ports]]
-localPort = 20427
-externalPort = 3000
+  [[ports]]
+  localPort = 20427
+  externalPort = 3000
 
-[nix]
-channel = "stable-25_05"
+  [nix]
+  channel = "stable-25_05"
 
-[userenv]
+  [userenv]
 
-[userenv.shared]
-FOUNDER_TEMP_PASSWORD = "12345678"
-INBONAIRE_FIREBASE_BUCKET = "inbonaire-v2-1.firebasestorage.app"
-VITE_INBONAIRE_FIREBASE_BUCKET = "inbonaire-v2-1.firebasestorage.app"
-VITE_DEV_ACCESS_CODE = "1134"
-APP_URL = "https://6ed56e1b-0055-4d6a-b047-0cd19e5e6fc6-00-jwl5uru1hq2c.riker.replit.dev"
-LOG_LEVEL = "info"
-VITE_APP_VERSION = "1.0.0"
-SENTOO_BASE_URL = "https://api.sentoo.io"
+  [userenv.shared]
+  FOUNDER_TEMP_PASSWORD = "12345678"
+  INBONAIRE_FIREBASE_BUCKET = "inbonaire-v2-1.firebasestorage.app"
+  VITE_INBONAIRE_FIREBASE_BUCKET = "inbonaire-v2-1.firebasestorage.app"
+  VITE_DEV_ACCESS_CODE = "1134"
+  APP_URL = "https://6ed56e1b-0055-4d6a-b047-0cd19e5e6fc6-00-jwl5uru1hq2c.riker.replit.dev"
+  LOG_LEVEL = "info"
+  VITE_APP_VERSION = "1.0.0"
+  SENTOO_BASE_URL = "https://api.sentoo.io"
+  CXPAY_BASE_URL = "apitest.cybersource.com"
+  
