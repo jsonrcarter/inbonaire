@@ -4,6 +4,22 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 const CONSENT_KEY = "inbonaire_cookie_consent_v2";
 
+// EU/EEA language prefixes that trigger GDPR cookie consent requirements.
+// https://en.wikipedia.org/wiki/European_Economic_Area#Member_states
+const EU_EEA_PREFIXES = new Set([
+  "bg", "cs", "da", "de", "el", "en-gb", "et", "fi", "fr", "ga", "hr",
+  "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "sk", "sl",
+  "sv", "is", "lb", "nb", "nn", "no",
+]);
+
+function requiresConsentBanner(): boolean {
+  if (import.meta.env.VITE_FORCE_COOKIE_CONSENT === "true") return true;
+  const lang = (navigator.language || "").toLowerCase();
+  const prefix = lang.split("-").slice(0, 2).join("-");
+  const primary = lang.split("-")[0];
+  return EU_EEA_PREFIXES.has(prefix) || EU_EEA_PREFIXES.has(primary ?? "");
+}
+
 interface ConsentChoices {
   essential: true;
   analytics: boolean;
@@ -35,6 +51,7 @@ export function CookieConsentBanner() {
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
+    if (!requiresConsentBanner()) return;
     const stored = getStoredConsent();
     if (!stored) {
       const timer = setTimeout(() => setVisible(true), 800);

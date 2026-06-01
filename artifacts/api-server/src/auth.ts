@@ -66,7 +66,14 @@ export function setupAuth(app: Express) {
   if (!sessionSecret) {
     throw new Error(
       "SESSION_SECRET environment variable is required. " +
-      "Set it to a random string of at least 64 characters."
+      "Set it to a cryptographically random string of at least 64 characters."
+    );
+  }
+  if (sessionSecret.length < 64) {
+    throw new Error(
+      `SESSION_SECRET is too short (${sessionSecret.length} chars). ` +
+      "It must be at least 64 characters. Generate one with: " +
+      "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\""
     );
   }
   const sessionSettings: session.SessionOptions = {

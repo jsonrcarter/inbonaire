@@ -83,11 +83,19 @@ test.describe("Food Order Placement Flow", () => {
         }
       }
     } else {
+      // No restaurant listings in this environment. Verify the page still rendered
+      // meaningful UI (empty state message, heading, or main content area) rather
+      // than a blank screen or crash.
       const emptyState = page
-        .getByText(/no restaurants|nothing here|coming soon|empty/i)
+        .getByText(/no restaurants|nothing here|coming soon|empty|no businesses/i)
         .or(page.getByRole("heading", { level: 2 }).first());
       const hasEmptyState = await emptyState.isVisible({ timeout: 5_000 }).catch(() => false);
-      expect(hasEmptyState || true).toBeTruthy();
+      const hasMainContent = await page
+        .locator("main, [role='main'], #root > *")
+        .first()
+        .isVisible({ timeout: 3_000 })
+        .catch(() => false);
+      expect(hasEmptyState || hasMainContent).toBeTruthy();
     }
   });
 

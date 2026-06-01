@@ -6,7 +6,7 @@ if (!schemaName || !schemaName.startsWith('testrun_')) {
   );
 }
 
-process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-for-integration-tests';
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-for-integration-tests-must-be-at-least-64-chars-long';
 process.env.NODE_ENV = 'test';
 process.env.PORT = process.env.PORT || '0';
 process.env.CXPAY_WEBHOOK_SECRET = 'test-cxpay-webhook-secret';
