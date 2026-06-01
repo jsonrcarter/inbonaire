@@ -1,0 +1,128 @@
+Template: CYBERSOURCE REST API DOCUMENTATION ==================
+
+Dear Merchant / Developer,
+
+ 
+
+## Integration Overview
+
+We recommend using the CyberSource REST API for all new integrations. As a valued partner of Visa in the Caribbean, it's essential to include Payer Authentication (3DSecure) in your transactions to comply with bank requirements. For development outside of CMS, like WordPress and Wix, we recommend checking step 3 and looking within the GitHub organization for the backend language your team is using to create or adapt to their project.
+
+ 
+
+For extra clarity the following links are VERY important to help you setup if you are lost:
+
+https://github.com/CyberSource
+
+https://developer.cybersource.com/content/dam/docs/cybs/en-us/payer-authentication/developer/all/so/payer-auth.pdf
+
+ 
+
+### Documentation and Resources:
+
+1. **CyberSource API Reference:**  
+
+   [CyberSource REST API Documentation](https://developer.cybersource.com/api-reference-assets/index.html)
+
+2. **3D Secure Implementation Guide:**  
+
+   [Payer Authentication (3DS) Manual](https://developer.cybersource.com/content/dam/docs/cybs/en-us/payer-authentication/developer/all/rest/payer-auth.pdf)
+
+3. **Sample Code and Examples:**
+
+   - [Code Samples - Authorization with PA Enrollment](https://github.com/CyberSource/.github/blob/master/profile/README.md)
+
+4. **Cybersource Sandbox Feel**
+
+    - [CyberSource Sandbox](https://developer.cybersource.com/api-reference-assets/index.html#payments)
+
+---
+
+ 
+
+## Key Implementation Steps:
+
+1. **Payer Authentication (3DSecure):**  
+
+   Ensure you integrate 3D Secure into your payment processing flow. Refer to the 3DS manual linked above for detailed steps.
+
+2. **CVV and Other Services:**  
+
+   The documentation specifies programming requirements for CVV and other necessary services. It is crucial to include these in your integration.
+
+3. **AVS Handling:**  
+
+   Address Verification System (AVS) can be challenging in the Caribbean due to international card processing. We recommend performing a BIN Lookup and ignoring AVS for non-US, Canada, or UK BINs.
+
+   - **AVS Override Documentation:**  
+
+     Refer to page 111 of the [Payer Authentication Manual](https://docs.cybersource.com/content/dam/new-documentation/documentation/en/fraud-management/payer-auth/rest/payer-auth-rest.pdf).
+
+   - **BIN Lookup Information:**  
+
+     [BIN Lookup Guide](https://developer.cybersource.com/api-reference-assets/index.html?stage=pilot#bin-lookup)
+
+ 
+
+Example Response:
+
+```json
+
+   {
+
+     "issuerInformation": {
+
+       "name": "Test Issuer Name 574",
+
+       "country": "US",
+
+       "binLength": "6"
+
+     }
+
+   }
+
+```
+
+ 
+
+4. ## Required Fields:
+
+Ensure the following fields are included in your requests:
+
+- Name
+
+- Address
+
+- City
+
+- Country
+
+- Telephone
+
+- Email
+
+For US and Canada transactions, include the state code. For other countries, use the ISO 3166-2 format if applicable.
+
+ 
+
+## Additional Information:
+
+- Always send the full address information for accurate AVS checks.
+
+- Use the latest API versions for enhanced features and security updates.
+
+- Refer to the Certification Matrix attached for further compliance requirements. (3DS Tab)
+
+ 
+
+Depending on the type of service product, we can provide a few more tips.
+
+For example, after being done with the Rest Api, you can also add “unified checkout”. But let’s deal first with REST API and then also, the requirement of “Payer Authentication” (3DSecure, which is a requirement for all banks in the Caribbean)
+
+ 
+
+We hope this helps you in your integration process.
+
+ 
+
