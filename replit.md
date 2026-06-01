@@ -115,6 +115,44 @@ All secrets are managed via Replit Secrets (environment variables). Never hardco
 > **Obtaining credentials:**
 > - CXPay: Log in to the CXPay / Cybersource Business Center at https://businesscenter.cybersource.com
 
+## Google Maps
+
+| Variable | Required | Description |
+|---|---|---|
+| `VITE_GOOGLE_MAPS_API_KEY` | No | Google Maps JavaScript API key for the map view. If absent, the map view is hidden gracefully. Obtain from Google Cloud Console → APIs & Services → Credentials. Enable the **Maps JavaScript API** and **Places API** for the key. |
+
+## Monitoring
+
+| Variable | Required | Description |
+|---|---|---|
+| `SENTRY_DSN` | Recommended (prod) | Sentry Data Source Name for error reporting. Set in Replit Secrets. Obtain from your Sentry project → Settings → Client Keys. The server and frontend both gate on this variable — app runs normally without it, but errors won't be captured. |
+
+## Email Deliverability (DKIM/SPF)
+
+Outbound emails are sent via the Gmail connector. To prevent messages from landing in spam:
+
+1. **SPF** — Add a TXT record to your sending domain's DNS:
+   ```
+   v=spf1 include:_spf.google.com ~all
+   ```
+2. **DKIM** — In Google Workspace Admin → Apps → Gmail → Authenticate email, generate a DKIM key and add the provided TXT record to your DNS.
+3. **DMARC** (optional but recommended):
+   ```
+   v=DMARC1; p=quarantine; rua=mailto:dmarc@yourdomain.com
+   ```
+
+Without SPF/DKIM, transactional emails (order confirmations, password resets) may be filtered as spam.
+
+## E2E Tests
+
+```bash
+pnpm --filter @workspace/inbonaire run test:e2e
+```
+
+Runs Playwright end-to-end tests for the top 3 revenue journeys (wallet top-up, food order, POS sale). Requires both the API server and frontend dev server to be running. Tests live in `artifacts/inbonaire/e2e/`.
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `docs/pci-scope.md` for PCI DSS scope documentation (SAQ A via Flex Microform v2)
+- See `docs/dependency-audit.md` for the dependency vulnerability audit log

@@ -264,12 +264,20 @@ setInterval(async () => {
 
 // ─── Named limiters ───────────────────────────────────────────────────────────
 
+// In non-production environments, skip rate limiting for requests originating
+// from localhost so that automated e2e tests and local development tooling are
+// never blocked by the auth limiter.
+const isLocalhostDev = (req: Request): boolean =>
+  process.env['NODE_ENV'] !== 'production' &&
+  (req.ip === '::1' || req.ip === '127.0.0.1' || req.ip === '::ffff:127.0.0.1');
+
 /** Auth endpoints: login, register, password reset, OTP resend */
 export const authLimiter = slidingWindowLimiter({
   windowMs: AUTH_WINDOW_MS,
   max:      AUTH_MAX,
   keyFn:    (req) => `auth:${req.ip ?? 'unknown'}`,
   message:  `Too many attempts. Please try again in ${Math.ceil(AUTH_WINDOW_MS / 60_000)} minutes.`,
+  skip:     isLocalhostDev,
 });
 
 /** General API: all /api routes not covered by a tighter limiter */

@@ -7,7 +7,7 @@ import { promisify } from "util";
 import { z } from "zod/v4";
 import { storage } from "./storage";
 import { db } from "./db";
-import { User as SelectUser, InsertBusinessCategory, platformConfig } from "@workspace/db";
+import { User as SelectUser, InsertBusinessCategory, platformConfig, users } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { verifyFirebaseToken } from "./firebase";
 import { logger, logSecurityEvent } from "./logger";
@@ -62,10 +62,15 @@ export async function comparePasswords(supplied: string, stored: string) {
 }
 
 export function setupAuth(app: Express) {
+  const sessionSecret = process.env.SESSION_SECRET;
+  if (!sessionSecret) {
+    throw new Error(
+      "SESSION_SECRET environment variable is required. " +
+      "Set it to a random string of at least 64 characters."
+    );
+  }
   const sessionSettings: session.SessionOptions = {
-    secret: (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) 
-      ? (() => { throw new Error("SESSION_SECRET must be set in production"); })()
-      : (process.env.SESSION_SECRET || "inbonaire-local-marketplace-secret-2024-secure-key"),
+    secret: sessionSecret,
     resave: true, // Changed to true to save session on each request
     saveUninitialized: false,
     rolling: true, // Reset maxAge on every response
@@ -425,6 +430,24 @@ export function setupAuth(app: Express) {
       return next(error);
     }
   });
+
+  // ── DEV-ONLY: force-verify an email address ──────────────────────────────
+  // This endpoint is only available in non-production environments. It allows
+  // end-to-end test suites to skip email verification for test accounts.
+  if (process.env.NODE_ENV !== 'production') {
+    app.post("/api/_dev/verify-email", async (req, res) => {
+      const { email } = req.body;
+      if (!email || typeof email !== 'string') {
+        return res.status(400).json({ message: 'email is required' });
+      }
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      await db.update(users).set({ emailVerified: true }).where(eq(users.id, user.id));
+      return res.json({ ok: true });
+    });
+  }
 
   app.post("/api/login", (req, res, next) => {
     const parseResult = loginSchema.safeParse(req.body);

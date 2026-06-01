@@ -133,9 +133,29 @@ process.on("unhandledRejection", (reason) => {
   startBookingReminderJobs();
   startSupportEscalationJobs();
 
-  // ── Startup service checklist ─────────────────────────────────────────────
-  // Emit one log line per optional service so operators can see at a glance
-  // what is active vs unconfigured without waiting for the first request.
+  // ── Production-only guardrails ─────────────────────────────────────────────
+  if (process.env["NODE_ENV"] === "production") {
+    if (process.env["FOUNDER_TEMP_PASSWORD"]) {
+      logger.warn(
+        "[startup] SECURITY WARNING: FOUNDER_TEMP_PASSWORD is still set in production. " +
+        "Once founders have signed in and changed their passwords, remove this environment " +
+        "variable from your Replit Secrets to eliminate the credential from the environment."
+      );
+    }
+    if (!process.env["CXPAY_WEBHOOK_SECRET"]) {
+      logger.warn(
+        "[startup] SECURITY WARNING: CXPAY_WEBHOOK_SECRET is not set. " +
+        "Inbound CXPay webhook requests cannot be verified and will be rejected. " +
+        "Set CXPAY_WEBHOOK_SECRET in your Replit Secrets."
+      );
+    }
+    if (!process.env["SENTRY_DSN"]) {
+      logger.warn(
+        "[startup] SENTRY_DSN is not set in production — errors will not be reported to Sentry."
+      );
+    }
+  }
+
   const hasCxpay = !!(process.env["CXPAY_MERCHANT_ID"] && process.env["CXPAY_REST_KEY_ID"] && process.env["CXPAY_REST_SHARED_SECRET"]) || !!process.env["CXPAY_API_KEY"];
 
   const serviceChecklist = {
