@@ -9,7 +9,7 @@ modules = ["nodejs-24", "python-3.11", "postgresql-16"]
   env = { "CI" = "true" }
 
   [workflows]
-  runButton = "Project"
+runButton = "Project"
 
   [agent]
   stack = "PNPM_WORKSPACE"
@@ -34,6 +34,10 @@ externalPort = 3001
 [[ports]]
 localPort = 20427
 externalPort = 3000
+
+[[ports]]
+localPort = 22442
+externalPort = 3002
 
   [nix]
   channel = "stable-25_05"
