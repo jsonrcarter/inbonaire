@@ -723,7 +723,7 @@ export async function createCharge(rawAmount: number, token: string, description
 
   return {
     configured: false,
-    message: 'Card payments being set up. Please try Local Bank or contact support.'
+    message: 'Card payments are being set up. Please contact support.'
   };
 }
 
@@ -779,7 +779,7 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
 
   return {
     configured: false,
-    message: 'Card payments being set up. Please try Local Bank or contact support.'
+    message: 'Card payments are being set up. Please contact support.'
   };
 }
 
@@ -847,7 +847,7 @@ export async function chargeVault(vaultId: string, rawAmount: number, descriptio
 
   return {
     configured: false,
-    message: 'Card payments being set up. Please try Local Bank or contact support.'
+    message: 'Card payments are being set up. Please contact support.'
   };
 }
 

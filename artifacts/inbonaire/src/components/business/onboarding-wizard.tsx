@@ -644,15 +644,6 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                     badge: "Ready",
                     badgeColor: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
                   },
-                  {
-                    icon: Landmark,
-                    title: "Sentoo (Local Bank Transfer)",
-                    desc: "Let customers pay from their BES bank account via QR. Contact inBonaire to enable this.",
-                    color: "text-purple-600",
-                    bg: "bg-purple-50 dark:bg-purple-900/20",
-                    badge: "Contact us",
-                    badgeColor: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-                  },
                 ].map(({ icon: Icon, title, desc, color, bg, badge, badgeColor }) => (
                   <div key={title} className={`flex gap-4 p-4 rounded-xl border ${bg}`}>
                     <div className="w-10 h-10 rounded-lg bg-white/70 dark:bg-black/20 flex items-center justify-center shrink-0">

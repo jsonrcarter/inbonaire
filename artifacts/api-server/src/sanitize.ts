@@ -37,7 +37,6 @@ function sanitizeDeep(obj: Record<string, any>): Record<string, any> {
 
 const SKIP_PATHS = [
   '/api/firestore',
-  '/api/sentoo/webhook',
   '/api/login',
   '/api/register',
   '/api/forgot-password',

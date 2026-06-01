@@ -106,12 +106,6 @@ vi.mock('../cxpayClient', () => ({
   verifyCxpayWebhookSignature: () => false,
 }));
 
-vi.mock('../sentooClient', () => ({
-  createTransaction: vi.fn().mockResolvedValue({ success: false }),
-  getTransactionStatus: vi.fn().mockResolvedValue({ status: 'PENDING' }),
-  verifyWebhookSignature: () => false,
-}));
-
 import { storage } from '../storage.js';
 import { db } from '../db.js';
 import { bookings, floorPlanTables, businessStaff, businesses } from '@workspace/db';

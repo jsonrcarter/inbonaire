@@ -266,8 +266,7 @@ inBonaire uses cookies and similar technologies (such as local storage) to provi
 • Third-Party Cookies: Some features rely on third-party services that may set their own cookies:
   - Firebase / Google: Authentication (Sign in with Google) and real-time data sync
   - Google Maps: Map views and location-based discovery
-  - CXPay / Cybersource: Secure payment tokenisation (no full card data stored by us)
-  - Sentoo: Local bank payment processing`
+  - CXPay / Cybersource: Secure payment tokenisation (no full card data stored by us)`
     },
     {
       number: "3",
@@ -301,7 +300,7 @@ Firebase services are governed by Google's Privacy Policy (https://policies.goog
     {
       number: "6",
       title: "Payment Processors",
-      content: `When you make a payment, our payment processors (CXPay / Cybersource and Sentoo) use cookies and secure tokens to:
+      content: `When you make a payment, our payment processor (CXPay / Cybersource) uses cookies and secure tokens to:
 • Tokenise your card details (so we never store your full card number)
 • Detect and prevent fraudulent transactions
 • Maintain session continuity during the checkout flow
@@ -495,8 +494,7 @@ inBonaire gebruikt cookies en soortgelijke technologieën (zoals lokale opslag) 
 • Cookies van derden: Sommige functies maken gebruik van diensten van derden:
   - Firebase / Google: Authenticatie en realtime datasynchronisatie
   - Google Maps: Kaartweergaven en locatiegebaseerde ontdekking
-  - CXPay / Cybersource: Veilige betalingstokenisatie
-  - Sentoo: Lokale bankbetalingsverwerking` },
+  - CXPay / Cybersource: Veilige betalingstokenisatie` },
     { number: "3", title: "Hoe lang blijven cookies bewaard?", content: `• Sessiecookies: Verwijderd wanneer u uw browser of de app sluit
 • Voorkeurscookies: Tot 12 maanden
 • Analysecookies: Tot 12 maanden
@@ -514,7 +512,7 @@ inBonaire gebruikt cookies en soortgelijke technologieën (zoals lokale opslag) 
 • Cloudopslag voor afbeeldingen en media
 
 Firebase-diensten worden beheerst door het Privacybeleid van Google en de Servicevoorwaarden van Google. Google kan gegevens verwerken buiten de Europese Economische Ruimte; er zijn passende waarborgen (Standaardcontractbepalingen) van kracht.` },
-    { number: "6", title: "Betalingsverwerkers", content: `Wanneer u een betaling doet, gebruiken onze betalingsverwerkers (CXPay / Cybersource en Sentoo) cookies en beveiligde tokens om:
+    { number: "6", title: "Betalingsverwerkers", content: `Wanneer u een betaling doet, gebruikt onze betalingsverwerker (CXPay / Cybersource) cookies en beveiligde tokens om:
 • Uw kaartgegevens te tokeniseren (wij slaan nooit uw volledige kaartnummer op)
 • Frauduleuze transacties te detecteren en te voorkomen
 • Sessiecontinuïteit tijdens het afrekenproces te handhaven
@@ -695,8 +693,7 @@ inBonaire usa cookies y tecnologías similares (como el almacenamiento local) pa
 • Cookies de Terceros:
   - Firebase / Google: Autenticación y sincronización de datos en tiempo real
   - Google Maps: Vistas de mapa y descubrimiento basado en ubicación
-  - CXPay / Cybersource: Tokenización segura de pagos
-  - Sentoo: Procesamiento de pagos bancarios locales` },
+  - CXPay / Cybersource: Tokenización segura de pagos` },
     { number: "3", title: "¿Cuánto Duran las Cookies?", content: `• Cookies de sesión: Eliminadas al cerrar el navegador o la aplicación
 • Cookies de preferencias: Hasta 12 meses
 • Cookies analíticas: Hasta 12 meses
@@ -714,7 +711,7 @@ inBonaire usa cookies y tecnologías similares (como el almacenamiento local) pa
 • Almacenamiento en la nube de imágenes y medios
 
 Los servicios de Firebase se rigen por la Política de Privacidad de Google. Google puede procesar datos fuera del EEE; se aplican salvaguardias adecuadas (Cláusulas Contractuales Estándar).` },
-    { number: "6", title: "Procesadores de Pago", content: `Cuando realiza un pago, nuestros procesadores (CXPay / Cybersource y Sentoo) usan cookies y tokens seguros para:
+    { number: "6", title: "Procesadores de Pago", content: `Cuando realiza un pago, nuestro procesador (CXPay / Cybersource) usa cookies y tokens seguros para:
 • Tokenizar sus datos de tarjeta (nunca almacenamos su número completo)
 • Detectar y prevenir transacciones fraudulentas
 • Mantener la continuidad de sesión durante el pago
@@ -895,8 +892,7 @@ inBonaire ta usá cookienan i teknolohíanan similar (manera almacenamentu lokal
 • Cookienan di Tèrs Parti:
   - Firebase / Google: Autentifikashon i sinkronisashon di dato
   - Google Maps: Vista di mapa i deskubrimentu basá riba lokashon
-  - CXPay / Cybersource: Tokenisashon sigur di pago
-  - Sentoo: Prosamientu di pago di banko lokal` },
+  - CXPay / Cybersource: Tokenisashon sigur di pago` },
     { number: "3", title: "Kuantu Tempu Cookienan ta Duran?", content: `• Cookienan di seshon: Ta wordu bòrá ora bo ta sèrá e navegador of e aplikashon
 • Cookienan di preferensia: Hasta 12 luna
 • Cookienan analítiko: Hasta 12 luna
@@ -914,7 +910,7 @@ inBonaire ta usá cookienan i teknolohíanan similar (manera almacenamentu lokal
 • Almacenamentu na nube di imagennan i media
 
 Servisionan di Firebase ta gobernábel dor di Política di Privasia di Google. Google por prosesá dato afuera di e EEE; medidanan apropiá (Cláusulanan Kontraktuánan Estándar) ta na vigor.` },
-    { number: "6", title: "Prosesamientonan di Pago", content: `Ora bo ta hasi un pago, nos prosesamientonan (CXPay / Cybersource i Sentoo) ta usá cookienan i tokennan sigur pa:
+    { number: "6", title: "Prosesamientonan di Pago", content: `Ora bo ta hasi un pago, nos prosamientu (CXPay / Cybersource) ta usá cookienan i tokennan sigur pa:
 • Tokenisá bo datonan di tarha (nos nunka ta almacená bo número kompleto di tarha)
 • Detektá i prebiní transakshonnan fraudulentonan
 • Mantené kontinuidad di seshon durante e pago
@@ -1095,8 +1091,7 @@ inBonaire 使用 Cookie 及类似技术（如本地存储）提供功能完善�
 • 第三方 Cookie：
   - Firebase / Google：用户认证及实时数据同步
   - Google Maps：地图视图及基于位置的发现
-  - CXPay / Cybersource：安全支付令牌化
-  - Sentoo：本地银行支付处理` },
+  - CXPay / Cybersource：安全支付令牌化` },
     { number: "3", title: "Cookie 保存多久？", content: `• 会话 Cookie：关闭浏览器或应用时删除
 • 偏好 Cookie：最长12个月
 • 分析 Cookie：最长12个月
@@ -1114,7 +1109,7 @@ inBonaire 使用 Cookie 及类似技术（如本地存储）提供功能完善�
 • 图片和媒体的云端存储
 
 Firebase 服务受 Google 隐私政策和服务条款约束。Google 可能在欧洲经济区以外处理数据；已采取适当的保障措施（标准合同条款）。` },
-    { number: "6", title: "支付处理商", content: `当您付款时，我们的支付处理商（CXPay / Cybersource 和 Sentoo）使用 Cookie 和安全令牌来：
+    { number: "6", title: "支付处理商", content: `当您付款时，我们的支付处理商（CXPay / Cybersource）使用 Cookie 和安全令牌来：
 • 对您的卡片信息进行令牌化（我们从不存储您的完整卡号）
 • 检测并防止欺诈性交易
 • 在结账流程中保持会话连续性

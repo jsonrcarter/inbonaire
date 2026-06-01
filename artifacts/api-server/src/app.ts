@@ -26,7 +26,7 @@ app.use(
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
-            connectSrc: ["'self'", "https://*.firebaseio.com", "https://*.googleapis.com", "https://firestore.googleapis.com", "https://api.cybersource.com", "https://cxpay.transactiongateway.com", "https://api.sentoo.io", "https://api.openai.com", "wss:", "ws:"],
+            connectSrc: ["'self'", "https://*.firebaseio.com", "https://*.googleapis.com", "https://firestore.googleapis.com", "https://api.cybersource.com", "https://cxpay.transactiongateway.com", "https://api.openai.com", "wss:", "ws:"],
             frameSrc: ["'self'", "https://*.firebaseapp.com"],
             objectSrc: ["'none'"],
             mediaSrc: ["'self'", "blob:", "https:"],
@@ -105,12 +105,11 @@ app.use("/api/wallet/transfer",       paymentLimiter);
 app.use("/api/wallet/charge",         paymentLimiter);
 app.use("/api/wallet/auto-topup",     paymentLimiter);
 app.use("/api/payments",              paymentLimiter);
-app.use("/api/webhooks",              paymentLimiter); // Sentoo + CXPay webhooks
+app.use("/api/webhooks",              paymentLimiter); // CXPay webhooks
 app.post("/api/orders",                              paymentLimiter);
 app.post("/api/orders/:id/request-refund",           paymentLimiter);
 app.post("/api/orders/:orderId/payment-intent",      paymentLimiter);
 app.post("/api/orders/:orderId/confirm-payment",     paymentLimiter);
-app.post("/api/orders/:orderId/confirm-bank-payment",paymentLimiter);
 app.post("/api/qr-payments/pay",                     paymentLimiter);
 
 // ── File & image upload endpoints (20 req / min, keyed by user ID when authed) ─
@@ -124,7 +123,7 @@ app.use(
   express.json({
     limit: "50mb",
     verify: (req: any, _res, buf) => {
-      if (req.url === "/api/webhooks/sentoo" || req.url === "/api/webhooks/cxpay") {
+      if (req.url === "/api/webhooks/cxpay") {
         req.rawBody = buf.toString("utf8");
       }
     },

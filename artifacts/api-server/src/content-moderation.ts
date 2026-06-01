@@ -165,7 +165,6 @@ function extractStrings(obj: any, depth = 0): string[] {
 
 const MODERATION_SKIP_PATHS = [
   '/api/firestore',
-  '/api/sentoo/webhook',
   '/api/webhooks',
   '/api/login',
   '/api/register',

@@ -65,11 +65,9 @@ import {
   DollarSign,
   Home,
   Loader2,
-  QrCode,
   ShoppingBag,
   WifiOff
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -160,9 +158,9 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [activeSection, setActiveSection] = useState<"services" | "bookings" | "shop">("services");
   const [showCheckout, setShowCheckout] = useState(false);
-  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "cardWaiting" | "sentooWaiting" | "receipt">("cart");
+  const [checkoutView, setCheckoutView] = useState<"cart" | "payment" | "cardWaiting" | "receipt">("cart");
   const [showPromoInput, setShowPromoInput] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
   const [promoCode, setPromoCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
@@ -210,8 +208,6 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [appointmentDate, setAppointmentDate] = useState("");
   const [appointmentTime, setAppointmentTime] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
-  const [sentooRef, setSentooRef] = useState<string>(() => `pos-${Date.now()}`);
-  const [sentooVerifyStatus, setSentooVerifyStatus] = useState<'idle' | 'checking' | 'verified' | 'pending'>('idle');
   const [cardConfirmed, setCardConfirmed] = useState(false);
   const cashDrawer = useCashDrawer();
   const [lastReceiptSnapshot, setLastReceiptSnapshot] = useState<{ items: { name: string; quantity: number; price: number }[]; subtotal: number; tax: number; total: number; paymentMethod: string; amountReceived?: number; change?: number; customerName?: string } | null>(null);
@@ -290,46 +286,25 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       };
       setLastReceiptSnapshot(cartSnapshot);
 
-      if (order.paymentMethod === 'bank') {
-        const stableRef = `${order.id}-${Date.now()}`;
-        try {
-          await apiRequest("PATCH", `/api/orders/${order.id}`, {
-            specialInstructions: JSON.stringify({ sentooRef: stableRef })
-          });
-        } catch {
-          toast({ title: "Warning", description: "Could not persist payment reference — retrying checkout", variant: "destructive" });
-          return;
-        }
-        setSentooRef(stableRef);
-        setSentooVerifyStatus('idle');
-        setCheckoutView('sentooWaiting');
-        toast({ title: "QR ready", description: "Waiting for Sentoo/bank payment" });
-      } else {
-        setShowCheckout(false);
-        setCheckoutView("receipt");
-        const hadInventoryItems = cart.some((item) => item.isInventoryItem);
-        if (hadInventoryItems) {
-          queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
-        }
-        setCart([]);
-        setAmountReceived("");
-        resetCustomerForm();
-        queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
-        queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
-        toast({ title: "Service booked successfully!" });
+      setShowCheckout(false);
+      setCheckoutView("receipt");
+      const hadInventoryItems = cart.some((item) => item.isInventoryItem);
+      if (hadInventoryItems) {
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
       }
+      setCart([]);
+      setAmountReceived("");
+      resetCustomerForm();
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
+      toast({ title: "Service booked successfully!" });
     },
     onError: () => {
       toast({ title: "Failed to process booking", variant: "destructive" });
     }
   });
 
-  React.useEffect(() => {
-    if (checkoutView !== 'sentooWaiting' || sentooVerifyStatus === 'verified') return;
-    const interval = setInterval(verifySentooPayment, 6000);
-    return () => clearInterval(interval);
-  }, [checkoutView, sentooVerifyStatus]);
 
   const updateBookingStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => {
@@ -459,44 +434,11 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       }
       return;
     }
-    setSentooRef(`pos-${Date.now()}`);
-    setSentooVerifyStatus('idle');
     setCardConfirmed(false);
     setShowCheckout(true);
     setCheckoutView("payment");
   };
 
-  const verifySentooPayment = async () => {
-    setSentooVerifyStatus('checking');
-    try {
-      const res = await fetch(`/api/payments/sentoo/pos-status?ref=${encodeURIComponent(sentooRef)}&businessId=${business?.id}`);
-      if (!res.ok) { setSentooVerifyStatus('pending'); return; }
-      const data = await res.json();
-      if (data.status === 'verified') {
-        // Confirm server-side BEFORE marking UI as verified
-        if (lastOrder?.id) {
-          try {
-            const confirmRes = await apiRequest("POST", `/api/orders/${lastOrder.id}/confirm-bank-payment`, { sentooRef });
-            if (!confirmRes.ok) {
-              const err = await confirmRes.json().catch(() => ({}));
-              toast({ title: "Payment not confirmed", description: err.error || "Server could not confirm payment", variant: "destructive" });
-              setSentooVerifyStatus('pending');
-              return;
-            }
-          } catch {
-            toast({ title: "Connection error", description: "Could not reach server to confirm payment", variant: "destructive" });
-            setSentooVerifyStatus('pending');
-            return;
-          }
-        }
-        setSentooVerifyStatus('verified');
-      } else {
-        setSentooVerifyStatus('pending');
-      }
-    } catch {
-      setSentooVerifyStatus('pending');
-    }
-  };
 
   const customerWalletBalance = selectedCustomer?.walletBalance ?? null;
 
@@ -543,9 +485,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       customerAddress: cart.some(item => item.isMobile) ? customerAddress : null,
       appointmentDate: appointmentDate || null,
       appointmentTime: appointmentTime || null,
-      status: paymentMethod === 'bank' ? 'CONFIRMED' : cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED',
+      status: cart.every(item => item.isInventoryItem) ? 'COMPLETED' : 'CONFIRMED',
       locationId: business?.locationId || null,
-      ...(paymentMethod === 'bank' ? { specialInstructions: JSON.stringify({ sentooRef }) } : {}),
     };
 
     if (!isOnline) {
@@ -1041,11 +982,6 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       <CreditCard className="h-4 w-4" />
                       Card Terminal
                     </CardTitle>
-                  ) : checkoutView === "sentooWaiting" ? (
-                    <CardTitle className="flex items-center gap-2 text-base text-amber-600">
-                      <QrCode className="h-4 w-4" />
-                      Waiting for Payment
-                    </CardTitle>
                   ) : (
                     <CardTitle className="flex items-center gap-2 text-base text-green-600">
                       <CheckCircle className="h-4 w-4" />
@@ -1096,66 +1032,6 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       ) : (
                         <><CheckCircle className="h-5 w-5 mr-2" />Approved</>
                       )}
-                    </Button>
-                  </div>
-                </CardContent>
-              ) : checkoutView === "sentooWaiting" ? (
-                <CardContent className="flex-1 flex flex-col">
-                  <div className="flex-1 space-y-4">
-                    <div className="text-center space-y-1">
-                      <p className="font-semibold">Waiting for Bank/Sentoo Payment</p>
-                      <p className="text-xs text-muted-foreground">Order #{lastOrder?.id} · ${lastOrder?.totalAmount}</p>
-                    </div>
-                    <div className="flex flex-col items-center gap-3 p-4 bg-muted/30 rounded-lg border border-dashed">
-                      <div className="w-40 h-40 bg-white p-2 rounded-lg shadow-sm">
-                        <QRCodeSVG value={`sentoo://pay?amount=${lastOrder?.totalAmount || total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${sentooRef}`} size={144} level="H" includeMargin />
-                      </div>
-                      <p className="text-xs text-muted-foreground">Scan via Sentoo or bank app</p>
-                      <p className="font-mono text-xs text-muted-foreground">Ref: {sentooRef}</p>
-                      {sentooVerifyStatus === 'verified' ? (
-                        <div className="flex items-center gap-2 text-green-600 font-medium text-sm">
-                          <CheckCircle className="h-4 w-4" />
-                          Payment confirmed!
-                        </div>
-                      ) : sentooVerifyStatus === 'checking' ? (
-                        <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Checking payment status...
-                        </div>
-                      ) : sentooVerifyStatus === 'pending' ? (
-                        <p className="text-xs text-amber-600">Not yet received. Auto-checking every 6 s…</p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">Auto-checking every 6 s…</p>
-                      )}
-                      <Button variant="outline" size="sm" className="w-full" disabled={sentooVerifyStatus === 'checking'} onClick={verifySentooPayment}>
-                        {sentooVerifyStatus === 'checking' ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Checking…</> : <><QrCode className="h-3 w-3 mr-2" />Check Now</>}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-2 pt-3 border-t mt-3">
-                    <Button
-                      className="w-full"
-                      disabled={sentooVerifyStatus !== 'verified'}
-                      onClick={async () => {
-                        const result = await openCashDrawer();
-                        if (result.success) toast({ title: 'Cash drawer opened' });
-                        else if (!result.success) toast({ title: 'Drawer error', description: result.error || 'Could not open drawer', variant: 'destructive' });
-                        setShowCheckout(false);
-                        setCheckoutView('receipt');
-                        const hadInventoryItems = cart.some((item) => item.isInventoryItem);
-                        if (hadInventoryItems) {
-                          queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory', 'sellable'] });
-                          queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'inventory'] });
-                        }
-                        queryClient.invalidateQueries({ queryKey: ['/api/business/orders', business?.id] });
-                        queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${business?.id}`] });
-                        setAmountReceived("");
-                        resetCustomerForm();
-                        setCart([]);
-                        toast({ title: "Service booked — payment confirmed!" });
-                      }}
-                    >
-                      {sentooVerifyStatus === 'verified' ? <><CheckCircle className="h-4 w-4 mr-2" />Complete Booking</> : 'Waiting for payment…'}
                     </Button>
                   </div>
                 </CardContent>
@@ -1227,7 +1103,6 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                             { value: "cash" as const, label: t('pos.cash', 'Cash'), icon: <Banknote className="h-4 w-4" /> },
                             { value: "card" as const, label: t('pos.card', 'Card'), icon: <CreditCard className="h-4 w-4" /> },
                             { value: "wallet" as const, label: "inWallet", icon: <Wallet className="h-4 w-4" /> },
-                            { value: "bank" as const, label: t('pos.localBank', 'Bank Transfer'), icon: <QrCode className="h-4 w-4" /> },
                           ]).map(method => {
                             const isWalletNoCustomer = method.value === 'wallet' && !selectedCustomer;
                             return (
@@ -1279,35 +1154,6 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                           )}
                         </div>
                       )}
-                      {paymentMethod === "bank" && (
-                        <div className="flex flex-col items-center p-4 bg-muted/30 rounded-lg border border-dashed gap-3">
-                          <div className="w-32 h-32 bg-white p-1 rounded-lg shadow-sm flex items-center justify-center">
-                            <QRCodeSVG value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${sentooRef}`} size={120} level="H" includeMargin={true} />
-                          </div>
-                          <p className="text-xs text-muted-foreground">Scan to pay via Sentoo / bank transfer</p>
-                          <p className="font-semibold">${total.toFixed(2)}</p>
-                          <p className="text-xs text-muted-foreground font-mono">Ref: {sentooRef}</p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="w-full"
-                            disabled={sentooVerifyStatus === 'checking'}
-                            onClick={verifySentooPayment}
-                          >
-                            {sentooVerifyStatus === 'checking' ? (
-                              <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Checking...</>
-                            ) : sentooVerifyStatus === 'verified' ? (
-                              <><CheckCircle className="h-3 w-3 mr-2 text-green-600" />Payment Verified</>
-                            ) : sentooVerifyStatus === 'pending' ? (
-                              <><QrCode className="h-3 w-3 mr-2 text-amber-500" />Not yet received — check again</>
-                            ) : (
-                              <><QrCode className="h-3 w-3 mr-2" />Verify Payment</>
-                            )}
-                          </Button>
-                        </div>
-                      )}
-
                       <div className="space-y-3 pt-2">
                         <Label className="text-sm font-medium">{t('pos.addTip', 'Add Tip')}</Label>
                         <div className="grid grid-cols-4 gap-2">

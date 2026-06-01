@@ -71,8 +71,7 @@ export function WalletIntegration({
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
-  const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
-  const [isWaitingForBank, setIsWaitingForBank] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<'card' | null>(null);
   const [activeWalletTab, setActiveWalletTab] = useState('overview');
   
   // Quick top-up amounts
@@ -116,27 +115,6 @@ export function WalletIntegration({
     onError: (error: Error) => {
       toast({
         title: "Top-Up Failed",
-        description: getUserFriendlyErrorMessage(error),
-        variant: "destructive"
-      });
-    }
-  });
-
-  // Bank top-up mutation
-  const bankTopUpMutation = useMutation({
-    mutationFn: async (amount: number) => {
-      const response = await apiRequest('POST', '/api/wallet/top-up/bank', { amount });
-      return response.json();
-    },
-    onSuccess: (data) => {
-      if (data.paymentUrl) {
-        setIsWaitingForBank(true);
-        window.location.href = data.paymentUrl;
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Bank Top-Up Failed",
         description: getUserFriendlyErrorMessage(error),
         variant: "destructive"
       });
@@ -235,12 +213,8 @@ export function WalletIntegration({
       return;
     }
 
-    if (user?.preferredPaymentMethod) {
-      if (user.preferredPaymentMethod === 'card') {
-        cardTopUpMutation.mutate({ amount, paymentToken: 'saved', saveCard: false });
-      } else {
-        bankTopUpMutation.mutate(amount);
-      }
+    if (user?.preferredPaymentMethod === 'card') {
+      cardTopUpMutation.mutate({ amount, paymentToken: 'saved', saveCard: false });
     } else {
       setTopUpStep('method');
     }
@@ -468,15 +442,7 @@ export function WalletIntegration({
                 )}
               </CardHeader>
               <CardContent className="space-y-4">
-                {isWaitingForBank ? (
-                  <div className="flex flex-col items-center justify-center py-8 space-y-4">
-                    <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                    <div className="text-center">
-                      <h3 className="font-semibold text-lg">Waiting for bank confirmation...</h3>
-                      <p className="text-sm text-muted-foreground">Please complete the payment in your banking app.</p>
-                    </div>
-                  </div>
-                ) : topUpStep === 'amount' ? (
+                {topUpStep === 'amount' ? (
                   <>
                     {/* Quick Amount Selection */}
                     <div>
@@ -521,13 +487,11 @@ export function WalletIntegration({
                       />
                     </div>
 
-                    {user?.preferredPaymentMethod && (
+                    {user?.preferredPaymentMethod === 'card' && (
                       <div className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          {user.preferredPaymentMethod === 'card' ? <CreditCard className="w-4 h-4" /> : <Landmark className="w-4 h-4" />}
-                          <span className="text-sm font-medium">
-                            {user.preferredPaymentMethod === 'card' ? 'Saved Card' : 'Local Bank'}
-                          </span>
+                          <CreditCard className="w-4 h-4" />
+                          <span className="text-sm font-medium">Saved Card</span>
                           <CheckCircle className="w-3 h-3 text-primary" />
                         </div>
                         <Button variant="link" size="sm" onClick={() => setTopUpStep('method')} className="h-auto p-0 text-xs">
@@ -539,13 +503,13 @@ export function WalletIntegration({
                     <Button 
                       className="w-full" 
                       onClick={handleTopUp}
-                      disabled={cardTopUpMutation.isPending || bankTopUpMutation.isPending || (!selectedTopUpAmount && !topUpAmount)}
+                      disabled={cardTopUpMutation.isPending || (!selectedTopUpAmount && !topUpAmount)}
                     >
-                      {cardTopUpMutation.isPending || bankTopUpMutation.isPending ? (
+                      {cardTopUpMutation.isPending ? (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                       ) : null}
-                      {user?.preferredPaymentMethod 
-                        ? `Top Up ${formatCurrency(selectedTopUpAmount || parseFloat(topUpAmount) || 0)} by ${user.preferredPaymentMethod === 'card' ? 'Card' : 'Local Bank'}`
+                      {user?.preferredPaymentMethod === 'card'
+                        ? `Top Up ${formatCurrency(selectedTopUpAmount || parseFloat(topUpAmount) || 0)} by Card`
                         : "Next"}
                     </Button>
                   </>
@@ -561,20 +525,6 @@ export function WalletIntegration({
                           <CreditCard className="w-6 h-6" />
                           <span className="font-semibold">Pay by Card</span>
                         </Button>
-                        <Button
-                          variant="outline"
-                          className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
-                          onClick={() => {
-                            setSelectedMethod('bank');
-                            bankTopUpMutation.mutate(selectedTopUpAmount || parseFloat(topUpAmount));
-                          }}
-                        >
-                          <Landmark className="w-6 h-6" />
-                          <span className="font-semibold">Pay by Local Bank</span>
-                        </Button>
-                        <p className="text-[10px] text-center text-muted-foreground mt-2">
-                          Your choice is saved for future top-ups. You can change it anytime.
-                        </p>
                       </div>
                     ) : selectedMethod === 'card' ? (
                       <CardPaymentForm 

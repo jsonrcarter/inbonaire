@@ -112,19 +112,8 @@ All secrets are managed via Replit Secrets (environment variables). Never hardco
 | `CXPAY_NMI_URL` | No | Override NMI endpoint (default: `https://cxpay.transactiongateway.com/api/transact.php`) |
 | `CXPAY_WEBHOOK_SECRET` | Yes | HMAC-SHA256 secret for verifying inbound CXPay webhooks — set in CXPay merchant portal |
 
-### Sentoo (Local Bank / BES Islands)
-| Variable | Required | Description |
-|---|---|---|
-| `SENTOO_MERCHANT_KEY` | Yes | Bearer token from Sentoo merchant dashboard |
-| `SENTOO_MERCHANT_ID` | Yes | Merchant ID from Sentoo dashboard |
-| `SENTOO_CALLBACK_URL` | Yes | Your app's return URL after payment (e.g. `https://yourdomain.com/payment/bank-return`) |
-| `SENTOO_WEBHOOK_SECRET` | Yes | HMAC-SHA256 secret for verifying inbound Sentoo webhooks — set in Sentoo dashboard |
-| `SENTOO_API_SECRET` | No | HMAC signing key for outgoing Sentoo API requests (optional request signing) |
-| `SENTOO_BASE_URL` | No | Override Sentoo API base URL (default: `https://api.sentoo.io`; set to sandbox URL for testing) |
-
 > **Obtaining credentials:**
 > - CXPay: Log in to the CXPay / Cybersource Business Center at https://businesscenter.cybersource.com
-> - Sentoo: Log in to your Sentoo merchant portal and navigate to API Settings
 
 ## Pointers
 

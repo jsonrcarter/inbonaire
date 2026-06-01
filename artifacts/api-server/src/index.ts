@@ -137,14 +137,12 @@ process.on("unhandledRejection", (reason) => {
   // Emit one log line per optional service so operators can see at a glance
   // what is active vs unconfigured without waiting for the first request.
   const hasCxpay = !!(process.env["CXPAY_MERCHANT_ID"] && process.env["CXPAY_REST_KEY_ID"] && process.env["CXPAY_REST_SHARED_SECRET"]) || !!process.env["CXPAY_API_KEY"];
-  const hasSentoo = !!(process.env["SENTOO_MERCHANT_KEY"] && process.env["SENTOO_MERCHANT_ID"]);
 
   const serviceChecklist = {
     sentry:   isSentryConfigured()         ? "active"       : "unconfigured",
     firebase: isFirebaseStorageAvailable()  ? "active"       : "unconfigured",
     webPush:  isVapidConfigured()           ? "active"       : "unconfigured",
     cxpay:    hasCxpay                      ? "active"       : "unconfigured",
-    sentoo:   hasSentoo                     ? "active"       : "unconfigured",
   } as const;
 
   logger.info("[startup] Service checklist", serviceChecklist);
@@ -161,10 +159,6 @@ process.on("unhandledRejection", (reason) => {
   if (serviceChecklist.cxpay === "unconfigured") {
     logger.warn("[startup] CXPay not configured — card payments are unavailable. Set CXPAY_MERCHANT_ID + CXPAY_REST_KEY_ID + CXPAY_REST_SHARED_SECRET to enable.");
   }
-  if (serviceChecklist.sentoo === "unconfigured") {
-    logger.warn("[startup] Sentoo not configured — local bank payments are unavailable. Set SENTOO_MERCHANT_KEY + SENTOO_MERCHANT_ID to enable.");
-  }
-
   httpServer.on("error", (error: any) => {
     if (error.code === "EADDRINUSE") {
       logger.error(`Port ${port} is already in use.`);

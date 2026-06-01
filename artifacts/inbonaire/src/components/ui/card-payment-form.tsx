@@ -406,7 +406,7 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-destructive mt-0.5" />
             <p className="text-sm text-destructive font-medium">
-              Card payments are being set up. Please use Local Bank or contact support.
+              Card payments are being set up. Please contact support.
             </p>
           </div>
         </CardContent>

@@ -1059,7 +1059,7 @@ export default function EnhancedRegistration({
                       <div className="flex-1">
                         <h4 className="font-semibold text-sm mb-1">Add a Payment Card</h4>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          Pay for orders and services with your bank card. Supports <strong>Pay by Card</strong> (Visa/Mastercard) and <strong>Pay by Local Bank</strong> (Sentoo).
+                          Pay for orders and services with your bank card. Supports <strong>Pay by Card</strong> (Visa/Mastercard).
                         </p>
                         <p className="text-xs text-primary mt-2 font-medium">Available after registration in your Wallet settings</p>
                       </div>

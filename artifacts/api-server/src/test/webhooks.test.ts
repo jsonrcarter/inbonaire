@@ -109,17 +109,7 @@ vi.mock('../cxpayClient', async (importOriginal) => {
   };
 });
 
-vi.mock('../sentooClient', async (importOriginal) => {
-  const real = await importOriginal() as Record<string, unknown>;
-  return {
-    ...real,
-    createTransaction: vi.fn().mockResolvedValue({ success: false }),
-    getTransactionStatus: vi.fn().mockResolvedValue({ status: 'PENDING' }),
-  };
-});
-
 import { verifyCxpayWebhookSignature } from '../cxpayClient.js';
-import { verifyWebhookSignature as verifySentooSignature } from '../sentooClient.js';
 import { storage } from '../storage.js';
 import { db } from '../db.js';
 import { newOrders, payments } from '@workspace/db';
@@ -177,38 +167,6 @@ describe('Webhook signature validation — pure crypto', () => {
     });
   });
 
-  describe('Sentoo HMAC-SHA256', () => {
-    const secret = 'sentoo-unit-test-secret';
-    const payload = JSON.stringify({
-      transactionId: 'snt_456',
-      status: 'Success',
-      amount: '25.00',
-    });
-
-    it('accepts a correctly signed payload', () => {
-      const sig = makeHmac(secret, payload);
-      expect(verifySentooSignature(payload, sig, secret)).toBe(true);
-    });
-
-    it('rejects a payload signed with the wrong secret', () => {
-      const sig = makeHmac('wrong-secret', payload);
-      expect(verifySentooSignature(payload, sig, secret)).toBe(false);
-    });
-
-    it('rejects a tampered payload', () => {
-      const sig = makeHmac(secret, payload);
-      const tampered = JSON.stringify({
-        transactionId: 'snt_000',
-        status: 'Success',
-        amount: '999.99',
-      });
-      expect(verifySentooSignature(tampered, sig, secret)).toBe(false);
-    });
-
-    it('rejects an empty signature string', () => {
-      expect(verifySentooSignature(payload, '', secret)).toBe(false);
-    });
-  });
 
   describe('Replay / double-charge via signature uniqueness', () => {
     it('different payloads always produce different signatures', () => {
@@ -234,7 +192,6 @@ describe('Webhook signature validation — pure crypto', () => {
 
 const testTag = `wh_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 const CXPAY_SECRET = process.env.CXPAY_WEBHOOK_SECRET ?? 'test-cxpay-webhook-secret';
-const SENTOO_SECRET = process.env.SENTOO_WEBHOOK_SECRET ?? 'test-sentoo-webhook-secret';
 
 let testApp: express.Express;
 let testUserId: number;
@@ -402,102 +359,9 @@ describe('CXPay webhook endpoint — real routes + real PostgreSQL', () => {
   });
 });
 
-// ── Sentoo webhook tests ──────────────────────────────────────────────────────
-
-describe('Sentoo webhook endpoint — real routes + real PostgreSQL', () => {
-  it('returns 503 when SENTOO_WEBHOOK_SECRET env var is not set', async () => {
-    const saved = process.env.SENTOO_WEBHOOK_SECRET;
-    delete process.env.SENTOO_WEBHOOK_SECRET;
-    try {
-      const res = await supertest(testApp).post('/api/webhooks/sentoo').send({});
-      expect(res.status).toBe(503);
-    } finally {
-      process.env.SENTOO_WEBHOOK_SECRET = saved;
-    }
-  });
-
-  it('returns 401 when x-sentoo-signature header is missing', async () => {
-    const res = await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .send({ transactionId: 'snt_no_sig', status: 'Success' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.error).toMatch(/missing signature/i);
-  });
-
-  it('returns 401 when signature is invalid', async () => {
-    const res = await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .set('x-sentoo-signature', 'tampered-sig')
-      .send({ transactionId: 'snt_bad', status: 'Success' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.error).toMatch(/invalid signature/i);
-  });
-
-  it('returns 400 when transactionId is absent from a signed payload', async () => {
-    const payloadObj = { status: 'Success' };
-    const payloadStr = JSON.stringify(payloadObj);
-    const sig = makeHmac(SENTOO_SECRET, payloadStr);
-
-    const res = await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .set('x-sentoo-signature', sig)
-      .send(payloadObj);
-
-    expect(res.status).toBe(400);
-  });
-
-  it('Success webhook updates order paymentStatus to PAID in the database', async () => {
-    const orderId = await seedPendingOrder('sentoo-paid');
-
-    const payloadObj = {
-      transactionId: `snt-${testTag}`,
-      status: 'Success',
-      orderId,
-    };
-    const payloadStr = JSON.stringify(payloadObj);
-    const sig = makeHmac(SENTOO_SECRET, payloadStr);
-
-    const res = await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .set('x-sentoo-signature', sig)
-      .send(payloadObj);
-
-    expect(res.status).toBe(200);
-
-    const [row] = await db.select().from(newOrders).where(eq(newOrders.id, orderId));
-    expect(row.paymentStatus).toBe('PAID');
-  });
-
-  it('Sentoo Success webhook is idempotent — sending it twice leaves order PAID', async () => {
-    const orderId = await seedPendingOrder('sentoo-idem');
-
-    const payloadObj = {
-      transactionId: `snt-idem-${testTag}`,
-      status: 'Success',
-      orderId,
-    };
-    const payloadStr = JSON.stringify(payloadObj);
-    const sig = makeHmac(SENTOO_SECRET, payloadStr);
-
-    await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .set('x-sentoo-signature', sig)
-      .send(payloadObj);
-
-    await supertest(testApp)
-      .post('/api/webhooks/sentoo')
-      .set('Content-Type', 'application/json')
-      .set('x-sentoo-signature', sig)
-      .send(payloadObj);
-
-    const [row] = await db.select().from(newOrders).where(eq(newOrders.id, orderId));
-    expect(row.paymentStatus).toBe('PAID');
+describe('Sentoo webhook endpoint — returns 410 (removed)', () => {
+  it('returns 410 for all requests to /api/webhooks/sentoo', async () => {
+    const res = await supertest(testApp).post('/api/webhooks/sentoo').send({});
+    expect(res.status).toBe(410);
   });
 });

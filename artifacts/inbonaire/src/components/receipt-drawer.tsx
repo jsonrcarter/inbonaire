@@ -70,7 +70,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   wallet: 'inWallet',
   card: 'Credit / Debit Card',
   cash: 'Cash',
-  sentoo: 'Sentoo Bank',
+  bank: 'Card Payment',
   split: 'Split Payment',
 };
 

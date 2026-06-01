@@ -77,13 +77,13 @@ async function runAutoTopUpJob() {
             ).catch(() => {});
           }
         } else if (user.preferredPaymentMethod === 'bank') {
-          // Cannot auto-charge bank accounts — send reminder notification instead
+          // Legacy bank preference — send reminder notification instead
           const currentBalance = parseFloat(user.walletBalance || '0');
-          logger.info(`[AutoTopUp] User ${user.id} uses Local Bank — sending low balance reminder`);
+          logger.info(`[AutoTopUp] User ${user.id} has legacy bank preference — sending low balance reminder`);
           await sendNotificationToUser(
             user.id,
             'Wallet top-up reminder',
-            `Your wallet balance is $${currentBalance.toFixed(2)}. Tap to top up via Local Bank.`,
+            `Your wallet balance is $${currentBalance.toFixed(2)}. Tap to add funds to your wallet.`,
             '/profile?tab=inwallet'
           ).catch(() => {});
         } else {

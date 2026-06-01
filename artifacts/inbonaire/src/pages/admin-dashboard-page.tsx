@@ -137,7 +137,6 @@ interface SystemHealth {
     firestore: 'ok' | 'error' | 'unconfigured';
     push: 'ok' | 'error' | 'unconfigured';
     cxpay: 'ok' | 'unconfigured';
-    sentoo: 'ok' | 'unconfigured';
   };
 }
 
@@ -149,7 +148,6 @@ interface LaunchReadiness {
     firebaseAuthDomain: 'active' | 'unconfigured';
     founderTempPassword: 'set' | 'clean';
     cxpay: 'deferred';
-    sentoo: 'deferred';
   };
 }
 
@@ -2243,14 +2241,6 @@ function SystemMonitoringTab() {
                       isDeferred: true,
                       instructions: null,
                     },
-                    {
-                      key: 'sentoo' as const,
-                      label: 'Sentoo Bank Payments',
-                      status: 'deferred' as const,
-                      isOk: false,
-                      isDeferred: true,
-                      instructions: null,
-                    },
                   ] as const
                 ).map(({ key, label, isOk, isDeferred, instructions }) => {
                   const expanded = expandedItems.has(key);
@@ -2318,7 +2308,6 @@ function SystemMonitoringTab() {
                   { key: 'firestore', label: 'Firestore' },
                   { key: 'push', label: 'Push Notifications' },
                   { key: 'cxpay', label: 'CXPay (Card)' },
-                  { key: 'sentoo', label: 'Sentoo (Bank)' },
                 ] as const
               ).map(({ key, label }) => {
                 const status = health?.services?.[key] ?? 'unconfigured';

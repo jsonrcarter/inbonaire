@@ -841,7 +841,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           </div>
 
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
                 {t('pos.cash', 'Cash')}
@@ -853,10 +853,6 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
                 {t('pos.wallet', 'Wallet')}
-              </TabsTrigger>
-              <TabsTrigger value="bank" className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                {t('pos.localBank', 'Local Bank')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
@@ -887,31 +883,6 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
               <p className="text-sm text-muted-foreground text-center py-4">
                 {t('pos.inWalletPayment', 'InWallet payment')}
               </p>
-            </TabsContent>
-            <TabsContent value="bank" className="mt-4">
-              <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="w-32 h-32 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" className="w-full h-full">
-                    <rect x="0" y="0" width="100" height="100" fill="white"/>
-                    <rect x="5" y="5" width="25" height="25" fill="black"/>
-                    <rect x="10" y="10" width="15" height="15" fill="white"/>
-                    <rect x="13" y="13" width="9" height="9" fill="black"/>
-                    <rect x="70" y="5" width="25" height="25" fill="black"/>
-                    <rect x="75" y="10" width="15" height="15" fill="white"/>
-                    <rect x="78" y="13" width="9" height="9" fill="black"/>
-                    <rect x="5" y="70" width="25" height="25" fill="black"/>
-                    <rect x="10" y="75" width="15" height="15" fill="white"/>
-                    <rect x="13" y="78" width="9" height="9" fill="black"/>
-                    <rect x="35" y="35" width="30" height="30" fill="black"/>
-                    <rect x="40" y="40" width="20" height="20" fill="white"/>
-                    <rect x="45" y="45" width="10" height="10" fill="black"/>
-                  </svg>
-                </div>
-                <p className="mt-3 text-sm text-muted-foreground text-center">
-                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
-                </p>
-                <p className="font-semibold text-lg mt-1">${total.toFixed(2)}</p>
-              </div>
             </TabsContent>
           </Tabs>
           <DialogFooter>

@@ -886,10 +886,6 @@ export function registerAdminDashboardRoutes(app: Express): void {
         !!process.env["CXPAY_API_KEY"]
       ) ? 'ok' : 'unconfigured';
 
-      const sentooStatus: 'ok' | 'unconfigured' = !!(
-        process.env["SENTOO_MERCHANT_KEY"] && process.env["SENTOO_MERCHANT_ID"]
-      ) ? 'ok' : 'unconfigured';
-
       return res.json({
         ...health,
         services: {
@@ -898,7 +894,6 @@ export function registerAdminDashboardRoutes(app: Express): void {
           firestore: firestoreStatus,
           push: pushStatus,
           cxpay: cxpayStatus,
-          sentoo: sentooStatus,
         },
       });
     } catch (error: any) {
@@ -1478,7 +1473,6 @@ export function registerAdminDashboardRoutes(app: Express): void {
         firebaseAuthDomain: firebaseProjectId ? 'active'  : 'unconfigured',
         founderTempPassword: founderTempPassword ? 'set'  : 'clean',
         cxpay:  'deferred',
-        sentoo: 'deferred',
       } as const;
 
       const launchReady =

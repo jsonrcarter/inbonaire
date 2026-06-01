@@ -298,9 +298,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
   const [showAddPaymentMethodDialog, setShowAddPaymentMethodDialog] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
   const [topUpStep, setTopUpStep] = useState<'amount' | 'method'>('amount');
-  const [selectedMethod, setSelectedMethod] = useState<'card' | 'bank' | null>(null);
-  const [isWaitingForBank, setIsWaitingForBank] = useState(false);
-  const [bankPollSeconds, setBankPollSeconds] = useState(0);
+  const [selectedMethod, setSelectedMethod] = useState<'card' | null>(null);
 
   // Payment method form state
   const [cardNumber, setCardNumber] = useState('');
@@ -438,27 +436,6 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     pending: walletBalanceData?.heldAmount ?? 0,
   };
 
-  // Bank top-up: after redirect back, invalidate queries on window focus
-  // so the balance refreshes automatically when the user returns to the tab.
-  useEffect(() => {
-    if (!isWaitingForBank) return;
-    const handleFocus = () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
-      setIsWaitingForBank(false);
-      setBankPollSeconds(0);
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') handleFocus();
-    };
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [isWaitingForBank]);
-
   // Mutation for wallet top-up by card
   const cardTopUpMutation = useMutation({
     mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean; billingAddress?: any; payerAuth?: any; binCountry?: string }) => {
@@ -487,27 +464,6 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     }
   });
 
-  // Mutation for wallet top-up by bank
-  const bankTopUpMutation = useMutation({
-    mutationFn: async (amount: number) => {
-      const res = await apiRequest('POST', '/api/wallet/top-up/bank', { amount });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data.paymentUrl) {
-        setIsWaitingForBank(true);
-        window.location.href = data.paymentUrl;
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Bank Top-up Failed",
-        description: getUserFriendlyErrorMessage(error),
-        variant: "destructive"
-      });
-    }
-  });
-
   // Handle wallet top-up
   const handleTopUpClick = async () => {
     const amount = parseFloat(topUpAmount);
@@ -520,29 +476,24 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
       return;
     }
 
-    if (user?.preferredPaymentMethod) {
-      if (user.preferredPaymentMethod === 'card') {
-        // One-click top-up with saved card — run 3-D Secure on the vault card first.
-        try {
-          const extra = await run3dsSavedCard(amount);
-          cardTopUpMutation.mutate({
-            amount,
-            paymentToken: 'saved',
-            saveCard: false,
-            billingAddress: extra.billingAddress,
-            payerAuth: extra.payerAuth,
-            binCountry: extra.binCountry,
-          });
-        } catch (err: any) {
-          toast({
-            title: "Card authentication failed",
-            description: err?.message || "Please try again or use a different method.",
-            variant: "destructive",
-          });
-        }
-      } else {
-        // One-click top-up with bank
-        bankTopUpMutation.mutate(amount);
+    if (user?.preferredPaymentMethod === 'card') {
+      // One-click top-up with saved card — run 3-D Secure on the vault card first.
+      try {
+        const extra = await run3dsSavedCard(amount);
+        cardTopUpMutation.mutate({
+          amount,
+          paymentToken: 'saved',
+          saveCard: false,
+          billingAddress: extra.billingAddress,
+          payerAuth: extra.payerAuth,
+          binCountry: extra.binCountry,
+        });
+      } catch (err: any) {
+        toast({
+          title: "Card authentication failed",
+          description: err?.message || "Please try again or use a different method.",
+          variant: "destructive",
+        });
       }
     } else {
       setTopUpStep('method');
@@ -767,10 +718,9 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="my_bank">My Bank</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -835,7 +785,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
                       </p>
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => handleTabChange('my_bank')}>
+                  <Button variant="ghost" size="sm" onClick={() => setShowTopUpDialog(true)}>
                     Edit
                   </Button>
                 </div>
@@ -1036,169 +986,6 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
           </div>
         </TabsContent>
 
-        <TabsContent value="my_bank" className="space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Landmark className="w-5 h-5" />
-            <h2 className="text-lg font-semibold">My Bank</h2>
-          </div>
-          
-          {/* Payment Methods Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5" />
-                Payment Methods
-              </CardTitle>
-              <CardDescription>Your saved debit cards for wallet top-ups and payments</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {isLoadingPaymentMethods ? (
-                  <div className="text-center py-4 text-gray-500">Loading payment methods...</div>
-                ) : paymentMethods.length === 0 ? (
-                  <div className="text-center py-6 text-gray-500">
-                    <CreditCard className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                    <p>No payment methods saved yet</p>
-                    <p className="text-sm">Add a debit card to enable quick payments</p>
-                  </div>
-                ) : (
-                  paymentMethods.map((pm) => {
-                    const brandInfo = getCardBrandDisplay(pm.cardBrand);
-                    return (
-                      <div key={pm.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                        <div className="flex items-center space-x-4">
-                          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center">
-                            <CreditCard className="w-5 h-5 text-white" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className={`text-xs font-medium px-2 py-0.5 rounded ${brandInfo.color}`}>
-                                {brandInfo.name}
-                              </span>
-                              <span className="font-medium">•••• {pm.last4}</span>
-                            </div>
-                            <div className="flex items-center gap-2 mt-1">
-                              {pm.isVerified ? (
-                                <span className="flex items-center text-xs text-green-600">
-                                  <CheckCircle className="w-3 h-3 mr-1" />
-                                  Verified
-                                </span>
-                              ) : (
-                                <span className="flex items-center text-xs text-orange-600">
-                                  <AlertCircle className="w-3 h-3 mr-1" />
-                                  Pending verification
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {pm.isDefault && <Badge variant="secondary">Default</Badge>}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (window.confirm('Are you sure you want to remove this payment method?')) {
-                                deletePaymentMethodMutation.mutate(pm.id);
-                              }
-                            }}
-                            disabled={deletePaymentMethodMutation.isPending}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-                <Button 
-                  variant="outline" 
-                  className="w-full mt-4"
-                  onClick={() => setShowAddPaymentMethodDialog(true)}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Payment Method
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Linked Bank Account Card */}
-          <LinkedBankAccountCard />
-
-          {/* Auto Top-Up Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                Auto Top-Up
-              </CardTitle>
-              <CardDescription>Schedule automatic monthly top-ups for your wallet</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="auto-topup-switch" className="text-base font-medium">Enable Auto Top-Up</Label>
-                    <p className="text-sm text-gray-500">Automatically add funds on a schedule</p>
-                  </div>
-                  <Switch
-                    id="auto-topup-switch"
-                    checked={autoTopUpEnabled}
-                    onCheckedChange={setAutoTopUpEnabled}
-                  />
-                </div>
-                
-                {autoTopUpEnabled && (
-                  <div className="space-y-4 pt-4 border-t">
-                    <div>
-                      <Label htmlFor="auto-topup-amount">Top-Up Amount (USD)</Label>
-                      <div className="flex items-center mt-2">
-                        <span className="text-lg font-medium mr-2">$</span>
-                        <Input 
-                          id="auto-topup-amount"
-                          type="number"
-                          min="1"
-                          value={autoTopUpAmount}
-                          onChange={(e) => setAutoTopUpAmount(e.target.value)}
-                          placeholder="50"
-                          className="max-w-[120px]"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <Label htmlFor="auto-topup-day">Day of Month</Label>
-                      <Select value={autoTopUpDay} onValueChange={setAutoTopUpDay}>
-                        <SelectTrigger className="w-full mt-2">
-                          <SelectValue placeholder="Select day" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
-                            <SelectItem key={day} value={day.toString()}>
-                              {day === 1 ? '1st' : day === 2 ? '2nd' : day === 3 ? '3rd' : `${day}th`} of each month
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-gray-500 mt-1">Days 29-31 are not available to ensure compatibility with all months</p>
-                    </div>
-                  </div>
-                )}
-                
-                <Button 
-                  onClick={handleSaveAutoTopUp} 
-                  className="w-full"
-                  disabled={saveAutoTopUpMutation.isPending}
-                >
-                  {saveAutoTopUpMutation.isPending ? 'Saving...' : 'Save Auto Top-Up Settings'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
 
       {/* Top-up Dialog */}
@@ -1207,7 +994,6 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
         if (!open) {
           setTopUpStep('amount');
           setSelectedMethod(null);
-          setIsWaitingForBank(false);
         }
       }}>
         <DialogContent className="sm:max-w-[425px]">
@@ -1220,29 +1006,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
             </DialogDescription>
           </DialogHeader>
 
-          {isWaitingForBank ? (
-            <div className="flex flex-col items-center justify-center py-8 space-y-4">
-              <Loader2 className="w-12 h-12 animate-spin text-primary" />
-              <div className="text-center">
-                <h3 className="font-semibold text-lg">Waiting for bank confirmation...</h3>
-                <p className="text-sm text-muted-foreground">Please complete the payment in your banking app.</p>
-                {bankPollSeconds >= 60 && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="mt-4"
-                    onClick={() => {
-                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
-                      queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
-                      toast({ title: "Checking status", description: "Verifying your transaction with the bank..." });
-                    }}
-                  >
-                    Check manually
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : topUpStep === 'amount' ? (
+          {topUpStep === 'amount' ? (
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label htmlFor="topup-amount">Amount ($)</Label>
@@ -1272,13 +1036,11 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
                 ))}
               </div>
 
-              {user?.preferredPaymentMethod && (
+              {user?.preferredPaymentMethod === 'card' && (
                 <div className="p-3 bg-muted/50 rounded-lg flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    {user.preferredPaymentMethod === 'card' ? <CreditCard className="w-4 h-4" /> : <Landmark className="w-4 h-4" />}
-                    <span className="text-sm font-medium">
-                      {user.preferredPaymentMethod === 'card' ? 'Saved Card' : 'Local Bank'}
-                    </span>
+                    <CreditCard className="w-4 h-4" />
+                    <span className="text-sm font-medium">Saved Card</span>
                     <CheckCircle className="w-3 h-3 text-primary" />
                   </div>
                   <Button variant="link" size="sm" onClick={() => setTopUpStep('method')} className="h-auto p-0 text-xs">
@@ -1290,13 +1052,13 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
               <Button 
                 className="w-full" 
                 onClick={handleTopUpClick}
-                disabled={cardTopUpMutation.isPending || bankTopUpMutation.isPending}
+                disabled={cardTopUpMutation.isPending}
               >
-                {cardTopUpMutation.isPending || bankTopUpMutation.isPending ? (
+                {cardTopUpMutation.isPending ? (
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 ) : null}
-                {user?.preferredPaymentMethod 
-                  ? `Top Up $${topUpAmount || '0'} by ${user.preferredPaymentMethod === 'card' ? 'Card' : 'Local Bank'}`
+                {user?.preferredPaymentMethod === 'card'
+                  ? `Top Up $${topUpAmount || '0'} by Card`
                   : "Next"}
               </Button>
             </div>
@@ -1312,20 +1074,6 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
                     <CreditCard className="w-6 h-6" />
                     <span className="font-semibold">Pay by Card</span>
                   </Button>
-                  <Button
-                    variant="outline"
-                    className="h-20 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
-                    onClick={() => {
-                      setSelectedMethod('bank');
-                      bankTopUpMutation.mutate(parseFloat(topUpAmount));
-                    }}
-                  >
-                    <Landmark className="w-6 h-6" />
-                    <span className="font-semibold">Pay by Local Bank</span>
-                  </Button>
-                  <p className="text-xs text-center text-muted-foreground mt-2">
-                    Your choice is saved for future top-ups. You can change it anytime.
-                  </p>
                 </div>
               ) : selectedMethod === 'card' ? (
                 <CardPaymentForm 

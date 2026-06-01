@@ -51,10 +51,10 @@ export const users = pgTable("users", {
   autoTopUpEnabled: boolean("auto_topup_enabled").default(false),
   autoTopUpAmount: decimal("auto_topup_amount", { precision: 10, scale: 2 }).default('50.00'),
   autoTopUpDay: integer("auto_topup_day").default(1),
-  // CXPay and Sentoo Integration
-  preferredPaymentMethod: text("preferred_payment_method"), // 'card' | 'bank' | null
+  // CXPay Integration
+  preferredPaymentMethod: text("preferred_payment_method"), // 'card' | null
   cxpayVaultId: text("cxpay_vault_id"),
-  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay/Sentoo
+  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   stripeSubscriptionStatus: text("stripe_subscription_status"),
@@ -267,7 +267,7 @@ export const businesses = pgTable("businesses", {
   happyHourClubActive: boolean("happy_hour_club_active").default(false),
   subscriptionGracePeriodEnd: timestamp("subscription_grace_period_end"),
 
-  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay/Sentoo
+  // Legacy/unused — Stripe fields retained in DB schema to avoid migration risk; all payment processing uses CXPay
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   stripeSubscriptionStatus: text("stripe_subscription_status"),

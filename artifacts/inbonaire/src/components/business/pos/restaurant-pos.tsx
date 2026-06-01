@@ -338,7 +338,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showCheckout, setShowCheckout] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet" | "bank">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
   const [promoCode, setPromoCode] = useState("");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
@@ -2483,8 +2483,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             )}
           </div>
 
-          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as "cash" | "card" | "wallet" | "bank")}>
-            <TabsList className="grid w-full grid-cols-4">
+          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as "cash" | "card" | "wallet")}>
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
                 <Banknote className="h-4 w-4" />
                 {t('pos.cash', 'Cash')}
@@ -2496,10 +2496,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <TabsTrigger value="wallet" className="flex items-center gap-2">
                 <Wallet className="h-4 w-4" />
                 {t('pos.wallet', 'Wallet')}
-              </TabsTrigger>
-              <TabsTrigger value="bank" className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                {t('pos.localBank', 'Local Bank')}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="cash" className="space-y-4 mt-4">
@@ -2565,25 +2561,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <p className="text-sm text-muted-foreground text-center py-4">
                 {t('pos.customerWalletPayment', 'Customer wallet payment')}
               </p>
-            </TabsContent>
-            <TabsContent value="bank" className="mt-4">
-              <div className="flex flex-col items-center justify-center p-6 bg-muted/30 rounded-lg border-2 border-dashed">
-                <div className="bg-white p-3 rounded-xl shadow-sm">
-                  <QRCodeSVG 
-                    value={`sentoo://pay?amount=${total.toFixed(2)}&to=${businessAccount?.bankAccount || ''}&ref=${Date.now()}`}
-                    size={160}
-                    level="H"
-                    includeMargin={true}
-                  />
-                </div>
-                <p className="mt-4 text-sm font-medium text-center">
-                  {t('pos.scanForLocalBankPayment', 'Scan to pay by Local Bank')}
-                </p>
-                <div className="mt-2 flex flex-col items-center text-xs text-muted-foreground">
-                  <p>{t('pos.amount', 'Amount')}: ${total.toFixed(2)}</p>
-                  {businessAccount?.bankAccount && <p>{t('pos.account', 'Account')}: {businessAccount.bankAccount}</p>}
-                </div>
-              </div>
             </TabsContent>
           </Tabs>
 

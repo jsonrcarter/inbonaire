@@ -390,6 +390,7 @@ export default function App() {
                               <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
                               <Route path="/customer-display/:businessId" component={CustomerDisplayPage} />
                               <Route path="/payment/bank-return" component={BankPaymentReturnPage} />
+                              <Route path="/bank-payment-return" component={BankPaymentReturnPage} />
                               <Route path="/scan" component={QrDeepLinkHandler} />
                               <DriverRoute path="/driver" component={() => <SectionErrorBoundary fallbackTitle="Driver portal error"><DriverPage /></SectionErrorBoundary>} />
                               <AdminRoute path="/admin/credits" component={() => <SectionErrorBoundary fallbackTitle="Admin credits error"><AdminCreditsPage /></SectionErrorBoundary>} />
