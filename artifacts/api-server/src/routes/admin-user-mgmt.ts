@@ -18,6 +18,7 @@ import { restoreCompletedOrderStock } from "./order-utils";
 import { sendRefundCompletionNotification } from "../push-notifications";
 import { z } from "zod";
 import { randomUUID } from "crypto";
+import { generateFlexMicroformKey } from "../cxpayClient";
 
 const verifyEmailResendHistory = new Map<number, number[]>();
 const VERIFY_EMAIL_RESEND_MAX_PER_HOUR = 3;
@@ -364,28 +365,58 @@ export function registerAdminUserMgmtRoutes(app: Express): void {
     }
   });
 
+  app.get("/api/payment/flex-key", authMiddleware, async (req, res) => {
+    try {
+      const origin =
+        (req.headers.origin as string | undefined) ||
+        `https://${req.headers.host}`;
+      const result = await generateFlexMicroformKey(origin);
+      if (!result.configured) {
+        return res.status(503).json({ configured: false });
+      }
+      if (result.error || !result.captureContext) {
+        return res
+          .status(500)
+          .json({ configured: true, error: result.error || "Failed to generate payment key." });
+      }
+      return res.json({
+        configured: true,
+        captureContext: result.captureContext,
+        isSandbox: result.isSandbox,
+      });
+    } catch (error) {
+      logRouteError("Error generating Flex Microform key", error, req);
+      return res.status(500).json({ configured: true, error: "Failed to initialise payment form." });
+    }
+  });
+
   app.get("/api/payment/config", authMiddleware, async (req, res) => {
+    const flexMicroformEnabled = !!(
+      process.env.CXPAY_MERCHANT_ID &&
+      process.env.CXPAY_REST_KEY_ID &&
+      process.env.CXPAY_REST_SHARED_SECRET
+    );
     try {
       const userId = req.user!.id;
       const user = await storage.getUser(userId);
-      return res.json({ 
-        cxpayTokenizationKey: process.env.CXPAY_TOKENIZATION_KEY || null,
+      return res.json({
+        flexMicroformEnabled,
         preferredPaymentMethod: user?.preferredPaymentMethod || null,
         onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
         offlineFeeRate: {
           percentage: TRANSACTION_FEES.IN_PERSON.percentageFee,
-          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee
-        }
+          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee,
+        },
       });
     } catch (error) {
-      return res.json({ 
-        cxpayTokenizationKey: null, 
+      return res.json({
+        flexMicroformEnabled,
         preferredPaymentMethod: null,
         onlineFeeRate: TRANSACTION_FEES.ONLINE_ORDERS.consumerServiceFee,
         offlineFeeRate: {
           percentage: TRANSACTION_FEES.IN_PERSON.percentageFee,
-          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee
-        }
+          fixed: TRANSACTION_FEES.IN_PERSON.fixedFee,
+        },
       });
     }
   });

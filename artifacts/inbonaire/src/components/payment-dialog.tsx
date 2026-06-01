@@ -184,7 +184,7 @@ export function PaymentDialog({
   const [activePoolId, setActivePoolId] = useState<number | null>(null);
   
   const { data: paymentConfig } = useQuery<{
-    cxpayTokenizationKey: string | null;
+    flexMicroformEnabled: boolean;
     preferredPaymentMethod: string | null;
     onlineFeeRate: { maxSubtotal: number; fee: number }[];
     offlineFeeRate: { percentage: number; fixed: number };

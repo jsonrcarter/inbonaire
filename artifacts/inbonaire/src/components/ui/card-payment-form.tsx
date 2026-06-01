@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ export interface BillingAddress {
   firstName?: string;
   lastName?: string;
   address1?: string;
+  address2?: string;
   locality?: string;
   administrativeArea?: string;
   postalCode?: string;
@@ -33,7 +34,7 @@ interface CardPaymentFormProps {
 
 declare global {
   interface Window {
-    CollectJS?: any;
+    Flex?: any;
   }
 }
 
@@ -47,6 +48,10 @@ const COUNTRY_OPTIONS: { code: string; label: string }[] = [
   { code: "GB", label: "United Kingdom" },
   { code: "NL", label: "Netherlands" },
 ];
+
+const MONTHS = ["01","02","03","04","05","06","07","08","09","10","11","12"];
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 12 }, (_, i) => String(CURRENT_YEAR + i));
 
 interface ChallengeState {
   stepUpUrl: string;
@@ -120,11 +125,18 @@ async function postJson<T>(url: string, body: unknown): Promise<{ ok: boolean; s
 
 export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = false, amount }: CardPaymentFormProps) {
   const [saveCard, setSaveCard] = useState(true);
-  const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [authenticating, setAuthenticating] = useState(false);
+  const [flexScriptReady, setFlexScriptReady] = useState(false);
+  const [flexMicroformReady, setFlexMicroformReady] = useState(false);
+  const [expiryMonth, setExpiryMonth] = useState("01");
+  const [expiryYear, setExpiryYear] = useState(YEARS[0]);
   const [challenge, setChallenge] = useState<ChallengeState | null>(null);
-  const scriptLoaded = useRef(false);
+
+  const challengeResolver = useRef<((ok: boolean) => void) | null>(null);
+  const challengeFormRef = useRef<HTMLFormElement | null>(null);
+  const microformRef = useRef<any>(null);
+  const scriptTagRef = useRef<HTMLScriptElement | null>(null);
 
   const [billing, setBilling] = useState<BillingAddress>({
     firstName: "",
@@ -136,50 +148,86 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     country: "BQ",
   });
 
-  // Promise plumbing so the challenge iframe (rendered in React) can resolve the
-  // in-flight authentication flow once the customer completes the bank challenge.
-  const challengeResolver = useRef<((ok: boolean) => void) | null>(null);
-  const challengeFormRef = useRef<HTMLFormElement | null>(null);
-
-  const { data: config, isLoading: isConfigLoading } = useQuery<{
-    cxpayTokenizationKey: string | null;
-    preferredPaymentMethod: string | null;
+  // Fetch a fresh Flex Microform capture context JWT from the backend.
+  const { data: flexKey, isLoading: isFlexKeyLoading } = useQuery<{
+    configured: boolean;
+    captureContext?: string;
+    isSandbox?: boolean;
+    error?: string;
   }>({
-    queryKey: ["/api/payment/config"],
+    queryKey: ["/api/payment/flex-key"],
+    staleTime: 14 * 60 * 1000, // CyberSource JWTs expire in 15 min; refresh at 14
+    retry: 2,
   });
 
+  // ── Load Flex Microform JS library ──────────────────────────────────────────
   useEffect(() => {
-    if (!config?.cxpayTokenizationKey || scriptLoaded.current) return;
+    if (!flexKey?.captureContext || scriptTagRef.current) return;
+
+    // Already loaded from a prior mount (e.g. navigating back to checkout)
+    if (window.Flex) {
+      setFlexScriptReady(true);
+      return;
+    }
+
+    const flexJsUrl = flexKey.isSandbox
+      ? "https://testflex.cybersource.com/microform/bundle/v2/flex-microform.min.js"
+      : "https://flex.cybersource.com/microform/bundle/v2/flex-microform.min.js";
 
     const script = document.createElement("script");
-    script.src = "https://secure.cxpay.transactiongateway.com/tokenizer/collect.js";
-    script.setAttribute("data-tokenization-key", config.cxpayTokenizationKey);
+    script.src = flexJsUrl;
     script.async = true;
-
-    script.onload = () => {
-      scriptLoaded.current = true;
-      setIsInitializing(false);
-    };
-
-    script.onerror = () => {
+    script.onload = () => setFlexScriptReady(true);
+    script.onerror = () =>
       setError("Failed to load payment security module. Please refresh or try another method.");
-      setIsInitializing(false);
-    };
-
     document.head.appendChild(script);
-  }, [config?.cxpayTokenizationKey]);
+    scriptTagRef.current = script;
+  }, [flexKey?.captureContext, flexKey?.isSandbox]);
 
-  const billingPayload = (): BillingAddress => ({
-    firstName: billing.firstName?.trim() || undefined,
-    lastName: billing.lastName?.trim() || undefined,
-    address1: billing.address1?.trim() || undefined,
-    locality: billing.locality?.trim() || undefined,
-    administrativeArea: billing.administrativeArea?.trim() || undefined,
-    postalCode: billing.postalCode?.trim() || undefined,
-    country: billing.country || undefined,
-  });
+  // ── Initialise Flex Microform after script ready + divs in DOM ───────────
+  const initMicroform = useCallback((captureContext: string) => {
+    if (!window.Flex || microformRef.current) return;
+    try {
+      const flex = new window.Flex(captureContext);
+      const microform = flex.microform({
+        styles: {
+          input: {
+            "font-family": "inherit",
+            "font-size": "14px",
+            color: "#111827",
+            outline: "none",
+          },
+          ":focus": { color: "#111827" },
+          valid: { color: "#111827" },
+          invalid: { color: "#ef4444" },
+          "::placeholder": { color: "#9ca3af" },
+        },
+      });
 
-  // Wait for the customer to complete the 3DS challenge in the rendered iframe.
+      const cardField = microform.createField("number", {
+        placeholder: "0000 0000 0000 0000",
+      });
+      const cvvField = microform.createField("securityCode", {
+        placeholder: "•••",
+      });
+
+      cardField.load("#flex-card-number");
+      cvvField.load("#flex-security-code");
+
+      microformRef.current = microform;
+      setFlexMicroformReady(true);
+    } catch (err: any) {
+      setError("Failed to initialise payment form. Please refresh and try again.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (flexScriptReady && flexKey?.captureContext) {
+      initMicroform(flexKey.captureContext);
+    }
+  }, [flexScriptReady, flexKey?.captureContext, initMicroform]);
+
+  // ── 3DS challenge helpers ────────────────────────────────────────────────
   const waitForChallenge = (state: ChallengeState): Promise<boolean> =>
     new Promise((resolve) => {
       challengeResolver.current = resolve;
@@ -192,13 +240,17 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     }
   }, [challenge]);
 
-  // Listen for the step-up completion message from the challenge iframe.
   useEffect(() => {
     if (!challenge) return;
     const onMessage = (e: MessageEvent) => {
       try {
         const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-        if (data && (data.MessageType === "authentication.completed" || data.Status !== undefined || data.stepUpComplete)) {
+        if (
+          data &&
+          (data.MessageType === "authentication.completed" ||
+            data.Status !== undefined ||
+            data.stepUpComplete)
+        ) {
           challengeResolver.current?.(true);
           challengeResolver.current = null;
           setChallenge(null);
@@ -211,18 +263,13 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     return () => window.removeEventListener("message", onMessage);
   }, [challenge]);
 
-  /**
-   * Runs the full 3-D Secure flow for the tokenized card. Returns the payer-auth
-   * reference + BIN country to attach to the charge. Degrades gracefully (returns
-   * just the billing address) when 3DS is not configured.
-   */
+  // ── Full 3-D Secure flow ─────────────────────────────────────────────────
   const run3ds = async (token: string): Promise<CardPaymentExtra> => {
     const billingAddress = billingPayload();
     if (!amount || amount <= 0) {
       return { billingAddress };
     }
 
-    // Step 1: setup (device data collection)
     const setup = await postJson<{
       configured: boolean;
       accessToken?: string;
@@ -231,18 +278,20 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     }>("/api/payment/3ds/setup", { paymentToken: token });
 
     if (setup.status === 503 || !setup.data?.configured) {
-      // 3DS not configured — proceed with BIN/AVS only.
       return { billingAddress };
     }
     if (!setup.ok) {
-      throw new Error(setup.data && (setup.data as any).error ? (setup.data as any).error : "Card authentication failed.");
+      throw new Error(
+        setup.data && (setup.data as any).error
+          ? (setup.data as any).error
+          : "Card authentication failed."
+      );
     }
 
     if (setup.data.deviceDataCollectionUrl && setup.data.accessToken) {
       await runDeviceDataCollection(setup.data.deviceDataCollectionUrl, setup.data.accessToken);
     }
 
-    // Step 2: enrollment check
     const auth = await postJson<{
       configured: boolean;
       challengeRequired?: boolean;
@@ -271,7 +320,6 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
       binCountry: auth.data.binCountry,
     };
 
-    // Step 3: challenge (if required), then validate
     if (auth.data.challengeRequired && auth.data.stepUpUrl && auth.data.accessToken) {
       const completed = await waitForChallenge({
         stepUpUrl: auth.data.stepUpUrl,
@@ -296,43 +344,52 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     return result;
   };
 
+  const billingPayload = (): BillingAddress => ({
+    firstName: billing.firstName?.trim() || undefined,
+    lastName: billing.lastName?.trim() || undefined,
+    address1: billing.address1?.trim() || undefined,
+    locality: billing.locality?.trim() || undefined,
+    administrativeArea: billing.administrativeArea?.trim() || undefined,
+    postalCode: billing.postalCode?.trim() || undefined,
+    country: billing.country || undefined,
+  });
+
+  // ── Submit: tokenize with Flex then run 3DS ──────────────────────────────
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!window.CollectJS) {
+    if (!microformRef.current) {
       setError("Payment system is not ready. Please try again in a moment.");
       return;
     }
 
-    window.CollectJS.startPaymentRequest();
+    microformRef.current.createToken(
+      { expirationMonth: expiryMonth, expirationYear: expiryYear },
+      async (err: any, token: string) => {
+        if (err) {
+          const msg =
+            err?.details?.[0]?.message ||
+            err?.message ||
+            "Invalid card details. Please check and try again.";
+          setError(msg);
+          return;
+        }
+        try {
+          setAuthenticating(true);
+          const extra = await run3ds(token);
+          onToken(token, saveCard, extra);
+        } catch (err: any) {
+          setError(err?.message || "Card authentication failed. Please try again.");
+        } finally {
+          setAuthenticating(false);
+        }
+      }
+    );
   };
 
-  // Collect.js callback registration
-  useEffect(() => {
-    if (!window.CollectJS) return;
-
-    window.CollectJS.configure({
-      callback: async (response: any) => {
-        if (response.token) {
-          try {
-            setAuthenticating(true);
-            const extra = await run3ds(response.token);
-            onToken(response.token, saveCard, extra);
-          } catch (err: any) {
-            setError(err?.message || "Card authentication failed. Please try again.");
-          } finally {
-            setAuthenticating(false);
-          }
-        } else if (response.error) {
-          setError(response.error);
-        }
-      },
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saveCard, onToken, amount, billing]);
-
-  if (isConfigLoading || isInitializing) {
+  // ── Loading state ────────────────────────────────────────────────────────
+  if (isFlexKeyLoading) {
     return (
       <div className="flex flex-col items-center justify-center p-8 space-y-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -341,7 +398,8 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     );
   }
 
-  if (!config?.cxpayTokenizationKey) {
+  // ── Not configured ───────────────────────────────────────────────────────
+  if (!flexKey?.configured) {
     return (
       <Card className="border-destructive/50 bg-destructive/5">
         <CardContent className="pt-6">
@@ -356,38 +414,82 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
     );
   }
 
+  // ── Backend error generating capture context ─────────────────────────────
+  if (flexKey?.error || !flexKey?.captureContext) {
+    return (
+      <Card className="border-destructive/50 bg-destructive/5">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-destructive mt-0.5" />
+            <p className="text-sm text-destructive font-medium">
+              {flexKey?.error || "Unable to initialise payment form. Please refresh and try again."}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const busy = isPending || authenticating;
+
+  // Shared style for Flex iframe containers — matches the Input component visually
+  const flexFieldClass =
+    "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm ring-offset-background focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 overflow-hidden";
 
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-4">
+          {/* Card Number — Flex Microform iframe */}
           <div className="space-y-2">
-            <Label htmlFor="ccnumber">Card Number</Label>
+            <Label>Card Number</Label>
             <div className="relative">
-              <Input
-                id="ccnumber"
-                name="ccnumber"
-                placeholder="0000 0000 0000 0000"
-                className="pl-10"
-                required
-                data-collect="card_number"
-              />
-              <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <div className={`${flexFieldClass} pl-10`} style={{ minHeight: "40px" }}>
+                <div id="flex-card-number" style={{ width: "100%", height: "38px" }} />
+              </div>
+              <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              {!flexMicroformReady && (
+                <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-md">
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                </div>
+              )}
             </div>
           </div>
 
+          {/* Expiry selects + CVV Flex iframe */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="ccexp">Expiry (MM/YY)</Label>
-              <Input id="ccexp" name="ccexp" placeholder="MM / YY" required data-collect="card_exp" />
+              <Label>Expiry</Label>
+              <div className="flex gap-2">
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-2 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  value={expiryMonth}
+                  onChange={(e) => setExpiryMonth(e.target.value)}
+                >
+                  {MONTHS.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-2 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  value={expiryYear}
+                  onChange={(e) => setExpiryYear(e.target.value)}
+                >
+                  {YEARS.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cvv">CVV</Label>
-              <Input id="cvv" name="cvv" placeholder="123" required data-collect="card_cvv" />
+              <Label>CVV</Label>
+              <div className={flexFieldClass} style={{ minHeight: "40px" }}>
+                <div id="flex-security-code" style={{ width: "100%", height: "38px" }} />
+              </div>
             </div>
           </div>
 
+          {/* Billing address */}
           <div className="pt-2 space-y-3">
             <p className="text-xs font-medium text-muted-foreground">Billing address</p>
             <div className="grid grid-cols-2 gap-3">
@@ -440,7 +542,11 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
           </div>
 
           <div className="flex items-center space-x-2 pt-2">
-            <Checkbox id="saveCard" checked={saveCard} onCheckedChange={(checked) => setSaveCard(!!checked)} />
+            <Checkbox
+              id="saveCard"
+              checked={saveCard}
+              onCheckedChange={(checked) => setSaveCard(!!checked)}
+            />
             <Label
               htmlFor="saveCard"
               className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
@@ -458,7 +564,7 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
         )}
 
         <div className="space-y-3">
-          <Button type="submit" className="w-full" disabled={busy}>
+          <Button type="submit" className="w-full" disabled={busy || !flexMicroformReady}>
             {busy ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -472,7 +578,7 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
           <div className="flex flex-col items-center gap-2">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="w-3 h-3" />
-              <span>Secured with 3-D Secure</span>
+              <span>Secured with CyberSource &amp; 3-D Secure</span>
             </div>
             <p className="text-[10px] text-center text-muted-foreground/60 leading-tight max-w-[200px]">
               Your card details are encrypted and never stored on our servers.
@@ -481,6 +587,7 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
         </div>
       </form>
 
+      {/* 3DS challenge modal */}
       {challenge && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-background rounded-lg shadow-xl w-full max-w-md overflow-hidden">
@@ -488,7 +595,11 @@ export function CardPaymentForm({ onToken, buttonLabel = "Pay Now", isPending = 
               <Lock className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium">Verify your card with your bank</span>
             </div>
-            <iframe name="cxpay-stepup-iframe" title="Card authentication" className="w-full h-[420px] border-0" />
+            <iframe
+              name="cxpay-stepup-iframe"
+              title="Card authentication"
+              className="w-full h-[420px] border-0"
+            />
             <form
               ref={challengeFormRef}
               method="POST"

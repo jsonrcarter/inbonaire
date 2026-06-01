@@ -850,3 +850,59 @@ export async function chargeVault(vaultId: string, rawAmount: number, descriptio
     message: 'Card payments being set up. Please try Local Bank or contact support.'
   };
 }
+
+/**
+ * Generates a CyberSource Flex Microform v2 capture context (JWT).
+ * The frontend loads this JWT into the Flex JS library to render secure
+ * card-number + CVV iframes and receive a transient token on tokenization.
+ * The transient token is fully compatible with the existing REST charge endpoints.
+ *
+ * @param targetOrigin - The page origin hosting the form (CyberSource uses this
+ *   to restrict where the JWT may be used, e.g. "https://inbonaire.com").
+ */
+export async function generateFlexMicroformKey(targetOrigin: string): Promise<{
+  configured: boolean;
+  captureContext?: string;
+  isSandbox?: boolean;
+  error?: string;
+}> {
+  if (!hasRestCredentials()) {
+    return { configured: false };
+  }
+
+  const body = { encryptionType: 'RsaOaep256', targetOrigin };
+
+  let result: { status: number; data: any } | null = null;
+  try {
+    result = await cybersourceRequestWithFallback('POST', '/flex/v2/tokens/keys?format=JWT', body);
+  } catch (err) {
+    logger.error('CXPay Flex: Exception generating capture context', { error: (err as Error)?.message });
+    return { configured: true, error: 'Payment system temporarily unavailable.' };
+  }
+
+  if (!result) {
+    return { configured: true, error: 'Payment system temporarily unavailable.' };
+  }
+
+  if (result.status !== 200) {
+    logger.error('CXPay Flex: Non-200 response generating capture context', { status: result.status, data: result.data });
+    return { configured: true, error: 'Failed to initialise payment form.' };
+  }
+
+  // CyberSource returns the capture context as a plain JWT string (content-type: application/jwt).
+  // Our cybersourceRequest helper wraps non-JSON responses in { rawResponse: '...' }.
+  const captureContext: string | undefined =
+    typeof result.data === 'string'
+      ? result.data
+      : (result.data?.rawResponse as string | undefined);
+
+  if (!captureContext) {
+    logger.error('CXPay Flex: Empty capture context in response', { data: result.data });
+    return { configured: true, error: 'Unexpected response from payment processor.' };
+  }
+
+  const host = getCybersourceHost();
+  const isSandbox = /apitest|sandbox|\btest\b/i.test(host);
+
+  return { configured: true, captureContext, isSandbox };
+}
