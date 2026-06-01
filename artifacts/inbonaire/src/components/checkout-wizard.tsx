@@ -52,7 +52,7 @@ import {
   MessageSquare, ChevronDown, ChevronUp, Truck, CheckCircle, AlertCircle
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useFriends, type Friend } from "@/hooks/use-friends";
@@ -306,6 +306,7 @@ export function CheckoutWizard({
   const [poolQRCode, setPoolQRCode] = useState<string>('');
   const [cardLastFour, setCardLastFour] = useState('');
   const [cardToken, setCardToken] = useState('');
+  const [cardExtra, setCardExtra] = useState<CardPaymentExtra | undefined>(undefined);
   const [cashAmount, setCashAmount] = useState('');
   const [biometricVerified, setBiometricVerified] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -1155,7 +1156,25 @@ export function CheckoutWizard({
         const response = await apiRequest('POST', '/api/orders', orderPayload);
         apiOrder = await response.json();
         transactionId = apiOrder.order?.orderNumber || apiOrder.orderNumber || transactionId;
-        
+
+        // For new-card payments, the order is created PENDING and must be charged
+        // through the actual CXPay charge endpoint (createCharge) so that 3DS payer
+        // auth, CVV intent and AVS/BIN handling are enforced. /api/orders does NOT charge.
+        if (effectivePaymentMethod === 'card' && cardToken) {
+          const chargedOrderId = apiOrder.order?.id || apiOrder.id;
+          const payResponse = await apiRequest('POST', '/api/payments/process', {
+            paymentMethod: 'card',
+            amount: total,
+            orderId: chargedOrderId,
+            cardToken,
+            description: `Order ${transactionId}`,
+            billingAddress: cardExtra?.billingAddress,
+            payerAuth: cardExtra?.payerAuth,
+            binCountry: cardExtra?.binCountry,
+          });
+          await payResponse.json();
+        }
+
         queryClient.invalidateQueries({ queryKey: ['/api/user/orders'] });
 
         if (giftCardApplied) {
@@ -3116,11 +3135,12 @@ export function CheckoutWizard({
                             <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg text-sm text-green-700 dark:text-green-400">
                               <CheckCircle className="h-4 w-4" />
                               <span>Card tokenized successfully. Ready to pay.</span>
-                              <Button variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs" onClick={() => setCardToken('')}>Change</Button>
+                              <Button variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs" onClick={() => { setCardToken(''); setCardExtra(undefined); }}>Change</Button>
                             </div>
                           ) : (
                             <CardPaymentForm
-                              onToken={(token) => setCardToken(token)}
+                              onToken={(token, _saveCard, extra) => { setCardToken(token); setCardExtra(extra); }}
+                              amount={total > 0 ? total : undefined}
                               buttonLabel="Authorize Card"
                               isPending={false}
                             />

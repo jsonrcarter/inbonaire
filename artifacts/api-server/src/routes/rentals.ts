@@ -45,7 +45,7 @@ app.get("/api/rental-listings/:id", async (req, res) => {
 
 app.post("/api/rental-access/purchase", authMiddleware, async (req, res) => {
   try {
-    const { businessId, paymentMethod, paymentToken } = req.body;
+    const { businessId, paymentMethod, paymentToken, billingAddress, payerAuth, binCountry } = req.body;
     if (!businessId) return res.status(400).json({ error: "Business ID is required" });
 
     const business = await storage.getBusiness(businessId);
@@ -63,7 +63,7 @@ app.post("/api/rental-access/purchase", authMiddleware, async (req, res) => {
     const RENTAL_ACCESS_FEE = pricing.rentalAccess;
 
     if (paymentMethod === 'card' && paymentToken) {
-      const chargeResult = await createCharge(RENTAL_ACCESS_FEE, paymentToken, `Rental access fee - ${business.name}`);
+      const chargeResult = await createCharge(RENTAL_ACCESS_FEE, paymentToken, `Rental access fee - ${business.name}`, { billingAddress, payerAuth, binCountry });
       if (!chargeResult.configured) {
         return res.status(503).json({ configured: false, message: chargeResult.message });
       }

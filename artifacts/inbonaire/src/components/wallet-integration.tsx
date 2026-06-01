@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
 import { 
   Wallet, 
   CreditCard, 
@@ -94,7 +94,7 @@ export function WalletIntegration({
 
   // Card top-up mutation
   const cardTopUpMutation = useMutation({
-    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean }) => {
+    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean; billingAddress?: any; payerAuth?: any; binCountry?: string }) => {
       const response = await apiRequest('POST', '/api/wallet/top-up/card', data);
       return response.json();
     },
@@ -246,9 +246,16 @@ export function WalletIntegration({
     }
   };
 
-  const handleCardToken = (token: string, saveCard: boolean) => {
+  const handleCardToken = (token: string, saveCard: boolean, extra?: CardPaymentExtra) => {
     const amount = selectedTopUpAmount || parseFloat(topUpAmount);
-    cardTopUpMutation.mutate({ amount, paymentToken: token, saveCard });
+    cardTopUpMutation.mutate({
+      amount,
+      paymentToken: token,
+      saveCard,
+      billingAddress: extra?.billingAddress,
+      payerAuth: extra?.payerAuth,
+      binCountry: extra?.binCountry,
+    });
   };
 
   // Handle transfer
@@ -572,6 +579,7 @@ export function WalletIntegration({
                     ) : selectedMethod === 'card' ? (
                       <CardPaymentForm 
                         onToken={handleCardToken} 
+                        amount={selectedTopUpAmount || parseFloat(topUpAmount) || undefined}
                         buttonLabel={`Top Up ${formatCurrency(selectedTopUpAmount || parseFloat(topUpAmount) || 0)} Securely`}
                         isPending={cardTopUpMutation.isPending}
                       />

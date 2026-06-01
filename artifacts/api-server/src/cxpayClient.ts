@@ -26,6 +26,98 @@ export interface CXPayResponse {
   error?: string;
 }
 
+/** Billing address used for AVS (Address Verification Service) on card charges. */
+export interface BillingAddress {
+  firstName?: string;
+  lastName?: string;
+  address1?: string;
+  address2?: string;
+  locality?: string;            // city
+  administrativeArea?: string;  // state / province
+  postalCode?: string;
+  country?: string;             // ISO 3166-1 alpha-2 (e.g. "US")
+  email?: string;
+  phoneNumber?: string;
+}
+
+/** Reference to a completed 3-D Secure (Payer Authentication) transaction. */
+export interface PayerAuthReference {
+  authenticationTransactionId?: string;
+}
+
+/** Optional security data passed into createCharge / chargeVault. */
+export interface ChargeOptions {
+  billingAddress?: BillingAddress;
+  payerAuth?: PayerAuthReference;
+  /** Issuing country already determined by a prior BIN lookup (avoids a duplicate call). */
+  binCountry?: string;
+}
+
+export interface BinLookupResult {
+  configured: boolean;
+  success: boolean;
+  country?: string;
+  cardType?: string;
+  error?: string;
+}
+
+export interface PayerAuthSetupResult {
+  configured: boolean;
+  success: boolean;
+  accessToken?: string;
+  deviceDataCollectionUrl?: string;
+  referenceId?: string;
+  error?: string;
+}
+
+export interface PayerAuthResult {
+  configured: boolean;
+  success: boolean;
+  status?: string;
+  challengeRequired?: boolean;
+  stepUpUrl?: string;
+  accessToken?: string;
+  authenticationTransactionId?: string;
+  error?: string;
+}
+
+/** Discriminated payment source: a one-time Collect.js token or a saved vault id. */
+export type PaymentSource = { token: string } | { vaultId: string };
+
+function paymentInfoForSource(src: PaymentSource): Record<string, any> {
+  if ('vaultId' in src) {
+    return { customer: { id: src.vaultId } };
+  }
+  return { card: { number: src.token } };
+}
+
+/**
+ * AVS-override policy: only US/CA/UK-issued cards have reliable AVS data. Caribbean
+ * (and other non-US/CA/UK) issuers frequently lack AVS support, so submitting AVS
+ * for them causes false declines. We therefore only apply AVS for these countries.
+ */
+const AVS_APPLY_COUNTRIES = new Set(['US', 'CA', 'GB', 'UK']);
+
+export function shouldApplyAvs(country?: string | null): boolean {
+  if (!country) return false; // unknown/failed BIN lookup → conservatively omit AVS
+  return AVS_APPLY_COUNTRIES.has(country.trim().toUpperCase());
+}
+
+function mapBillTo(addr: BillingAddress): Record<string, string> {
+  const billTo: Record<string, string> = {};
+  if (addr.firstName) billTo.firstName = addr.firstName;
+  if (addr.lastName) billTo.lastName = addr.lastName;
+  if (addr.address1) billTo.address1 = addr.address1;
+  if (addr.address2) billTo.address2 = addr.address2;
+  if (addr.locality) billTo.locality = addr.locality;
+  if (addr.administrativeArea) billTo.administrativeArea = addr.administrativeArea;
+  if (addr.postalCode) billTo.postalCode = addr.postalCode;
+  if (addr.country) billTo.country = addr.country.trim().toUpperCase();
+  if (addr.email) billTo.email = addr.email;
+  if (addr.phoneNumber) billTo.phoneNumber = addr.phoneNumber;
+  return billTo;
+}
+
 const REQUEST_TIMEOUT_MS = 30000;
 
 function getCybersourceHost(): string {
@@ -362,11 +454,214 @@ export function verifyCxpayWebhookSignature(rawBody: string, signature: string, 
   }
 }
 
-export async function createCharge(rawAmount: number, token: string, description: string): Promise<CXPayResponse> {
+/**
+ * BIN Lookup — determines the card's issuing country (used to drive the AVS decision).
+ * Best-effort: returns success:false (without an error) when the lookup cannot be
+ * completed so callers can proceed conservatively rather than blocking the payment.
+ */
+export async function binLookup(src: PaymentSource): Promise<BinLookupResult> {
+  if (!hasRestCredentials()) {
+    return { configured: false, success: false };
+  }
+  try {
+    const body = { paymentInformation: paymentInfoForSource(src) };
+    const result = await cybersourceRequestWithFallback('POST', '/risk/v1/bin-lookups', body);
+    if (result) {
+      const { status, data } = result;
+      if (status >= 200 && status < 300) {
+        const country =
+          data?.issuerInformation?.country ||
+          data?.paymentAccountInformation?.card?.issuerCountry ||
+          undefined;
+        return {
+          configured: true,
+          success: true,
+          country: country ? String(country).toUpperCase() : undefined,
+          cardType: data?.paymentAccountInformation?.card?.type,
+        };
+      }
+      return { configured: true, success: false, error: mapCybersourceError(data?.reason, data?.message) };
+    }
+  } catch (error: any) {
+    logger.warn('CXPay BIN lookup failed', { error: error?.message });
+  }
+  return { configured: true, success: false };
+}
+
+/**
+ * Applies CVV-verification intent, BIN-driven AVS, and 3DS payer-auth results to a
+ * /pts/v2/payments request body. Shared by createCharge and chargeVault.
+ */
+async function applyChargeSecurity(
+  body: any,
+  src: PaymentSource,
+  options: ChargeOptions
+): Promise<void> {
+  // CVV: ensure CyberSource performs the CVN check and honors the result.
+  body.processingInformation = { ...body.processingInformation, ignoreCvResult: false };
+
+  // BIN-driven AVS decision: only attach billTo for US/CA/UK-issued cards.
+  if (options.billingAddress) {
+    let country = options.binCountry;
+    if (!country) {
+      const bin = await binLookup(src);
+      if (bin.success) country = bin.country;
+    }
+    if (shouldApplyAvs(country)) {
+      body.orderInformation = { ...body.orderInformation, billTo: mapBillTo(options.billingAddress) };
+    } else {
+      // Non-US/CA/UK or unknown issuer: override/ignore AVS so legitimate
+      // Caribbean cards are not declined for an address mismatch.
+      body.processingInformation.ignoreAvsResult = true;
+    }
+  }
+
+  // 3-D Secure: reference the completed payer-authentication transaction.
+  if (options.payerAuth?.authenticationTransactionId) {
+    body.consumerAuthenticationInformation = {
+      authenticationTransactionId: options.payerAuth.authenticationTransactionId,
+    };
+  }
+}
+
+/**
+ * 3DS step 1 — Payer Authentication setup. Returns device-data-collection (DDC)
+ * details the frontend uses to fingerprint the device before enrollment.
+ */
+export async function setupPayerAuth(src: PaymentSource): Promise<PayerAuthSetupResult> {
+  if (!hasRestCredentials()) {
+    return { configured: false, success: false };
+  }
+  try {
+    const body = {
+      clientReferenceInformation: { code: `pa_setup_${Date.now()}` },
+      paymentInformation: paymentInfoForSource(src),
+    };
+    const result = await cybersourceRequestWithFallback('POST', '/risk/v1/authentication-setups', body);
+    if (result) {
+      const { status, data } = result;
+      if (status >= 200 && status < 300 && data?.status === 'COMPLETED') {
+        const cai = data.consumerAuthenticationInformation || {};
+        return {
+          configured: true,
+          success: true,
+          accessToken: cai.accessToken,
+          deviceDataCollectionUrl: cai.deviceDataCollectionUrl,
+          referenceId: cai.referenceId,
+        };
+      }
+      return { configured: true, success: false, error: mapCybersourceError(data?.reason, data?.message) };
+    }
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+    }
+    logger.error('CXPay setupPayerAuth error:', error);
+  }
+  return { configured: true, success: false };
+}
+
+/**
+ * 3DS step 2 — enrollment check. Returns AUTHENTICATION_SUCCESSFUL (frictionless),
+ * PENDING_AUTHENTICATION (a challenge is required — surfaces stepUpUrl + accessToken),
+ * or a failure. The returned authenticationTransactionId is later passed to the charge.
+ */
+export async function checkPayerAuthEnrollment(
+  src: PaymentSource,
+  rawAmount: number,
+  options: { referenceId?: string; returnUrl?: string; billingAddress?: BillingAddress } = {}
+): Promise<PayerAuthResult> {
+  if (!hasRestCredentials()) {
+    return { configured: false, success: false };
+  }
+  const amount = ensureDollarAmount(rawAmount);
+  try {
+    const body: any = {
+      clientReferenceInformation: { code: `pa_check_${Date.now()}` },
+      paymentInformation: paymentInfoForSource(src),
+      orderInformation: {
+        amountDetails: { totalAmount: amount.toFixed(2), currency: 'USD' },
+      },
+      consumerAuthenticationInformation: {
+        ...(options.referenceId ? { referenceId: options.referenceId } : {}),
+        ...(options.returnUrl ? { returnUrl: options.returnUrl } : {}),
+      },
+    };
+    if (options.billingAddress) {
+      body.orderInformation.billTo = mapBillTo(options.billingAddress);
+    }
+    const result = await cybersourceRequestWithFallback('POST', '/risk/v1/authentications', body);
+    if (result) {
+      const { status, data } = result;
+      if (status >= 200 && status < 300) {
+        const cai = data.consumerAuthenticationInformation || {};
+        const authStatus = data.status;
+        const challengeRequired = authStatus === 'PENDING_AUTHENTICATION';
+        const authenticated = authStatus === 'AUTHENTICATION_SUCCESSFUL';
+        return {
+          configured: true,
+          success: authenticated || challengeRequired,
+          status: authStatus,
+          challengeRequired,
+          stepUpUrl: cai.stepUpUrl,
+          accessToken: cai.accessToken,
+          authenticationTransactionId: cai.authenticationTransactionId,
+          error: !authenticated && !challengeRequired ? mapCybersourceError(data.reason, data.message) : undefined,
+        };
+      }
+      return { configured: true, success: false, error: mapCybersourceError(data?.reason, data?.message) };
+    }
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+    }
+    logger.error('CXPay checkPayerAuthEnrollment error:', error);
+  }
+  return { configured: true, success: false };
+}
+
+/**
+ * 3DS step 3 — validate the result of a completed challenge before charging.
+ */
+export async function validatePayerAuthResults(authenticationTransactionId: string): Promise<PayerAuthResult> {
+  if (!hasRestCredentials()) {
+    return { configured: false, success: false };
+  }
+  try {
+    const body = {
+      clientReferenceInformation: { code: `pa_val_${Date.now()}` },
+      consumerAuthenticationInformation: { authenticationTransactionId },
+    };
+    const result = await cybersourceRequestWithFallback('POST', '/risk/v1/authentication-results', body);
+    if (result) {
+      const { status, data } = result;
+      if (status >= 200 && status < 300) {
+        const authStatus = data.status;
+        const authenticated = authStatus === 'AUTHENTICATION_SUCCESSFUL';
+        return {
+          configured: true,
+          success: authenticated,
+          status: authStatus,
+          authenticationTransactionId,
+          error: authenticated ? undefined : mapCybersourceError(data.reason, data.message),
+        };
+      }
+      return { configured: true, success: false, error: mapCybersourceError(data?.reason, data?.message) };
+    }
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      return { configured: true, success: false, error: 'Payment request timed out. Please try again.' };
+    }
+    logger.error('CXPay validatePayerAuthResults error:', error);
+  }
+  return { configured: true, success: false };
+}
+
+export async function createCharge(rawAmount: number, token: string, description: string, options: ChargeOptions = {}): Promise<CXPayResponse> {
   const amount = ensureDollarAmount(rawAmount);
   if (hasRestCredentials()) {
     try {
-      const body = {
+      const body: any = {
         clientReferenceInformation: {
           code: `inbonaire_${Date.now()}`
         },
@@ -385,6 +680,8 @@ export async function createCharge(rawAmount: number, token: string, description
           }
         }
       };
+
+      await applyChargeSecurity(body, { token }, options);
 
       const result = await cybersourceRequestWithFallback('POST', '/pts/v2/payments', body);
       if (result) {
@@ -486,11 +783,11 @@ export async function createCustomerVault(token: string): Promise<CXPayResponse>
   };
 }
 
-export async function chargeVault(vaultId: string, rawAmount: number, description: string): Promise<CXPayResponse> {
+export async function chargeVault(vaultId: string, rawAmount: number, description: string, options: ChargeOptions = {}): Promise<CXPayResponse> {
   const amount = ensureDollarAmount(rawAmount);
   if (hasRestCredentials()) {
     try {
-      const body = {
+      const body: any = {
         clientReferenceInformation: {
           code: `inbonaire_${Date.now()}`
         },
@@ -509,6 +806,8 @@ export async function chargeVault(vaultId: string, rawAmount: number, descriptio
           }
         }
       };
+
+      await applyChargeSecurity(body, { vaultId }, options);
 
       const result = await cybersourceRequestWithFallback('POST', '/pts/v2/payments', body);
       if (result) {

@@ -93,13 +93,13 @@ export function registerBusinessCreditsRoutes(app: Express): void {
     try {
       const businessId = parseInt(req.params.businessId as string);
       if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
-      const { subscriptionType } = req.body;
+      const { subscriptionType, paymentToken, billingAddress, payerAuth, binCountry } = req.body;
 
       if (!subscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'].includes(subscriptionType)) {
         return res.status(400).json({ message: "Invalid subscription type" });
       }
 
-      const subscription = await subscriptionService.createSubscription(businessId, subscriptionType);
+      const subscription = await subscriptionService.createSubscription(businessId, subscriptionType, paymentToken, { billingAddress, payerAuth, binCountry });
       return res.json(subscription);
     } catch (error: any) {
       logRouteError('Error creating subscription', error, req);

@@ -57,6 +57,7 @@ import { registerUserCommerceRoutes } from "./user-commerce";
 import { registerGiftsRoutes } from "./gifts";
 import { registerCronJobRoutes } from "./cron-jobs";
 import { registerAdminSuperadminRoutes } from "./admin-superadmin";
+import { registerPaymentSecurityRoutes } from "./payment-security";
 
 declare global {
   namespace Express {
@@ -423,6 +424,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerMiscEndpointsRoutes(app);
   registerSupportMiscRoutes(app);
   registerPaymentTailRoutes(app);
+  registerPaymentSecurityRoutes(app);
 
   return httpServer;
 }

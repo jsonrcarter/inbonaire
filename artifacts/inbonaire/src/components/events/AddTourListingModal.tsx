@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useUpload } from '@/hooks/use-upload';
 import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload, Video, RotateCcw } from 'lucide-react';
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
 
 const LISTING_TYPES = [
   { value: 'TOURS', label: 'Tours' },
@@ -358,7 +358,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
     },
   });
 
-  const handleToken = async (token: string, saveCard: boolean) => {
+  const handleToken = async (token: string, saveCard: boolean, extra?: CardPaymentExtra) => {
     const payload: any = {
       title: title.trim(),
       description: description.trim(),
@@ -371,6 +371,9 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       paymentToken: token,
       saveCard,
       oneTimeFee: isFree ? '0.00' : tourListingFee.toFixed(2),
+      billingAddress: extra?.billingAddress,
+      payerAuth: extra?.payerAuth,
+      binCountry: extra?.binCountry,
     };
 
     try {
@@ -677,6 +680,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
 
             <CardPaymentForm 
               onToken={handleToken}
+              amount={isFree ? undefined : tourListingFee}
               buttonLabel={`Pay $${tourListingFee} & Create Listing`}
               isPending={createMutation.isPending}
             />

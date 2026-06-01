@@ -100,7 +100,7 @@ app.post("/api/tour-listings/create-charge", async (req, res) => {
       } catch {}
     }
 
-    const { paymentToken, checkOnly } = req.body;
+    const { paymentToken, checkOnly, billingAddress, payerAuth, binCountry } = req.body;
     const pricing = await getAdPricing();
     if (checkOnly) {
       return res.json({ skipPayment: false, fee: pricing.tourListing });
@@ -111,7 +111,7 @@ app.post("/api/tour-listings/create-charge", async (req, res) => {
     }
 
     const tourFee = pricing.tourListing;
-    const chargeResult = await createCharge(tourFee, paymentToken, `Tour listing fee - ${user.username}`);
+    const chargeResult = await createCharge(tourFee, paymentToken, `Tour listing fee - ${user.username}`, { billingAddress, payerAuth, binCountry });
 
     if (!chargeResult.configured) {
       return res.status(503).json({ configured: false, message: chargeResult.message });

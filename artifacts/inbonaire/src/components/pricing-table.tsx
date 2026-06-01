@@ -7,7 +7,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
+import { run3dsSavedCard } from "@/lib/threeds";
 
 interface PricingData {
   TRANSACTION_FEES: {
@@ -83,10 +84,17 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
 
   // Subscribe mutation
   const subscribeMutation = useMutation({
-    mutationFn: async ({ subscriptionType, paymentToken }: { subscriptionType: string, paymentToken?: string }) => {
+    mutationFn: async ({ subscriptionType, paymentToken, extra }: { subscriptionType: string, paymentToken?: string, extra?: CardPaymentExtra }) => {
       const response = await fetch(`/api/subscriptions/create/${businessId}`, {
         method: 'POST',
-        body: JSON.stringify({ subscriptionType, paymentToken }),
+        credentials: 'include',
+        body: JSON.stringify({
+          subscriptionType,
+          paymentToken,
+          billingAddress: extra?.billingAddress,
+          payerAuth: extra?.payerAuth,
+          binCountry: extra?.binCountry,
+        }),
         headers: { 'Content-Type': 'application/json' },
       });
       if (!response.ok) throw new Error(await response.text());
@@ -267,7 +275,18 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
                               </p>
                               <Button 
                                 className="w-full"
-                                onClick={() => subscribeMutation.mutate({ subscriptionType: key })}
+                                onClick={async () => {
+                                  try {
+                                    const extra = await run3dsSavedCard(plan.monthlyCost);
+                                    subscribeMutation.mutate({ subscriptionType: key, extra });
+                                  } catch (err: any) {
+                                    toast({
+                                      title: "Card authentication failed",
+                                      description: err?.message || "Please try again or use a different card.",
+                                      variant: "destructive",
+                                    });
+                                  }
+                                }}
                                 disabled={subscribeMutation.isPending}
                               >
                                 {subscribeMutation.isPending ? "Subscribing..." : "Subscribe — charged to your saved card"}
@@ -285,7 +304,8 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
                               <h4 className="text-sm font-semibold">Set up monthly billing</h4>
                               <CardPaymentForm 
                                 buttonLabel="Save card and subscribe"
-                                onToken={(token) => subscribeMutation.mutate({ subscriptionType: key, paymentToken: token })}
+                                amount={plan.monthlyCost}
+                                onToken={(token, _saveCard, extra) => subscribeMutation.mutate({ subscriptionType: key, paymentToken: token, extra })}
                                 isPending={subscribeMutation.isPending}
                               />
                               <Button 

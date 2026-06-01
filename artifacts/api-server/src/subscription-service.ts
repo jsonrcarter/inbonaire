@@ -5,7 +5,7 @@
 
 import { type IStorage } from './storage';
 import { PRICING, calculateNextBillingDate, isInFreeTrial } from './shared/pricing';
-import { createCustomerVault, chargeVault } from './cxpayClient';
+import { createCustomerVault, chargeVault, type ChargeOptions } from './cxpayClient';
 
 export type BasePlanType = 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS';
 
@@ -30,7 +30,8 @@ export class SubscriptionService {
   async createSubscription(
     businessId: number,
     subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS',
-    paymentToken?: string
+    paymentToken?: string,
+    cardSecurity: ChargeOptions = {}
   ): Promise<SubscriptionDetails> {
     const business = await this.storage.getBusiness(businessId);
     if (!business) {
@@ -81,7 +82,7 @@ export class SubscriptionService {
       }
 
       // Charge the vault for the first month if not a trial
-      const chargeResponse = await chargeVault(cxpayVaultId, plan.monthlyCost, `Subscription: ${subscriptionType}`);
+      const chargeResponse = await chargeVault(cxpayVaultId, plan.monthlyCost, `Subscription: ${subscriptionType}`, cardSecurity);
       if (!chargeResponse.configured) {
         throw new Error(chargeResponse.message || 'Card payments are not configured');
       }

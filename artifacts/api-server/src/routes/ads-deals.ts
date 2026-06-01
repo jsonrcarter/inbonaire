@@ -1886,7 +1886,7 @@ The image must be print-ready and commercially polished. Do not include any spel
 
   app.post("/api/ads/banner", authMiddleware, async (req, res) => {
     try {
-      const { businessId, planId, category, paymentMethod, paymentToken } = req.body;
+      const { businessId, planId, category, paymentMethod, paymentToken, billingAddress, payerAuth, binCountry } = req.body;
       if (!businessId || !planId || !category) {
         return res.status(400).json({ message: "Missing required fields" });
       }
@@ -1905,7 +1905,7 @@ The image must be print-ready and commercially polished. Do not include any spel
       const plan = plans[planId];
       if (!plan) return res.status(400).json({ message: "Invalid plan ID" });
       if (paymentMethod === 'card' && paymentToken) {
-        const chargeResult = await createCharge(plan.price, paymentToken, `Promotional Banner - ${business.name}`);
+        const chargeResult = await createCharge(plan.price, paymentToken, `Promotional Banner - ${business.name}`, { billingAddress, payerAuth, binCountry });
         if (!chargeResult.configured) {
           return res.status(503).json({ configured: false, message: chargeResult.message });
         }

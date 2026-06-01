@@ -98,7 +98,7 @@ import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboa
 import { useLanguage } from "@/hooks/use-language";
 import { RentalUploadForm } from "@/components/business/rental-upload-form";
 import { ServiceUploadForm } from "@/components/business/service-upload-form";
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
 
 interface ServiceDashboardProps {
   businessAccount: any;
@@ -1335,11 +1335,14 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
   const [rentalPaymentMethod, setRentalPaymentMethod] = useState<'card' | 'wallet'>('card');
 
   const purchaseAccessMutation = useMutation({
-    mutationFn: async (params?: { paymentToken?: string }) => {
+    mutationFn: async (params?: { paymentToken?: string; extra?: CardPaymentExtra }) => {
       return apiRequest("POST", "/api/rental-access/purchase", {
         businessId,
         paymentMethod: params?.paymentToken ? 'card' : 'wallet',
         paymentToken: params?.paymentToken,
+        billingAddress: params?.extra?.billingAddress,
+        payerAuth: params?.extra?.payerAuth,
+        binCountry: params?.extra?.binCountry,
       });
     },
     onSuccess: () => {
@@ -1517,7 +1520,8 @@ function RentalManagementPanel({ businessId, onEdit, onDelete }: { businessId: n
               {rentalPaymentMethod === 'card' ? (
                 <div className="max-w-sm mx-auto">
                   <CardPaymentForm
-                    onToken={(token) => purchaseAccessMutation.mutate({ paymentToken: token })}
+                    onToken={(token, _saveCard, extra) => purchaseAccessMutation.mutate({ paymentToken: token, extra })}
+                    amount={rentalAccess?.fee ?? 80}
                     buttonLabel={`Pay $${rentalAccess?.fee ?? 80} — Unlock Rental Access`}
                     isPending={purchaseAccessMutation.isPending}
                   />

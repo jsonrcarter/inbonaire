@@ -587,7 +587,8 @@ export function registerUserCommerceRoutes(app: Express): void {
       return res.status(429).json({ error: 'Top-up already in progress. Please wait.' });
     }
     try {
-      const { paymentToken, saveCard } = req.body;
+      const { paymentToken, saveCard, billingAddress, payerAuth, binCountry } = req.body;
+      const chargeOptions = { billingAddress, payerAuth, binCountry };
       const amount = ensureDollarAmount(Number(req.body.amount));
 
       if (!amount || amount <= 0) {
@@ -638,9 +639,9 @@ export function registerUserCommerceRoutes(app: Express): void {
       });
 
       if (vaultId) {
-        chargeResult = await chargeVault(vaultId, amount, 'Wallet top-up (Saved Card)');
+        chargeResult = await chargeVault(vaultId, amount, 'Wallet top-up (Saved Card)', chargeOptions);
       } else if (paymentToken) {
-        chargeResult = await createCharge(amount, paymentToken, 'Wallet top-up (One-time Card)');
+        chargeResult = await createCharge(amount, paymentToken, 'Wallet top-up (One-time Card)', chargeOptions);
       } else {
         return res.status(400).json({ error: 'Payment method required' });
       }
@@ -1819,7 +1820,10 @@ export function registerUserCommerceRoutes(app: Express): void {
         orderId,
         cardToken,
         vaultId,
-        description
+        description,
+        billingAddress,
+        payerAuth,
+        binCountry
       } = req.body;
 
       if (!paymentMethod || !amount || Number(amount) <= 0) {
@@ -1888,10 +1892,11 @@ export function registerUserCommerceRoutes(app: Express): void {
           return res.status(400).json({ error: 'Card token or vault ID required for card payment' });
         }
         let result;
+        const chargeOptions = { billingAddress, payerAuth, binCountry };
         if (vaultId) {
-          result = await chargeVault(vaultId, normalizedAmount, description || `Order #${orderId}`);
+          result = await chargeVault(vaultId, normalizedAmount, description || `Order #${orderId}`, chargeOptions);
         } else {
-          result = await createCharge(normalizedAmount, cardToken, description || `Order #${orderId}`);
+          result = await createCharge(normalizedAmount, cardToken, description || `Order #${orderId}`, chargeOptions);
         }
         if (!result.configured) {
           failPayment('PROVIDER_NOT_CONFIGURED', { provider: 'cxpay' });
@@ -1934,6 +1939,19 @@ export function registerUserCommerceRoutes(app: Express): void {
         transactionId,
         description: description || `Payment for order #${orderId}`
       });
+
+      // When a real order was charged successfully, reflect it on the order itself.
+      // (POS flows pass synthetic ids that resolve to safeOrderId === null and are skipped.)
+      if (safeOrderId && status === 'PAID') {
+        try {
+          await storage.updateOrderPaymentStatus(safeOrderId, 'PAID');
+        } catch (orderUpdateError) {
+          logger.warn(
+            `Payment succeeded but failed to update order ${safeOrderId} paymentStatus to PAID`,
+            { err: orderUpdateError }
+          );
+        }
+      }
 
       const response: any = {
         ...payment,

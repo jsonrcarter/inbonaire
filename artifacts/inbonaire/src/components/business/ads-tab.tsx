@@ -33,7 +33,7 @@ import { HappyHourManagementTab } from "./happy-hour-management-tab";
 import { PosterMaker } from "./poster-maker";
 import { BusinessChallengesTab } from "./business-challenges-tab";
 import { PromoCodeManager } from "./promo-code-manager";
-import { CardPaymentForm } from "@/components/ui/card-payment-form";
+import { CardPaymentForm, type CardPaymentExtra } from "@/components/ui/card-payment-form";
 import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -95,7 +95,7 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   });
 
   const activateBannerMutation = useMutation({
-    mutationFn: async (opts: { paymentMethod: 'card' | 'wallet'; paymentToken?: string }) => {
+    mutationFn: async (opts: { paymentMethod: 'card' | 'wallet'; paymentToken?: string; billingAddress?: any; payerAuth?: any; binCountry?: string }) => {
       const category = businessType === "RESTAURANT" ? "FOOD" : businessType === "SHOP" ? "SHOPPING" : "SERVICES";
       const durationDays = selectedBannerTier === 'daily' ? 1 : selectedBannerTier === '15' ? 15 : 30;
       const planId = selectedBannerTier === 'daily' ? 'promotional_banner_daily' : selectedBannerTier === '15' ? 'promotional_banner_15' : 'promotional_banner_30';
@@ -106,6 +106,9 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
         category,
         paymentMethod: opts.paymentMethod,
         paymentToken: opts.paymentToken,
+        billingAddress: opts.billingAddress,
+        payerAuth: opts.payerAuth,
+        binCountry: opts.binCountry,
       });
       return res.json();
     },
@@ -165,8 +168,14 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
   const activeSpecialOffers = deals.filter(d => d.isActive && d.paymentStatus === 'PAID').length;
   const balance = creditInfo?.balance || 0;
 
-  const handleBannerCardPayment = (token: string) => {
-    activateBannerMutation.mutate({ paymentMethod: 'card', paymentToken: token });
+  const handleBannerCardPayment = (token: string, _saveCard?: boolean, extra?: CardPaymentExtra) => {
+    activateBannerMutation.mutate({
+      paymentMethod: 'card',
+      paymentToken: token,
+      billingAddress: extra?.billingAddress,
+      payerAuth: extra?.payerAuth,
+      binCountry: extra?.binCountry,
+    });
   };
 
   const handleBannerWalletPayment = () => {
@@ -577,7 +586,8 @@ export function AdsTab({ businessId, businessAccount, businessType }: AdsTabProp
                   Pay securely with your card. Your banner will be activated immediately after payment.
                 </p>
                 <CardPaymentForm
-                  onToken={(token) => handleBannerCardPayment(token)}
+                  onToken={handleBannerCardPayment}
+                  amount={selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30}
                   buttonLabel={`Pay $${(selectedBannerTier === 'daily' ? PROMOTIONAL_BANNER_DAILY : selectedBannerTier === '15' ? PROMOTIONAL_BANNER_15 : PROMOTIONAL_BANNER_30).toFixed(2)} — Activate Banner`}
                   isPending={activateBannerMutation.isPending}
                 />

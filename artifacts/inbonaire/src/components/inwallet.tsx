@@ -16,7 +16,8 @@ import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/hooks/use-auth';
-import { CardPaymentForm } from '@/components/ui/card-payment-form';
+import { CardPaymentForm, type CardPaymentExtra } from '@/components/ui/card-payment-form';
+import { run3dsSavedCard } from '@/lib/threeds';
 import { ReceiptDrawer } from '@/components/receipt-drawer';
 import { 
   CreditCard, 
@@ -460,7 +461,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
 
   // Mutation for wallet top-up by card
   const cardTopUpMutation = useMutation({
-    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean }) => {
+    mutationFn: async (data: { amount: number; paymentToken: string; saveCard: boolean; billingAddress?: any; payerAuth?: any; binCountry?: string }) => {
       const res = await apiRequest('POST', '/api/wallet/top-up/card', data);
       return res.json();
     },
@@ -508,7 +509,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
   });
 
   // Handle wallet top-up
-  const handleTopUpClick = () => {
+  const handleTopUpClick = async () => {
     const amount = parseFloat(topUpAmount);
     if (isNaN(amount) || amount <= 0) {
       toast({
@@ -521,8 +522,24 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
 
     if (user?.preferredPaymentMethod) {
       if (user.preferredPaymentMethod === 'card') {
-        // One-click top-up with saved card
-        cardTopUpMutation.mutate({ amount, paymentToken: 'saved', saveCard: false });
+        // One-click top-up with saved card — run 3-D Secure on the vault card first.
+        try {
+          const extra = await run3dsSavedCard(amount);
+          cardTopUpMutation.mutate({
+            amount,
+            paymentToken: 'saved',
+            saveCard: false,
+            billingAddress: extra.billingAddress,
+            payerAuth: extra.payerAuth,
+            binCountry: extra.binCountry,
+          });
+        } catch (err: any) {
+          toast({
+            title: "Card authentication failed",
+            description: err?.message || "Please try again or use a different method.",
+            variant: "destructive",
+          });
+        }
       } else {
         // One-click top-up with bank
         bankTopUpMutation.mutate(amount);
@@ -532,9 +549,16 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
     }
   };
 
-  const handleCardToken = (token: string, saveCard: boolean) => {
+  const handleCardToken = (token: string, saveCard: boolean, extra?: CardPaymentExtra) => {
     const amount = parseFloat(topUpAmount);
-    cardTopUpMutation.mutate({ amount, paymentToken: token, saveCard });
+    cardTopUpMutation.mutate({
+      amount,
+      paymentToken: token,
+      saveCard,
+      billingAddress: extra?.billingAddress,
+      payerAuth: extra?.payerAuth,
+      binCountry: extra?.binCountry,
+    });
   };
 
   // Fetch payment methods
@@ -1306,6 +1330,7 @@ export default function InWallet({ onTabChange }: InWalletProps = {}) {
               ) : selectedMethod === 'card' ? (
                 <CardPaymentForm 
                   onToken={handleCardToken} 
+                  amount={parseFloat(topUpAmount) || undefined}
                   buttonLabel={`Top Up $${topUpAmount} Securely`}
                   isPending={cardTopUpMutation.isPending}
                 />
