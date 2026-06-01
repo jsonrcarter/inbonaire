@@ -382,6 +382,8 @@ export default function App() {
                               <Route path="/trading" component={TradingPage} />
                               <Route path="/terms" component={TermsPage} />
                               <Route path="/privacy" component={PrivacyPage} />
+                              <Route path="/legal/terms"><Redirect to="/terms" /></Route>
+                              <Route path="/legal/privacy"><Redirect to="/privacy" /></Route>
                               <Route path="/cookies" component={CookiesPage} />
                               <Route path="/leaderboard" component={LeaderboardPage} />
                               <Route path="/pricing" component={PricingPage} />

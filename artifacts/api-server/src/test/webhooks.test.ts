@@ -250,12 +250,12 @@ afterAll(async () => {
 // ── CXPay webhook tests ───────────────────────────────────────────────────────
 
 describe('CXPay webhook endpoint — real routes + real PostgreSQL', () => {
-  it('returns 503 when CXPAY_WEBHOOK_SECRET env var is not set', async () => {
+  it('returns 500 when CXPAY_WEBHOOK_SECRET env var is not set', async () => {
     const saved = process.env.CXPAY_WEBHOOK_SECRET;
     delete process.env.CXPAY_WEBHOOK_SECRET;
     try {
       const res = await supertest(testApp).post('/api/webhooks/cxpay').send({});
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(500);
     } finally {
       process.env.CXPAY_WEBHOOK_SECRET = saved;
     }

@@ -74,14 +74,13 @@ test.describe("Wallet Top-Up Flow", () => {
 
       expect(hasDialog || hasAmount || hasFrame).toBeTruthy();
     } else {
-      // Top-up button not visible — just confirm the wallet section rendered.
+      // Top-up button not visible — confirm the wallet section itself rendered correctly.
+      // This asserts we're on the wallet tab (not a crash or error screen).
       const walletSection = page
         .getByText(/ƒ\s*[\d,]+|balance|inwallet/i)
         .or(page.getByRole("heading", { name: /wallet|inwallet/i }))
         .first();
-      const hasSomething = await walletSection.isVisible({ timeout: 5_000 }).catch(() => false);
-      // Pass as long as we are on the profile page without errors.
-      expect(hasSomething || true).toBeTruthy();
+      await expect(walletSection).toBeVisible({ timeout: 8_000 });
     }
   });
 });

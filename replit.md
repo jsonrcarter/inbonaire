@@ -108,7 +108,7 @@ All secrets are managed via Replit Secrets (environment variables). Never hardco
 | `CXPAY_REST_SHARED_SECRET_BACKUP` | No | Backup REST Shared Secret for automatic failover |
 | `CXPAY_API_KEY` | No | Legacy NMI security key (fallback if REST creds absent) |
 | `CXPAY_TOKENIZATION_KEY` | No | Frontend card tokenization key (public-safe) |
-| `CXPAY_BASE_URL` | No | Override Cybersource host (default: `api.cybersource.com`; set to sandbox host for testing) |
+| `CXPAY_BASE_URL` | No | Override Cybersource host. **Leave unset in production** — the default is `api.cybersource.com`. Only set this during local integration testing to point at the Cybersource sandbox host (`apitest.cybersource.com`). Never commit a sandbox URL. |
 | `CXPAY_NMI_URL` | No | Override NMI endpoint (default: `https://cxpay.transactiongateway.com/api/transact.php`) |
 | `CXPAY_WEBHOOK_SECRET` | Yes | HMAC-SHA256 secret for verifying inbound CXPay webhooks — set in CXPay merchant portal |
 

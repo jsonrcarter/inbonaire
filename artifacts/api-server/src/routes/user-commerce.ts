@@ -732,8 +732,8 @@ export function registerUserCommerceRoutes(app: Express): void {
     try {
       const webhookSecret = process.env.CXPAY_WEBHOOK_SECRET;
       if (!webhookSecret) {
-        logger.error('CXPay webhook: CXPAY_WEBHOOK_SECRET not configured — rejecting request');
-        return res.status(503).json({ error: 'Webhook verification not configured' });
+        logger.error('CXPay webhook: CXPAY_WEBHOOK_SECRET not configured — cannot verify request');
+        return res.status(500).json({ error: 'Webhook verification not configured' });
       }
 
       const signature = (req.headers['x-cxpay-signature'] || req.headers['v-c-signature']) as string | undefined;
