@@ -1191,7 +1191,7 @@ export const businessAccounts = pgTable("business_accounts", {
   minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }),
   subscriptionTier: text("subscription_tier").default('basic'), // 'basic' or 'premium'
   subscriptionExpiresAt: timestamp("subscription_expires_at"),
-  paymentMethod: text("payment_method"), // bank or paypal
+  paymentMethod: text("payment_method"), // 'paypal' | null — 'bank' is a legacy value, no longer written for new records
   paypalEmail: text("paypal_email"),
   lastSessionActivity: timestamp("last_session_activity"),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
