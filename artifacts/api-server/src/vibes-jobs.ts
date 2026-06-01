@@ -1,6 +1,8 @@
 import { storage } from './storage';
 import { deleteFirebaseStorageFile } from './firebase';
 import { logger } from './logger';
+import { withDbRetry, isTransientDbError } from './utils/db-retry';
+import { safeErrorMessage, safeErrorCode } from './utils/errors';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -9,7 +11,10 @@ async function runAlbumAutoCreationJob() {
   logger.info('[VibesJobs] Running album auto-creation check');
 
   try {
-    const eventsNeedingAlbum = await storage.getEventsNeedingAlbum();
+    const eventsNeedingAlbum = await withDbRetry(
+      () => storage.getEventsNeedingAlbum(),
+      { label: 'VibesJobs.autoCreation' },
+    );
     logger.info(`[VibesJobs] Found ${eventsNeedingAlbum.length} event(s) needing album creation`);
 
     for (const event of eventsNeedingAlbum) {
@@ -34,7 +39,14 @@ async function runAlbumAutoCreationJob() {
       }
     }
   } catch (error) {
-    logger.error('[VibesJobs] Album auto-creation job failed:', error);
+    if (isTransientDbError(error)) {
+      logger.debug('[VibesJobs] Album auto-creation skipped cycle due to transient DB connectivity; will retry next interval', {
+        code: safeErrorCode(error),
+        message: safeErrorMessage(error),
+      });
+    } else {
+      logger.error('[VibesJobs] Album auto-creation job failed:', error);
+    }
   }
 }
 
@@ -42,12 +54,18 @@ async function runAlbumArchiveJob() {
   logger.info('[VibesJobs] Running album archive check');
 
   try {
-    const albumsToArchive = await storage.getAlbumsToArchive();
+    const albumsToArchive = await withDbRetry(
+      () => storage.getAlbumsToArchive(),
+      { label: 'VibesJobs.archive' },
+    );
     logger.info(`[VibesJobs] Found ${albumsToArchive.length} album(s) to archive`);
 
     for (const { album } of albumsToArchive) {
       try {
-        await storage.archiveAlbum(album.id);
+        await withDbRetry(
+          () => storage.archiveAlbum(album.id),
+          { label: 'VibesJobs.archiveAlbum' },
+        );
 
         logger.info(`[VibesJobs] Archived album ${album.id}`);
       } catch (archiveError) {
@@ -63,7 +81,10 @@ async function runAlbumCleanupJob() {
   logger.info('[VibesJobs] Running expired album cleanup');
 
   try {
-    const expiredAlbums = await storage.getExpiredAlbums();
+    const expiredAlbums = await withDbRetry(
+      () => storage.getExpiredAlbums(),
+      { label: 'VibesJobs.cleanup' },
+    );
     logger.info(`[VibesJobs] Found ${expiredAlbums.length} expired album(s) to delete`);
 
     for (const album of expiredAlbums) {
