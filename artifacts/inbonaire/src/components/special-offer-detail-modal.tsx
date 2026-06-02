@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +94,10 @@ export function SpecialOfferDetailModal({
   const { toast } = useToast();
   const [hasExpired, setHasExpired] = useState(false);
   const handleExpire = useCallback(() => setHasExpired(true), []);
+
+  useEffect(() => {
+    if (isOpen) setHasExpired(false);
+  }, [deal?.id, isOpen]);
 
   if (!deal) return null;
 
