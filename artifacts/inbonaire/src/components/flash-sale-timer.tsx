@@ -10,6 +10,7 @@ interface FlashSaleTimerProps {
   onExpire?: () => void;
   icon?: React.ComponentType<{ className?: string }>;
   hideOnExpire?: boolean;
+  expiredLabel?: string;
 }
 
 function getTimeRemaining(endTime: Date) {
@@ -26,7 +27,7 @@ function getTimeRemaining(endTime: Date) {
   return { total, days, hours, minutes, seconds };
 }
 
-export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire, icon: IconComponent, hideOnExpire }: FlashSaleTimerProps) {
+export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire, icon: IconComponent, hideOnExpire, expiredLabel }: FlashSaleTimerProps) {
   const [timeLeft, setTimeLeft] = useState(() => getTimeRemaining(new Date(endTime)));
   
   useEffect(() => {
@@ -45,9 +46,19 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire,
   
   if (timeLeft.total <= 0) {
     if (hideOnExpire) return null;
+    const ExpiredIcon = IconComponent ?? Clock;
+    const label = expiredLabel ?? 'Ended';
     return (
-      <Badge variant="secondary" className={cn("bg-gray-100 text-gray-500", className)}>
-        Sale Ended
+      <Badge
+        className={cn(
+          "text-white border-0 p-[2px] bg-gradient-to-r from-slate-500 to-slate-400 animate-[pulse_3s_ease-in-out_infinite]",
+          className
+        )}
+      >
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-slate-600 text-white whitespace-nowrap overflow-hidden">
+          <ExpiredIcon className="h-3 w-3 flex-shrink-0" />
+          {label}
+        </span>
       </Badge>
     );
   }

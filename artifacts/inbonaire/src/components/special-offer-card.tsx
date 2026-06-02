@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ShoppingCart, Sparkles, Tag, X } from "lucide-react";
+import { ShoppingCart, Sparkles, Tag, X, Clock } from "lucide-react";
 import { FlashSaleTimer } from "./flash-sale-timer";
 import { CountdownTimer } from "./countdown-timer";
 import { cn } from "@/lib/utils";
@@ -185,7 +185,9 @@ export function SpecialOfferCard({
             <div className="absolute top-2 right-2">
               <FlashSaleTimer 
                 endTime={isFlashSaleActive ? offer?.flashSaleEndTime! : validUntil} 
-                variant="badge" 
+                variant="badge"
+                icon={Clock}
+                expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
               />
             </div>
           )}
@@ -273,7 +275,9 @@ export function SpecialOfferCard({
           <div className="absolute top-2 right-2">
             <FlashSaleTimer 
               endTime={isFlashSaleActive ? offer?.flashSaleEndTime! : validUntil} 
-              variant="badge" 
+              variant="badge"
+              icon={Clock}
+              expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
             />
           </div>
         )}

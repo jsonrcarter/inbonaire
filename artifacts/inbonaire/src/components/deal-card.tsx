@@ -7,7 +7,7 @@ import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
 import { FlashSaleTimer } from "./flash-sale-timer";
 import { CountdownTimer } from "./countdown-timer";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Tag } from "lucide-react";
+import { Sparkles, Tag, Clock } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { TranslatableText } from "@/components/translatable-text";
 
@@ -139,6 +139,8 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
             <FlashSaleTimer
               endTime={deal.validUntil}
               variant="badge"
+              icon={Clock}
+              expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
             />
           </div>
         )}
