@@ -1,3 +1,4 @@
+import { useState, useCallback } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +92,9 @@ export function SpecialOfferDetailModal({
   const [, setLocation] = useLocation();
   const { t } = useLanguage();
   const { toast } = useToast();
-  
+  const [hasExpired, setHasExpired] = useState(false);
+  const handleExpire = useCallback(() => setHasExpired(true), []);
+
   if (!deal) return null;
 
   const handleShare = async () => {
@@ -119,7 +122,7 @@ export function SpecialOfferDetailModal({
     }
   };
 
-  const isExpired = isExpiredProp || (deal.validUntil ? new Date(deal.validUntil) < new Date() : false);
+  const isExpired = isExpiredProp || hasExpired || (deal.validUntil ? new Date(deal.validUntil) < new Date() : false);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -171,6 +174,18 @@ export function SpecialOfferDetailModal({
             </div>
           )}
 
+          {deal.validUntil && (
+            <div className="flex justify-center">
+              <FlashSaleTimer
+                endTime={deal.validUntil}
+                variant={isExpired ? "badge" : "full"}
+                icon={Clock}
+                expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
+                onExpire={handleExpire}
+              />
+            </div>
+          )}
+
           <div className="flex items-center justify-between py-3 border-t border-b border-border/50">
             <div>
               {(deal.dealPrice || deal.originalPrice) && (
@@ -190,12 +205,9 @@ export function SpecialOfferDetailModal({
             </div>
             {deal.validUntil && (
               <div className="flex flex-col gap-1 items-end">
-                <FlashSaleTimer
-                  endTime={deal.validUntil}
-                  variant={isExpired ? "badge" : "full"}
-                  icon={Clock}
-                  expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
-                />
+                {!isExpired && (
+                  <CountdownTimer targetDate={deal.validUntil} prefix="Ends in " />
+                )}
                 <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
                   <Clock className="w-4 h-4" />
                   <span>{t('businessProfile.availability', 'Valid until')} {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
