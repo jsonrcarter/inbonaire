@@ -46,19 +46,26 @@ export function FlashSaleTimer({ endTime, className, variant = 'full', onExpire,
   
   if (timeLeft.total <= 0) {
     if (hideOnExpire) return null;
-    const ExpiredIcon = IconComponent ?? Clock;
-    const label = expiredLabel ?? 'Ended';
+    if (variant === 'badge') {
+      const ExpiredIcon = IconComponent ?? Clock;
+      const label = expiredLabel ?? 'Sale Ended';
+      return (
+        <Badge
+          className={cn(
+            "text-white border-0 p-[2px] bg-gradient-to-r from-slate-500 to-slate-400 animate-[pulse_3s_ease-in-out_infinite]",
+            className
+          )}
+        >
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-slate-600 text-white whitespace-nowrap overflow-hidden">
+            <ExpiredIcon className="h-3 w-3 flex-shrink-0" />
+            {label}
+          </span>
+        </Badge>
+      );
+    }
     return (
-      <Badge
-        className={cn(
-          "text-white border-0 p-[2px] bg-gradient-to-r from-slate-500 to-slate-400 animate-[pulse_3s_ease-in-out_infinite]",
-          className
-        )}
-      >
-        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-slate-600 text-white whitespace-nowrap overflow-hidden">
-          <ExpiredIcon className="h-3 w-3 flex-shrink-0" />
-          {label}
-        </span>
+      <Badge variant="secondary" className={cn("bg-gray-100 text-gray-500", className)}>
+        {expiredLabel ?? 'Sale Ended'}
       </Badge>
     );
   }

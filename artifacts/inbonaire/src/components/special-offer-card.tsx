@@ -188,6 +188,7 @@ export function SpecialOfferCard({
                 variant="badge"
                 icon={Clock}
                 expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
+                className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold"
               />
             </div>
           )}
@@ -278,6 +279,7 @@ export function SpecialOfferCard({
               variant="badge"
               icon={Clock}
               expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
+              className="shadow-lg shadow-black/40 ring-1 ring-white/20 backdrop-blur-sm px-2.5 py-1 text-xs font-bold"
             />
           </div>
         )}

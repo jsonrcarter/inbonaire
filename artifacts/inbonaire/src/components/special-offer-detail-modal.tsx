@@ -192,7 +192,7 @@ export function SpecialOfferDetailModal({
               <div className="flex flex-col gap-1 items-end">
                 <FlashSaleTimer
                   endTime={deal.validUntil}
-                  variant="badge"
+                  variant={isExpired ? "badge" : "full"}
                   icon={Clock}
                   expiredLabel={t('businessProfile.offerEnded', 'Offer Ended')}
                 />
