@@ -41,6 +41,7 @@ interface TicketDetailsPopupProps {
       title: string;
       imageUrl?: string;
       startDate: Date | string;
+      endDate?: Date | string | null;
       location?: string;
       refundsEnabled?: boolean;
       businessId?: number;
@@ -142,7 +143,29 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
     ? new Date(ticket.event.startDate)
     : null;
 
-  const canRequestRefund = ticket.status === 'ACTIVE' && ticket.event?.refundsEnabled !== false;
+  // Derive a display-only "ended" state: ticket is still ACTIVE in the DB but the event is over
+  const isEventConcluded = ticket.status === 'ACTIVE' && (() => {
+    const end = ticket.event?.endDate ? new Date(ticket.event.endDate) : null;
+    const start = ticket.event?.startDate ? new Date(ticket.event.startDate) : null;
+    return (end ?? start ?? null) !== null && (end ?? start)! < new Date();
+  })();
+
+  const displayStatus = isEventConcluded ? 'ENDED' : ticket.status;
+  const STATUS_LABELS_EXTENDED: Record<string, string> = {
+    ENDED: "Ended",
+    ACTIVE: "Active",
+    GIFTED: "Gifted",
+    USED: "Used",
+    CANCELLED: "Cancelled",
+    REFUND_REQUESTED: "Refund Pending",
+    REFUNDED: "Refunded",
+  };
+  const STATUS_VARIANTS_EXTENDED: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+    ENDED: "secondary",
+    ...STATUS_VARIANTS,
+  };
+
+  const canRequestRefund = ticket.status === 'ACTIVE' && !isEventConcluded && ticket.event?.refundsEnabled !== false;
   const isRefundPending = ticket.status === 'REFUND_REQUESTED';
   const isRefunded = ticket.status === 'REFUNDED';
 
@@ -261,10 +284,10 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                   {TICKET_TYPE_LABELS[ticket.ticketType as keyof typeof TICKET_TYPE_LABELS] || ticket.ticketType}
                 </Badge>
                 <Badge
-                  variant={STATUS_VARIANTS[ticket.status] || "secondary"}
+                  variant={STATUS_VARIANTS_EXTENDED[displayStatus] || "secondary"}
                   data-testid="ticket-status-badge"
                 >
-                  {STATUS_LABELS[ticket.status] || ticket.status}
+                  {STATUS_LABELS_EXTENDED[displayStatus] || displayStatus}
                 </Badge>
               </div>
             </div>

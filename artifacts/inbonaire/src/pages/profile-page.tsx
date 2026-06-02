@@ -1177,6 +1177,15 @@ export default function ProfilePage() {
     .map((t: any) => t.event)
     .filter(Boolean);
 
+  // Returns true when a ticket is ACTIVE but its event has already concluded
+  const isTicketEventEnded = (tk: any): boolean => {
+    if (tk?.status !== 'ACTIVE') return false;
+    const end = tk?.event?.endDate ? new Date(tk.event.endDate) : null;
+    const start = tk?.event?.startDate ? new Date(tk.event.startDate) : null;
+    const ref = end ?? start;
+    return ref !== null && ref < new Date();
+  };
+
   // Fetch user's wishlist
   const { data: wishlistItems = [], isLoading: loadingWishlist } = useQuery<any[]>({
     queryKey: ["/api/wishlists"],
@@ -3271,8 +3280,11 @@ export default function ProfilePage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="font-medium text-sm truncate">{event.title}</p>
                               {matchingTicket?.status && (
-                                <Badge variant={matchingTicket.status === 'ACTIVE' ? 'default' : matchingTicket.status === 'USED' ? 'secondary' : 'outline'} className="text-[10px] shrink-0">
-                                  {matchingTicket.status}
+                                <Badge
+                                  variant={isTicketEventEnded(matchingTicket) ? 'secondary' : matchingTicket.status === 'ACTIVE' ? 'default' : matchingTicket.status === 'USED' ? 'secondary' : 'outline'}
+                                  className="text-[10px] shrink-0"
+                                >
+                                  {isTicketEventEnded(matchingTicket) ? 'Ended' : matchingTicket.status}
                                 </Badge>
                               )}
                             </div>
@@ -6390,8 +6402,8 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : ticket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
-                        {ticket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : ticket.status === 'REFUNDED' ? 'Refunded' : ticket.status}
+                      <Badge variant={isTicketEventEnded(ticket) ? 'secondary' : ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : ticket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
+                        {isTicketEventEnded(ticket) ? 'Ended' : ticket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : ticket.status === 'REFUNDED' ? 'Refunded' : ticket.status}
                       </Badge>
                       {(ticket.isGift || ticket.giftMessage) && (
                         <div className="flex items-center gap-1 text-pink-500">
@@ -6632,8 +6644,8 @@ export default function ProfilePage() {
                     {/* Ticket Status */}
                     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                       <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
-                      <Badge variant={selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : selectedTicket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
-                        {selectedTicket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : selectedTicket.status === 'REFUNDED' ? 'Refunded' : selectedTicket.status}
+                      <Badge variant={isTicketEventEnded(selectedTicket) ? 'secondary' : selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : selectedTicket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
+                        {isTicketEventEnded(selectedTicket) ? 'Ended' : selectedTicket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : selectedTicket.status === 'REFUNDED' ? 'Refunded' : selectedTicket.status}
                       </Badge>
                     </div>
 
