@@ -998,6 +998,7 @@ export default function ProfilePage() {
   const [poolContributionAmount, setPoolContributionAmount] = React.useState('');
   const [showTicketsPopup, setShowTicketsPopup] = React.useState(false);
   const [showTicketDetailPopup, setShowTicketDetailPopup] = React.useState(false);
+  const [showGiftedTickets, setShowGiftedTickets] = React.useState(false);
   const [showBookingDetailDialog, setShowBookingDetailDialog] = React.useState(false);
   const [selectedBookingDetail, setSelectedBookingDetail] = React.useState<any>(null);
   const [showAddressDialog, setShowAddressDialog] = React.useState(false);
@@ -1184,6 +1185,29 @@ export default function ProfilePage() {
     const start = tk?.event?.startDate ? new Date(tk.event.startDate) : null;
     const ref = end ?? start;
     return ref !== null && ref < new Date();
+  };
+
+  // Returns display label and custom class for any ticket status
+  const getTicketStatusBadge = (tk: any): { label: string; className: string } => {
+    const status = isTicketEventEnded(tk) ? 'ENDED' : tk?.status;
+    switch (status) {
+      case 'ACTIVE':
+        return { label: 'Active', className: 'bg-green-600 text-white hover:bg-green-600/80' };
+      case 'ENDED':
+        return { label: 'Ended', className: 'bg-gray-500 text-white hover:bg-gray-500/80' };
+      case 'USED':
+        return { label: 'Used', className: 'bg-amber-500 text-white hover:bg-amber-500/80' };
+      case 'REFUNDED':
+        return { label: 'Refunded', className: 'bg-purple-600 text-white hover:bg-purple-600/80' };
+      case 'REFUND_REQUESTED':
+        return { label: 'Refund Pending', className: 'border-yellow-500 text-yellow-700 dark:text-yellow-300' };
+      case 'CANCELLED':
+        return { label: 'Cancelled', className: 'bg-red-600 text-white hover:bg-red-600/80' };
+      case 'GIFTED':
+        return { label: 'Gifted', className: 'bg-secondary text-secondary-foreground' };
+      default:
+        return { label: status || 'Active', className: 'bg-secondary text-secondary-foreground' };
+    }
   };
 
   // Fetch user's wishlist
@@ -3264,7 +3288,12 @@ export default function ProfilePage() {
                       return (
                         <div
                           key={`event-${idx}`}
-                          className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors flex items-center gap-3"
+                          className={cn(
+                            "p-3 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors flex items-center gap-3",
+                            matchingTicket?.isGift && matchingTicket?.receiverId === user?.id
+                              ? "bg-pink-50 dark:bg-pink-900/10 ring-1 ring-pink-300 dark:ring-pink-700"
+                              : "bg-green-500/10"
+                          )}
                           data-testid={`confirmed-event-${idx}`}
                           onClick={() => {
                             if (matchingTicket) {
@@ -3281,10 +3310,9 @@ export default function ProfilePage() {
                               <p className="font-medium text-sm truncate">{event.title}</p>
                               {matchingTicket?.status && (
                                 <Badge
-                                  variant={isTicketEventEnded(matchingTicket) ? 'secondary' : matchingTicket.status === 'ACTIVE' ? 'default' : matchingTicket.status === 'USED' ? 'secondary' : 'outline'}
-                                  className="text-[10px] shrink-0"
+                                  className={getTicketStatusBadge(matchingTicket).className + " text-[10px] shrink-0"}
                                 >
-                                  {isTicketEventEnded(matchingTicket) ? 'Ended' : matchingTicket.status}
+                                  {getTicketStatusBadge(matchingTicket).label}
                                 </Badge>
                               )}
                             </div>
@@ -4208,7 +4236,12 @@ export default function ProfilePage() {
                         return (
                           <div
                             key={idx}
-                            className="p-3 bg-green-500/10 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors"
+                            className={cn(
+                              "p-3 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors",
+                              matchingTicket?.isGift && matchingTicket?.receiverId === user?.id
+                                ? "bg-pink-50 dark:bg-pink-900/10 ring-1 ring-pink-300 dark:ring-pink-700"
+                                : "bg-green-500/10"
+                            )}
                             data-testid={`my-event-${idx}`}
                             onClick={() => {
                               if (matchingTicket) {
@@ -6369,10 +6402,15 @@ export default function ProfilePage() {
                 </Button>
               </div>
             ) : (
-              tickets.map((ticket: any, idx: number) => (
-                <div 
-                  key={idx} 
-                  className="p-4 bg-muted/50 rounded-lg space-y-2 cursor-pointer hover:bg-muted/70 transition-colors"
+              tickets.filter((t: any) => t.status !== 'GIFTED').map((ticket: any, idx: number) => (
+                <div
+                  key={idx}
+                  className={cn(
+                    "p-4 rounded-lg space-y-2 cursor-pointer transition-colors",
+                    ticket.isGift && ticket.receiverId === user?.id
+                      ? "ring-2 ring-pink-500 bg-muted/50 hover:bg-muted/70"
+                      : "bg-muted/50 hover:bg-muted/70"
+                  )}
                   onClick={() => {
                     setSelectedTicket(ticket);
                     setShowTicketsPopup(false);
@@ -6402,8 +6440,8 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <Badge variant={isTicketEventEnded(ticket) ? 'secondary' : ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : ticket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
-                        {isTicketEventEnded(ticket) ? 'Ended' : ticket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : ticket.status === 'REFUNDED' ? 'Refunded' : ticket.status}
+                      <Badge className={getTicketStatusBadge(ticket).className}>
+                        {getTicketStatusBadge(ticket).label}
                       </Badge>
                       {(ticket.isGift || ticket.giftMessage) && (
                         <div className="flex items-center gap-1 text-pink-500">
@@ -6422,6 +6460,57 @@ export default function ProfilePage() {
                 </div>
               ))
             )}
+            {/* Gifted Tickets dropdown */}
+            {(() => {
+              const giftedTickets = tickets.filter((t: any) => t.status === 'GIFTED');
+              if (giftedTickets.length === 0) return null;
+              return (
+                <div className="mt-4">
+                  <Collapsible open={showGiftedTickets} onOpenChange={setShowGiftedTickets}>
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" className="w-full justify-between h-9 px-2">
+                        <span className="text-sm font-medium">Gifted to Others</span>
+                        <span className="flex items-center gap-2">
+                          <Badge variant="secondary" className="text-[10px]">{giftedTickets.length}</Badge>
+                          {showGiftedTickets ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        </span>
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="space-y-2 mt-2">
+                      {giftedTickets.map((ticket: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="p-3 bg-muted/40 rounded-lg space-y-2 opacity-70"
+                          onClick={() => {
+                            setSelectedTicket(ticket);
+                            setShowTicketsPopup(false);
+                            setShowTicketDetailPopup(true);
+                          }}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                              {ticket.event?.imageUrl ? (
+                                <img src={ticket.event.imageUrl} alt={ticket.event.title} className="h-10 w-10 rounded object-cover opacity-60" />
+                              ) : (
+                                <div className="h-10 w-10 rounded bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                  <Ticket className="h-5 w-5 text-purple-500 opacity-60" />
+                                </div>
+                              )}
+                              <div>
+                                <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
+                                <p className="text-xs text-muted-foreground">#{ticket.ticketNumber}</p>
+                                <Badge className="mt-1 text-[10px] bg-secondary text-secondary-foreground">Gifted</Badge>
+                              </div>
+                            </div>
+                            <Gift className="h-4 w-4 text-pink-500 opacity-60" />
+                          </div>
+                        </div>
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+                </div>
+              );
+            })()}
           </div>
         </DialogContent>
       </Dialog>
@@ -6644,8 +6733,8 @@ export default function ProfilePage() {
                     {/* Ticket Status */}
                     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                       <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
-                      <Badge variant={isTicketEventEnded(selectedTicket) ? 'secondary' : selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : selectedTicket.status === 'REFUNDED' ? 'destructive' : 'outline'}>
-                        {isTicketEventEnded(selectedTicket) ? 'Ended' : selectedTicket.status === 'REFUND_REQUESTED' ? 'Refund Pending' : selectedTicket.status === 'REFUNDED' ? 'Refunded' : selectedTicket.status}
+                      <Badge className={getTicketStatusBadge(selectedTicket).className}>
+                        {getTicketStatusBadge(selectedTicket).label}
                       </Badge>
                     </div>
 
@@ -6671,8 +6760,17 @@ export default function ProfilePage() {
                         {selectedTicket.giftMessage && (
                           <p className="text-sm italic text-pink-600 dark:text-pink-400">"{selectedTicket.giftMessage}"</p>
                         )}
-                        {selectedTicket.giftSenderId && (
-                          <p className="text-xs text-muted-foreground mt-1">From a friend</p>
+                        {selectedTicket.senderName && (
+                          <div className="flex items-center gap-2 mt-2">
+                            {selectedTicket.senderPhotoUrl ? (
+                              <img src={selectedTicket.senderPhotoUrl} alt={selectedTicket.senderName} className="h-6 w-6 rounded-full object-cover border border-pink-200" />
+                            ) : (
+                              <div className="h-6 w-6 rounded-full bg-pink-200 dark:bg-pink-800 flex items-center justify-center text-[10px] font-bold text-pink-700 dark:text-pink-300">
+                                {selectedTicket.senderName[0].toUpperCase()}
+                              </div>
+                            )}
+                            <span className="text-xs font-medium text-pink-700 dark:text-pink-300">From {selectedTicket.senderName}</span>
+                          </div>
                         )}
                       </div>
                     )}

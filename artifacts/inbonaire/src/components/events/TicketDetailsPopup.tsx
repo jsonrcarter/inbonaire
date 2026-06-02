@@ -36,6 +36,12 @@ interface TicketDetailsPopupProps {
     ticketType: string;
     price: string;
     status: string;
+    isGift?: boolean;
+    senderId?: number | null;
+    receiverId?: number | null;
+    senderName?: string | null;
+    senderPhotoUrl?: string | null;
+    giftMessage?: string | null;
     event?: {
       id?: number;
       title: string;
@@ -60,6 +66,7 @@ const TICKET_TYPE_LABELS = {
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "Active",
+  ENDED: "Ended",
   GIFTED: "Gifted",
   USED: "Used",
   CANCELLED: "Cancelled",
@@ -69,11 +76,21 @@ const STATUS_LABELS: Record<string, string> = {
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   ACTIVE: "default",
+  ENDED: "secondary",
   GIFTED: "secondary",
   USED: "secondary",
   CANCELLED: "destructive",
   REFUND_REQUESTED: "outline",
   REFUNDED: "destructive",
+};
+
+const STATUS_BADGE_CLASS: Record<string, string> = {
+  ACTIVE: "bg-green-600 text-white hover:bg-green-600/80",
+  ENDED: "bg-gray-500 text-white hover:bg-gray-500/80",
+  USED: "bg-amber-500 text-white hover:bg-amber-500/80",
+  CANCELLED: "bg-red-600 text-white hover:bg-red-600/80",
+  REFUND_REQUESTED: "border-yellow-500 text-yellow-700 dark:text-yellow-300",
+  REFUNDED: "bg-purple-600 text-white hover:bg-purple-600/80",
 };
 
 export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = true, ownerName }: TicketDetailsPopupProps) {
@@ -151,23 +168,12 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
   })();
 
   const displayStatus = isEventConcluded ? 'ENDED' : ticket.status;
-  const STATUS_LABELS_EXTENDED: Record<string, string> = {
-    ENDED: "Ended",
-    ACTIVE: "Active",
-    GIFTED: "Gifted",
-    USED: "Used",
-    CANCELLED: "Cancelled",
-    REFUND_REQUESTED: "Refund Pending",
-    REFUNDED: "Refunded",
-  };
-  const STATUS_VARIANTS_EXTENDED: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-    ENDED: "secondary",
-    ...STATUS_VARIANTS,
-  };
-
+  const displayLabel = STATUS_LABELS[displayStatus] || displayStatus;
+  const badgeClass = STATUS_BADGE_CLASS[displayStatus] || "bg-secondary text-secondary-foreground";
   const canRequestRefund = ticket.status === 'ACTIVE' && !isEventConcluded && ticket.event?.refundsEnabled !== false;
   const isRefundPending = ticket.status === 'REFUND_REQUESTED';
   const isRefunded = ticket.status === 'REFUNDED';
+  const isGifted = ticket.status === 'GIFTED';
 
   return (
     <>
@@ -284,10 +290,11 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                   {TICKET_TYPE_LABELS[ticket.ticketType as keyof typeof TICKET_TYPE_LABELS] || ticket.ticketType}
                 </Badge>
                 <Badge
-                  variant={STATUS_VARIANTS_EXTENDED[displayStatus] || "secondary"}
+                  variant={STATUS_VARIANTS[displayStatus] || "secondary"}
+                  className={badgeClass}
                   data-testid="ticket-status-badge"
                 >
-                  {STATUS_LABELS_EXTENDED[displayStatus] || displayStatus}
+                  {displayLabel}
                 </Badge>
               </div>
             </div>
@@ -369,6 +376,30 @@ export function TicketDetailsPopup({ open, onOpenChange, ticket, canViewQr = tru
                 <p className="text-sm font-medium text-green-800 dark:text-green-200">
                   Refund has been processed to your wallet
                 </p>
+              </div>
+            )}
+
+            {ticket.isGift && (
+              <div className="p-3 bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800 rounded-lg">
+                <div className="flex items-center gap-2 mb-2">
+                  <Gift className="h-4 w-4 text-pink-500" />
+                  <span className="text-sm font-medium text-pink-600 dark:text-pink-400">This is a gift ticket!</span>
+                </div>
+                {ticket.giftMessage && (
+                  <p className="text-sm italic text-pink-600 dark:text-pink-400">"{ticket.giftMessage}"</p>
+                )}
+                {ticket.senderName && (
+                  <div className="flex items-center gap-2 mt-2">
+                    {ticket.senderPhotoUrl ? (
+                      <img src={ticket.senderPhotoUrl} alt={ticket.senderName} className="h-6 w-6 rounded-full object-cover border border-pink-200" />
+                    ) : (
+                      <div className="h-6 w-6 rounded-full bg-pink-200 dark:bg-pink-800 flex items-center justify-center text-[10px] font-bold text-pink-700 dark:text-pink-300">
+                        {ticket.senderName[0].toUpperCase()}
+                      </div>
+                    )}
+                    <span className="text-xs font-medium text-pink-700 dark:text-pink-300">From {ticket.senderName}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

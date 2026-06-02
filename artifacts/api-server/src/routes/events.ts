@@ -1193,12 +1193,14 @@ export function registerEventsRoutes(app: Express): void {
     try {
       const tickets = await storage.getUserTickets(req.user!.id);
 
-      // Enhance tickets with event information + business info + attendee count
+      // Enhance tickets with event information + business info + attendee count + sender info
       const enhancedTickets = await Promise.all(tickets.map(async (ticket) => {
         const event = await storage.getEvent(ticket.eventId);
         let businessName: string | null = null;
         let businessLogoUrl: string | null = null;
         let attendeeCount = 0;
+        let senderName: string | null = null;
+        let senderPhotoUrl: string | null = null;
         if (event?.businessId) {
           const business = await storage.getBusiness(event.businessId);
           businessName = business?.name ?? null;
@@ -1209,9 +1211,19 @@ export function registerEventsRoutes(app: Express): void {
           .from(eventAttendees)
           .where(eq(eventAttendees.eventId, ticket.eventId));
         attendeeCount = Number(attendeeCountRaw ?? 0);
+        if (ticket.senderId) {
+          const [sender] = await db
+            .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, photoUrl: users.photoUrl })
+            .from(users)
+            .where(eq(users.id, ticket.senderId));
+          senderName = sender?.displayName || sender?.fullName || sender?.username || null;
+          senderPhotoUrl = sender?.photoUrl || null;
+        }
         return {
           ...ticket,
-          event: event ? { ...event, businessName, businessLogoUrl, attendeeCount } : null
+          event: event ? { ...event, businessName, businessLogoUrl, attendeeCount } : null,
+          senderName,
+          senderPhotoUrl
         };
       }));
 
@@ -1242,12 +1254,24 @@ export function registerEventsRoutes(app: Express): void {
         return res.status(403).json({ message: "Access denied" });
       }
 
-      // Enhance with event information
+      // Enhance with event information + sender info
       const event = await storage.getEvent(ticket.eventId);
+      let senderName: string | null = null;
+      let senderPhotoUrl: string | null = null;
+      if (ticket.senderId) {
+        const [sender] = await db
+          .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, photoUrl: users.photoUrl })
+          .from(users)
+          .where(eq(users.id, ticket.senderId));
+        senderName = sender?.displayName || sender?.fullName || sender?.username || null;
+        senderPhotoUrl = sender?.photoUrl || null;
+      }
 
       return res.json({
         ...ticket,
-        event: event || null
+        event: event || null,
+        senderName,
+        senderPhotoUrl
       });
     } catch (error) {
       logRouteError('Error fetching ticket', error, req);
