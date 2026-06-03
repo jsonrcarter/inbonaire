@@ -11700,7 +11700,7 @@ export class DatabaseStorage {
 
   async getEmployeesByUserId(userId: number): Promise<BusinessEmployee[]> {
     return await db.select().from(businessEmployees)
-      .where(eq(businessEmployees.userId, userId));
+      .where(and(eq(businessEmployees.userId, userId), eq(businessEmployees.status, 'ACTIVE')));
   }
 
   // ============================================================================

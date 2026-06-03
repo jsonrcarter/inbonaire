@@ -2250,8 +2250,10 @@ export function registerTeamsRoutes(app: Express): void {
         }));
       }
 
-      const enriched = await Promise.all(employments.map(async (emp) => {
+      const enrichedRaw = await Promise.all(employments.map(async (emp) => {
         const business = await storage.getBusiness(emp.businessId);
+        // Skip employments whose business has been deleted from inBonaire
+        if (!business) return null;
         const approvedRequests = await storage.getApprovedTimeOffForEmployee(emp.id);
         const schedules = await storage.getEmployeeSchedulesByEmployee(emp.id);
         const yearStart = currentLeaveYearStart(emp.leaveYearStart || '2025-01-01');
@@ -2264,7 +2266,8 @@ export function registerTeamsRoutes(app: Express): void {
         return {
           employeeId: emp.id,
           businessId: emp.businessId,
-          businessName: business?.name || `Business #${emp.businessId}`,
+          businessName: business.name,
+          businessIsOnVacation: business.isActive === false,
           position: emp.position || null,
           annualLeaveAllowance: allowance,
           annualLeaveAllowanceHours: allowanceHours,
@@ -2279,6 +2282,7 @@ export function registerTeamsRoutes(app: Express): void {
           paidRemainingHours: allowanceHours !== null ? Math.max(0, allowanceHours - paidUsedHours) : null,
         };
       }));
+      const enriched = enrichedRaw.filter((e): e is NonNullable<typeof e> => e !== null);
       return res.json(enriched);
     } catch (error: any) {
       logRouteError('Error fetching employments', error, req);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -14,7 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import {
   Calendar, Plus, Clock, CheckCircle, XCircle, AlertCircle, Building2,
   Sun, AlertTriangle, ChevronDown, ChevronUp, Briefcase, BookOpen,
-  CalendarDays, DollarSign, Ban, Users
+  CalendarDays, DollarSign, Ban, Users, Palmtree, Coffee, LogIn, LogOut as LogOutIcon,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -22,6 +22,7 @@ type Employment = {
   employeeId: number;
   businessId: number;
   businessName: string;
+  businessIsOnVacation?: boolean;
   position: string | null;
   annualLeaveAllowance: number | null;
   annualLeaveAllowanceHours: number | null;
@@ -90,6 +91,24 @@ type WorkBooking = {
   fullName?: string;
 };
 
+type ClockStatusSession = {
+  id: number;
+  businessId: number;
+  businessName: string;
+  businessType?: string;
+  employeeId: number;
+  position?: string;
+  clockInTime: string;
+  isOnBreak: boolean;
+  breakStartTime: string | null;
+  totalBreakMinutes: number;
+};
+
+type ClockStatus = {
+  clockedIn: boolean;
+  session: ClockStatusSession | null;
+};
+
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -148,6 +167,58 @@ function formatTime(t: string) {
   }
 }
 
+function formatElapsed(fromIso: string | null | undefined): string {
+  if (!fromIso) return "";
+  const diffMs = Date.now() - new Date(fromIso).getTime();
+  if (diffMs < 0) return "";
+  const totalMins = Math.floor(diffMs / 60000);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (h === 0) return `${m}m`;
+  return `${h}h ${m}m`;
+}
+
+function ClockStatusPill({ emp, clockStatus, now }: { emp: Employment; clockStatus: ClockStatus | undefined; now: number }) {
+  const session = clockStatus?.session;
+  const isCurrentBusiness = session?.businessId === emp.businessId;
+
+  if (emp.businessIsOnVacation) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+        <Palmtree className="h-3 w-3" />
+        Business on Vacation
+      </span>
+    );
+  }
+
+  if (isCurrentBusiness && session?.isOnBreak) {
+    const elapsed = formatElapsed(session.breakStartTime);
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-orange-50 text-orange-700 border border-orange-200">
+        <Coffee className="h-3 w-3" />
+        On Break{elapsed ? ` · ${elapsed}` : ""}
+      </span>
+    );
+  }
+
+  if (isCurrentBusiness && clockStatus?.clockedIn) {
+    const elapsed = formatElapsed(session?.clockInTime);
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">
+        <LogIn className="h-3 w-3" />
+        Clocked In{elapsed ? ` · ${elapsed}` : ""}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
+      <LogOutIcon className="h-3 w-3" />
+      Clocked Out
+    </span>
+  );
+}
+
 export function EmployeeTimeOffSection() {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -158,6 +229,12 @@ export function EmployeeTimeOffSection() {
   const [leaveType, setLeaveType] = useState<"PAID" | "UNPAID">("PAID");
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"leave" | "schedule" | "bookings">("leave");
+  // Live ticker — updates every 60s so elapsed time stays fresh without a refetch
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const { data: employments = [], isLoading: employmentsLoading, isError: employmentsError, refetch: refetchEmployments } = useQuery<Employment[]>({
     queryKey: ["/api/teams/my-employments"],
@@ -168,6 +245,18 @@ export function EmployeeTimeOffSection() {
       return res.json();
     },
     retry: 1,
+  });
+
+  const { data: clockStatus } = useQuery<ClockStatus>({
+    queryKey: ["/api/teams/clock-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/teams/clock-status", { credentials: "include" });
+      if (!res.ok) return { clockedIn: false, session: null };
+      return res.json();
+    },
+    enabled: employments.length > 0,
+    refetchInterval: 60_000,
+    retry: false,
   });
 
   const { data: timeOffData, isLoading: requestsLoading } = useQuery<{ requests: TimeOffRequest[]; balances: LeaveBalance[] }>({
@@ -388,10 +477,16 @@ export function EmployeeTimeOffSection() {
                         const hasAllowance = bal.annualLeaveAllowance !== null;
                         return (
                           <div key={bal.employeeId} className="border rounded-lg p-4 bg-muted/20 space-y-3">
-                            <div className="flex items-center gap-2">
-                              <Building2 className="h-4 w-4 text-muted-foreground" />
-                              <span className="text-sm font-semibold">{emp?.businessName || `Business #${bal.employeeId}`}</span>
-                              {emp?.position && <Badge variant="secondary" className="text-xs">{emp.position}</Badge>}
+                            {/* Business name + position + status pill */}
+                            <div className="flex items-start justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                                <span className="text-sm font-semibold truncate">{emp?.businessName || `Business #${bal.employeeId}`}</span>
+                                {emp?.position && <Badge variant="secondary" className="text-xs shrink-0">{emp.position}</Badge>}
+                              </div>
+                              {emp && (
+                                <ClockStatusPill emp={emp} clockStatus={clockStatus} now={now} />
+                              )}
                             </div>
 
                             {/* Paid leave */}
@@ -460,6 +555,25 @@ export function EmployeeTimeOffSection() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {/* When balances haven't loaded yet but we have employments, show per-employer status pills */}
+                  {balances.length === 0 && employments.length > 0 && !requestsLoading && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {employments.map(emp => (
+                        <div key={emp.employeeId} className="border rounded-lg p-4 bg-muted/20 space-y-2">
+                          <div className="flex items-start justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span className="text-sm font-semibold truncate">{emp.businessName}</span>
+                              {emp.position && <Badge variant="secondary" className="text-xs shrink-0">{emp.position}</Badge>}
+                            </div>
+                            <ClockStatusPill emp={emp} clockStatus={clockStatus} now={now} />
+                          </div>
+                          <p className="text-xs text-muted-foreground italic">No leave allowance set by manager yet.</p>
+                        </div>
+                      ))}
                     </div>
                   )}
 

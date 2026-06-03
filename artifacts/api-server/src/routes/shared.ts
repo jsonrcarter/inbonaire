@@ -72,8 +72,9 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
         const session = await storage.getActiveClockSession(req.user!.id);
         if (session) { businessId = session.businessId; }
         else {
-          const emp = await storage.getEmployeeByUserId(req.user!.id);
-          if (emp) businessId = emp.businessId;
+          // Use plural (ACTIVE-only filtered) to find the correct employer
+          const emps = await storage.getEmployeesByUserId(req.user!.id);
+          if (emps.length > 0) businessId = emps[0].businessId;
         }
         if (!businessId) {
           const ownedBiz = await storage.getBusinessByOwnerId(req.user!.id);
