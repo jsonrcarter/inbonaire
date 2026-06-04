@@ -2,7 +2,7 @@ import type { Plugin, ViteDevServer } from 'vite';
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 // @ts-expect-error — plain ESM utility shared with serve.mjs (no .d.ts needed)
-import { BOT_UA_RE, injectMeta, buildBusinessMeta, fetchBusiness } from './seo-utils.mjs';
+import { BOT_UA_RE, injectMeta, injectJsonLd, buildBusinessMeta, buildBusinessJsonLd, fetchBusiness, LISTING_JSON_LD } from './seo-utils.mjs';
 
 const LISTING_META: Record<string, { title: string; description: string }> = {
   '/food': {
@@ -16,12 +16,12 @@ const LISTING_META: Record<string, { title: string; description: string }> = {
       'Shop local stores and boutiques in Bonaire. Find clothing, souvenirs, groceries, electronics, home goods, and more from island businesses.',
   },
   '/services': {
-    title: 'Services in Bonaire | inBonaire',
+    title: 'Local Services in Bonaire — Professionals & Providers | inBonaire',
     description:
       'Find local services in Bonaire: beauty, wellness, fitness, home repair, healthcare, professional services, and more from trusted island providers.',
   },
   '/events': {
-    title: 'Events & Activities in Bonaire | inBonaire',
+    title: 'Events & Things To Do in Bonaire | inBonaire',
     description:
       'Discover upcoming events, activities, happy hours, and challenges in Bonaire. Join local experiences, community events, and island entertainment.',
   },
@@ -60,11 +60,19 @@ export function botMetaPlugin(apiPort = 8080): Plugin {
             if (meta) {
               html = injectMeta(html, meta);
             }
+            const jsonLd = buildBusinessJsonLd(biz, id);
+            if (jsonLd) {
+              html = injectJsonLd(html, jsonLd);
+            }
           } else {
             const listingMeta = LISTING_META[pathname];
             if (listingMeta) {
               const ogUrl = `https://inbonaire.com${pathname}`;
               html = injectMeta(html, { ...listingMeta, ogUrl, canonical: ogUrl });
+              const listingJsonLd = LISTING_JSON_LD[pathname];
+              if (listingJsonLd) {
+                html = injectJsonLd(html, listingJsonLd);
+              }
             }
           }
 
@@ -92,7 +100,11 @@ export function botMetaPlugin(apiPort = 8080): Plugin {
         const dir = join(outDir, slug);
         mkdirSync(dir, { recursive: true });
         const ogUrl = `https://inbonaire.com${route}`;
-        const html = injectMeta(base, { ...meta, ogUrl, canonical: ogUrl });
+        let html = injectMeta(base, { ...meta, ogUrl, canonical: ogUrl });
+        const listingJsonLd = LISTING_JSON_LD[route];
+        if (listingJsonLd) {
+          html = injectJsonLd(html, listingJsonLd);
+        }
         writeFileSync(join(dir, 'index.html'), html, 'utf-8');
       }
     },
