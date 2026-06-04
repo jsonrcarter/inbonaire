@@ -7,6 +7,7 @@ import { logger } from "./logger";
 import { registerRoutes } from "./routes/routes";
 import firestoreRoutes from "./firestore/routes";
 import uploadRoutes from "./routes/upload";
+import sitemapRoutes from "./routes/sitemap";
 import { startBillingJobs } from "./billing-jobs";
 import { startVibesJobs } from "./vibes-jobs";
 import { startBookingReminderJobs } from "./booking-reminder-jobs";
@@ -99,6 +100,7 @@ process.on("unhandledRejection", (reason) => {
 
   app.use("/api/firestore", firestoreRoutes);
   app.use("/api", uploadRoutes);
+  app.use("/api", sitemapRoutes);
 
   // Sentry error handler must be registered after all routes and before any
   // custom error handler so it can capture unhandled errors from route handlers.

@@ -270,6 +270,28 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
+      <div className="mx-4 mt-4 mb-1 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40 rounded-lg">
+        <p className="font-semibold text-sm text-blue-900 dark:text-blue-100 mb-1">🔍 Google Search Console</p>
+        <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
+          Submit inbonaire.com to Search Console and index the sitemap to boost Google rankings.
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 items-center">
+          <a
+            href="https://search.google.com/search-console"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2"
+          >
+            Open Search Console ↗
+          </a>
+          <span className="text-xs text-blue-600 dark:text-blue-400">
+            Sitemap URL:{' '}
+            <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded text-xs">
+              https://inbonaire.com/api/sitemap.xml
+            </code>
+          </span>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" onClick={() => navigate('/profile')}>

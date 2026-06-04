@@ -155,6 +155,19 @@ const CookiesPage = lazy(() => import('@/pages/cookies-page'));
 const ForcedPasswordChangePage = lazy(() => import('@/pages/forced-password-change-page'));
 const CompleteProfilePage = lazy(() => import('@/pages/complete-profile-page'));
 
+const BonaireRestaurantsPage = lazy(() => import('@/pages/seo/bonaire-restaurants'));
+const BonaireFoodDeliveryPage = lazy(() => import('@/pages/seo/bonaire-food-delivery'));
+const ThingsToDoInBonairePage = lazy(() => import('@/pages/seo/things-to-do-in-bonaire'));
+const BonaireTourBookingPage = lazy(() => import('@/pages/seo/bonaire-tours'));
+const BonaireDivingPage = lazy(() => import('@/pages/seo/bonaire-diving'));
+const BonaireWaterSportsPage = lazy(() => import('@/pages/seo/bonaire-water-sports'));
+const BonaireEventsPage = lazy(() => import('@/pages/seo/bonaire-events'));
+const BonaireHappyHourPage = lazy(() => import('@/pages/seo/bonaire-happy-hour'));
+const BonaireRentalsPage = lazy(() => import('@/pages/seo/bonaire-rentals'));
+const BonaireServicesPage = lazy(() => import('@/pages/seo/bonaire-services'));
+const BonaireShoppingPage = lazy(() => import('@/pages/seo/bonaire-shopping'));
+const BonaireBusinessDirectoryPage = lazy(() => import('@/pages/seo/bonaire-businesses'));
+
 // Dashboard redirect component - maps old dashboard tabs to new profile tabs
 function DashboardRedirect() {
   const [, navigate] = useLocation();
@@ -399,6 +412,18 @@ export default function App() {
                               <AdminRoute path="/admin-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Admin dashboard error"><AdminDashboardPage /></SectionErrorBoundary>} />
                               <SupportRoute path="/support-dashboard" component={() => <SectionErrorBoundary fallbackTitle="Support dashboard error"><SupportDashboardPage /></SectionErrorBoundary>} />
                               <ProtectedRoute path="/teams" component={() => <SectionErrorBoundary fallbackTitle="Teams error"><TeamsDashboardPage /></SectionErrorBoundary>} />
+                              <Route path="/bonaire-restaurants" component={BonaireRestaurantsPage} />
+                              <Route path="/bonaire-food-delivery" component={BonaireFoodDeliveryPage} />
+                              <Route path="/things-to-do-in-bonaire" component={ThingsToDoInBonairePage} />
+                              <Route path="/bonaire-tours" component={BonaireTourBookingPage} />
+                              <Route path="/bonaire-diving" component={BonaireDivingPage} />
+                              <Route path="/bonaire-water-sports" component={BonaireWaterSportsPage} />
+                              <Route path="/bonaire-events" component={BonaireEventsPage} />
+                              <Route path="/bonaire-happy-hour" component={BonaireHappyHourPage} />
+                              <Route path="/bonaire-rentals" component={BonaireRentalsPage} />
+                              <Route path="/bonaire-services" component={BonaireServicesPage} />
+                              <Route path="/bonaire-shopping" component={BonaireShoppingPage} />
+                              <Route path="/bonaire-businesses" component={BonaireBusinessDirectoryPage} />
                               <Route component={NotFound} />
                             </Switch>
                             </Suspense>

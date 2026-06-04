@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { uploadToServer } from "@/lib/upload";
@@ -71,6 +71,7 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
 import { calculateOnlineFee } from "@shared/pricing";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { ImageLightbox } from "@/components/image-lightbox";
@@ -919,6 +920,58 @@ export default function EventsPage() {
   const [editTicketTiers, setEditTicketTiers] = useState<Array<{ id?: number; ticketType: string; price: string; totalAvailable: string; maxPerUser: string; description: string; _deleted?: boolean }>>([]);
 
   const { data: apiEvents, isError: eventsError, refetch: refetchEvents } = useQuery<any[]>({ queryKey: ['/api/events'], staleTime: 30_000, refetchOnMount: 'always' });
+
+  const eventsJsonLd = useMemo(() => {
+    const upcoming = (apiEvents ?? [])
+      .filter((e: any) => !isEventPast(e))
+      .slice(0, 10);
+    if (upcoming.length === 0) return null;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Upcoming Events in Bonaire',
+      url: 'https://inbonaire.com/events',
+      itemListElement: upcoming.map((e: any, i: number) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'Event',
+          '@id': `https://inbonaire.com/events?highlight=${e.id}`,
+          name: e.title,
+          description: e.description ?? undefined,
+          startDate: e.startDate
+            ? new Date(e.startDate).toISOString()
+            : e.date ? new Date(e.date).toISOString() : undefined,
+          ...(e.endDate ? { endDate: new Date(e.endDate).toISOString() } : {}),
+          url: `https://inbonaire.com/events?highlight=${e.id}`,
+          ...(e.imageUrl ? { image: e.imageUrl } : {}),
+          location: {
+            '@type': 'Place',
+            name: e.location ?? 'Bonaire',
+            address: { '@type': 'PostalAddress', addressLocality: 'Bonaire', addressCountry: 'BQ' },
+          },
+          ...(e.businessName ? {
+            organizer: {
+              '@type': 'Organization',
+              name: e.businessName,
+              url: `https://inbonaire.com/business/${e.businessId}`,
+            },
+          } : {}),
+          ...(e.price != null && parseFloat(e.price) >= 0 ? {
+            offers: {
+              '@type': 'Offer',
+              price: parseFloat(e.price).toFixed(2),
+              priceCurrency: 'USD',
+              availability: 'https://schema.org/InStock',
+            },
+          } : {}),
+          eventStatus: 'https://schema.org/EventScheduled',
+          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        },
+      })),
+    };
+  }, [apiEvents]);
+  useJsonLd(eventsJsonLd);
   const { data: apiChallenges, isError: challengesError, refetch: refetchChallenges } = useQuery<any[]>({ queryKey: ['/api/challenges/active'] });
   const { data: apiFriends, isError: friendsError, refetch: refetchFriends } = useQuery<any[]>({ queryKey: ['/api/friends'], enabled: !!user });
   const { data: happyHourListings = [], isLoading: loadingHappyHour, isError: happyHourError, refetch: refetchHappyHour } = useQuery<any[]>({ queryKey: ['/api/happy-hour'] });

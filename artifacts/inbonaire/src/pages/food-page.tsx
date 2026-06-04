@@ -10,7 +10,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import LoadingFallback from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus, Truck, MapPin, Store, Building2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { Card } from "@/components/ui/card";
 import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
@@ -53,8 +54,8 @@ export default function FoodPage() {
 
   const isHomepage = currentPath === '/' || currentPath === '/home';
   useDocumentMeta({
-    title: isHomepage ? undefined : 'Restaurants & Food in Bonaire',
-    description: isHomepage ? undefined : 'Order food from local restaurants, food trucks, and cafés in Bonaire. Browse menus, discover local cuisine, and get delivery or takeout.',
+    title: isHomepage ? undefined : 'Restaurants & Food Delivery in Bonaire',
+    description: isHomepage ? undefined : 'Order food from local restaurants, food trucks, and cafés in Bonaire. Browse menus, discover Caribbean cuisine, and get delivery or takeout.',
     ogUrl: isHomepage ? undefined : 'https://inbonaire.com/food',
     canonicalUrl: isHomepage ? undefined : 'https://inbonaire.com/food',
   });
@@ -139,6 +140,60 @@ export default function FoodPage() {
       return res.json();
     }
   });
+
+  const foodJsonLd = useMemo(() => {
+    if ((restaurants as any[]).length === 0) return null;
+    const itemList = {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Restaurants in Bonaire',
+      url: 'https://inbonaire.com/food',
+      itemListElement: (restaurants as any[]).slice(0, 20).map((r: any, idx: number) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        item: {
+          '@type': 'Restaurant',
+          '@id': `https://inbonaire.com/business/${r.id}`,
+          name: r.name,
+          url: `https://inbonaire.com/business/${r.id}`,
+          ...(r.address ? { address: { '@type': 'PostalAddress', streetAddress: r.address, addressLocality: 'Bonaire', addressCountry: 'BQ' } } : {}),
+          ...(r.logoUrl || r.imageUrl ? { image: r.logoUrl || r.imageUrl } : {}),
+          ...(typeof r.avgRating === 'number' && r.avgRating > 0 && (r.reviewCount || r.ratingCount) > 0 ? {
+            aggregateRating: { '@type': 'AggregateRating', ratingValue: Math.round(r.avgRating * 10) / 10, reviewCount: r.reviewCount || r.ratingCount, bestRating: 5 }
+          } : {}),
+        },
+      })),
+    };
+    if (isHomepage) {
+      return {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'WebSite',
+            '@id': 'https://inbonaire.com/#website',
+            name: 'inBonaire',
+            url: 'https://inbonaire.com',
+            description: 'Local marketplace for Bonaire — food ordering, shopping, services, and events',
+            potentialAction: {
+              '@type': 'SearchAction',
+              target: { '@type': 'EntryPoint', urlTemplate: 'https://inbonaire.com/search?q={search_term_string}' },
+              'query-input': 'required name=search_term_string',
+            },
+          },
+          {
+            '@type': 'Organization',
+            '@id': 'https://inbonaire.com/#organization',
+            name: 'inBonaire',
+            url: 'https://inbonaire.com',
+            logo: 'https://inbonaire.com/inbonaire-logo.png',
+          },
+          itemList,
+        ],
+      };
+    }
+    return itemList;
+  }, [restaurants, isHomepage]);
+  useJsonLd(foodJsonLd);
 
   const { data: allBusinessLocations = [] } = useQuery<any[]>({
     queryKey: ['/api/business-locations'],
