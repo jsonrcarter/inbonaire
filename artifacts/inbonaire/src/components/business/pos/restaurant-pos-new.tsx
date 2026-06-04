@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePosOffline } from "@/hooks/use-pos-offline";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { resolveBusinessCapabilities } from "@/lib/business-capabilities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -977,13 +978,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   // Compute available POS order types from business settings.
   const availablePosOrderTypes = useMemo<Array<'dine-in' | 'pickup'>>(() => {
-    const dineInEnabled = !!(business?.hasTableReservation || business?.dineInEnabled);
-    const pickupEnabled = !!(business?.pickupEnabled || business?.takeoutAvailable);
+    const caps = resolveBusinessCapabilities(business);
     const types: Array<'dine-in' | 'pickup'> = [];
-    if (dineInEnabled) types.push('dine-in');
-    if (pickupEnabled) types.push('pickup');
+    if (caps.enableDineIn) types.push('dine-in');
+    if (caps.enablePickup || caps.enableTakeout) types.push('pickup');
     return types;
-  }, [business?.hasTableReservation, business?.dineInEnabled, business?.pickupEnabled, business?.takeoutAvailable]);
+  }, [business]);
 
   // State
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -1618,8 +1618,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     <span>{t('pos.total', 'Total')}</span>
                     <span>${calculateSubtotal().toFixed(2)}</span>
                   </div>
-                  <Button className="w-full" disabled={cart.length === 0} onClick={handleCheckout}>
-                    {t('pos.checkout', 'Checkout')}
+                  <Button className="w-full" disabled={cart.length === 0 || availablePosOrderTypes.length === 0} onClick={handleCheckout}>
+                    {availablePosOrderTypes.length === 0 ? t('pos.noOrderTypes', 'No Order Types') : t('pos.checkout', 'Checkout')}
                   </Button>
                   <Button variant="outline" className="w-full" disabled={cart.length === 0} onClick={() => setCart([])}>
                     {t('pos.clearOrder', 'Clear Order')}

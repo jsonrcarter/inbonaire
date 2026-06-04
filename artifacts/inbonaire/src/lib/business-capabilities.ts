@@ -5,6 +5,10 @@ import { type BusinessCapabilities } from "@/components/checkout-wizard";
  * BusinessCapabilities object.  Dual flags are consolidated (e.g.
  * hasTableReservation + dineInEnabled -> enableDineIn) so every consumer
  * sees the same truth.
+ *
+ * Payment method gating defaults to true for all methods since the DB
+ * schema does not yet have per-business payment method flags. Once those
+ * fields are added, the resolver will automatically read them instead.
  */
 export function resolveBusinessCapabilities(business: any): BusinessCapabilities {
   const b = business || {};
@@ -24,9 +28,6 @@ export function resolveBusinessCapabilities(business: any): BusinessCapabilities
   // Mobile service
   const mobileServiceEnabled = !!(b.mobileServiceAvailable);
 
-  // Cash is NEVER exposed to consumer checkout — business/POS side only
-  const cashEnabled = false;
-
   return {
     businessId: b.id ?? undefined,
     businessType: b.businessType || 'SHOP',
@@ -36,15 +37,21 @@ export function resolveBusinessCapabilities(business: any): BusinessCapabilities
     enableDelivery: deliveryEnabled,
     enableOnlineBooking: bookingEnabled,
     enableMobileService: mobileServiceEnabled,
-    enableGifts: b.giftsEnabled ?? true,
-    onlineOrderingEnabled: b.onlineOrdersEnabled ?? b.acceptsOrders ?? true,
+    enableGifts: !!b.giftsEnabled,
+    onlineOrderingEnabled: !!(b.onlineOrdersEnabled || b.acceptsOrders),
     bookingFee: b.bookingFee ?? 0,
     mobileServiceFee: b.mobileServiceFee ?? null,
-    tabsEnabled: b.tabsEnabled ?? false,
+    tabsEnabled: !!b.tabsEnabled,
     businessHours: b.hours || [],
-    taxRateEnabled: b.taxRateEnabled ?? false,
+    taxRateEnabled: !!b.taxRateEnabled,
     taxRate: b.taxRate ?? null,
     taxLabel: b.taxLabel ?? null,
-    taxInclusive: b.taxInclusive ?? false,
+    taxInclusive: !!b.taxInclusive,
+    // Payment methods — default true (platform supports all). Replace with
+    // per-business fields once the schema gains payment method toggles.
+    enableCardPayment: true,
+    enableCashPayment: true,
+    enableQrPayment: true,
+    enableWalletPayment: true,
   };
 }
