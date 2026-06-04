@@ -1397,7 +1397,7 @@
         "serviceType": "Tipo di Servisio",
         "orderDate": "Fecha di Pedido",
         "specialInstructions": "Instrukshonnan Speshal",
-        "orderSummary": "Resúmen di Pedido",
+        "orderSummary": "Resúmen",
         "tip": "Propina",
         "paymentStatus": "Estado di Pago",
         "statusUpdated": "Estado Aktualisá",
@@ -2913,7 +2913,7 @@
     "insufficientFundsDesc": "Por fabor agrega fondonan na bo kuentanan inWallet pa manda e regalo ei."
   },
   "checkout": {
-    "orderSummary": "Resúmen di Pedido",
+    "orderSummary": "Resúmen",
     "orderType": "Tipo di Pedido",
     "payment": "Pago",
     "receipt": "Resibo",

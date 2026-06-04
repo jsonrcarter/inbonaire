@@ -1706,7 +1706,7 @@
         "serviceType": "Service Type",
         "orderDate": "Order Date",
         "specialInstructions": "Special Instructions",
-        "orderSummary": "Order Summary",
+        "orderSummary": "Summary",
         "tip": "Tip",
         "paymentStatus": "Payment Status",
         "statusUpdated": "Status Updated",
@@ -2320,7 +2320,7 @@
       "noCompletedOrdersDesc": "No Completed Orders Desc",
       "orderDate": "Order Date",
       "orderDetails": "Order Details",
-      "orderSummary": "Order Summary",
+      "orderSummary": "Summary",
       "paymentStatus": "Payment Status",
       "phone": "Phone",
       "searchPlaceholder": "Search Placeholder",
@@ -2913,7 +2913,7 @@
     "insufficientFundsDesc": "Please add funds to your inWallet account to send this gift."
   },
   "checkout": {
-    "orderSummary": "Order Summary",
+    "orderSummary": "Summary",
     "orderType": "Order Type",
     "payment": "Payment",
     "receipt": "Receipt",

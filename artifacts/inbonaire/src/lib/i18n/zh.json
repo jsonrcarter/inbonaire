@@ -1706,7 +1706,7 @@
         "serviceType": "服务类型",
         "orderDate": "订单日期",
         "specialInstructions": "特殊要求",
-        "orderSummary": "订单摘要",
+        "orderSummary": "摘要",
         "tip": "小费",
         "paymentStatus": "付款状态",
         "statusUpdated": "状态已更新",
@@ -2320,7 +2320,7 @@
       "noCompletedOrdersDesc": "没有完成的订单描述",
       "orderDate": "订单日期",
       "orderDetails": "订单详情",
-      "orderSummary": "订单摘要",
+      "orderSummary": "摘要",
       "paymentStatus": "支付状态",
       "phone": "电话",
       "searchPlaceholder": "搜索占位符",
@@ -2913,7 +2913,7 @@
     "insufficientFundsDesc": "请向您的inWallet账户充值以发送此礼物。"
   },
   "checkout": {
-    "orderSummary": "订单摘要",
+    "orderSummary": "摘要",
     "orderType": "订单类型",
     "payment": "付款",
     "receipt": "收据",

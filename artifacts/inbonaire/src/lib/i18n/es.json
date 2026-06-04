@@ -1397,7 +1397,7 @@
         "serviceType": "Tipo de Servicio",
         "orderDate": "Fecha del Pedido",
         "specialInstructions": "Instrucciones Especiales",
-        "orderSummary": "Resumen del Pedido",
+        "orderSummary": "Resumen",
         "tip": "Propina",
         "paymentStatus": "Estado de Pago",
         "statusUpdated": "Estado Actualizado",
@@ -2913,7 +2913,7 @@
     "insufficientFundsDesc": "Por favor añade fondos a tu cuenta inWallet para enviar este regalo."
   },
   "checkout": {
-    "orderSummary": "Resumen del Pedido",
+    "orderSummary": "Resumen",
     "orderType": "Tipo de Pedido",
     "payment": "Pago",
     "receipt": "Recibo",

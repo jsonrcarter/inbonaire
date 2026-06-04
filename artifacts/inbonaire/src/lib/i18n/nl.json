@@ -1397,7 +1397,7 @@
         "serviceType": "Type Service",
         "orderDate": "Besteldatum",
         "specialInstructions": "Speciale Instructies",
-        "orderSummary": "Besteloverzicht",
+        "orderSummary": "Overzicht",
         "tip": "Fooi",
         "paymentStatus": "Betaalstatus",
         "statusUpdated": "Status Bijgewerkt",
@@ -2913,7 +2913,7 @@
     "insufficientFundsDesc": "Voeg saldo toe aan je inWallet-account om dit cadeau te sturen."
   },
   "checkout": {
-    "orderSummary": "Besteloverzicht",
+    "orderSummary": "Overzicht",
     "orderType": "Besteltype",
     "payment": "Betaling",
     "receipt": "Bon",
