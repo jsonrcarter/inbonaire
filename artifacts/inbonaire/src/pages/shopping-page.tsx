@@ -22,6 +22,7 @@ import { useLocation } from "wouter";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
@@ -132,6 +133,42 @@ export default function ShoppingPage() {
     },
     enabled: budgetFilterActive
   });
+
+  // Build ItemList JSON-LD for the shops directory
+  const shopsJsonLd = useMemo(() => {
+    if (!shops.length) return null;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Local Shops & Shopping in Bonaire',
+      description: 'Directory of local stores and boutiques on the island of Bonaire.',
+      url: 'https://inbonaire.com/shopping',
+      numberOfItems: shops.length,
+      itemListElement: (shops as any[]).slice(0, 50).map((shop: any, index: number) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'Store',
+          '@id': `https://inbonaire.com/business/${shop.id}`,
+          name: shop.name,
+          url: `https://inbonaire.com/business/${shop.id}`,
+          ...(shop.description ? { description: shop.description } : {}),
+          ...(shop.address ? {
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: shop.address,
+              addressLocality: 'Bonaire',
+              addressCountry: 'BQ',
+            }
+          } : {}),
+          ...(shop.phone ? { telephone: shop.phone } : {}),
+          ...(shop.logoUrl || shop.imageUrl ? { image: shop.logoUrl || shop.imageUrl } : {}),
+        },
+      })),
+    };
+  }, [shops]);
+
+  useJsonLd(shopsJsonLd);
 
   // Sort real deals by newest first, filter by budget when active
   const sortedRealDeals = useMemo(() => {

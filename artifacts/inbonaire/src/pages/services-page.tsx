@@ -64,6 +64,7 @@ import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { useJsonLd } from "@/hooks/use-json-ld";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
 import { ViewServicesPopup } from "@/components/view-services-popup";
 
@@ -150,7 +151,7 @@ export default function ServicesPage() {
   const { t } = useLanguage();
 
   useDocumentMeta({
-    title: 'Local Services in Bonaire',
+    title: 'Local Services in Bonaire — Professionals & Providers',
     description: 'Find local services in Bonaire: beauty, wellness, fitness, home repair, healthcare, professional services, and more from trusted island providers.',
     ogUrl: 'https://inbonaire.com/services',
     canonicalUrl: 'https://inbonaire.com/services',
@@ -265,6 +266,42 @@ export default function ServicesPage() {
       return res.json();
     }
   });
+
+  // Build ItemList JSON-LD for the services directory
+  const servicesJsonLd = useMemo(() => {
+    if (!services.length) return null;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Local Services in Bonaire — Professionals & Providers',
+      description: 'Directory of local service providers on the island of Bonaire.',
+      url: 'https://inbonaire.com/services',
+      numberOfItems: services.length,
+      itemListElement: (services as any[]).slice(0, 50).map((svc: any, index: number) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'LocalBusiness',
+          '@id': `https://inbonaire.com/business/${svc.id}`,
+          name: svc.name,
+          url: `https://inbonaire.com/business/${svc.id}`,
+          ...(svc.description ? { description: svc.description } : {}),
+          ...(svc.address ? {
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: svc.address,
+              addressLocality: 'Bonaire',
+              addressCountry: 'BQ',
+            }
+          } : {}),
+          ...(svc.phone ? { telephone: svc.phone } : {}),
+          ...(svc.logoUrl || svc.imageUrl ? { image: svc.logoUrl || svc.imageUrl } : {}),
+        },
+      })),
+    };
+  }, [services]);
+
+  useJsonLd(servicesJsonLd);
 
   // Fetch service deals
   const { data: serviceDeals = [], isLoading: dealsLoading, isError: dealsError, refetch: refetchDeals } = useQuery({
