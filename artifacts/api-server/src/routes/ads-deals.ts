@@ -941,7 +941,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         estimatedDeliveryTime: business.estimatedDeliveryTime || 30,
         minimumOrderAmount: business.minimumOrderAmount || '0.00',
         maxOrdersPerHour: business.maxOrdersPerHour || 20,
-        autoAcceptOrders: business.autoAcceptOrders ?? false
+        autoAcceptOrders: business.autoAcceptOrders ?? false,
+        acceptsCash: business.acceptsCash ?? true,
+        acceptsCard: business.acceptsCard ?? true,
+        acceptsQr: business.acceptsQr ?? true,
+        acceptsWallet: business.acceptsWallet ?? true,
       });
     } catch (error) {
       logRouteError('Error fetching business order settings', error, req);
@@ -980,7 +984,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         deliveryRadius,
         deliveryFee,
         mobileServiceFee,
-        estimatedDeliveryTime
+        estimatedDeliveryTime,
+        acceptsCash,
+        acceptsCard,
+        acceptsQr,
+        acceptsWallet,
       } = req.body;
 
       const updateData: any = {
@@ -989,7 +997,11 @@ The image must be print-ready and commercially polished. Do not include any spel
         hasTableReservation: dineInEnabled ?? business.hasTableReservation,
         giftsEnabled: giftOrderingEnabled ?? business.giftsEnabled,
         bookingsEnabled: bookingsEnabled ?? business.bookingsEnabled,
-        tabsEnabled: tabsEnabled ?? business.tabsEnabled
+        tabsEnabled: tabsEnabled ?? business.tabsEnabled,
+        acceptsCash: acceptsCash ?? business.acceptsCash,
+        acceptsCard: acceptsCard ?? business.acceptsCard,
+        acceptsQr: acceptsQr ?? business.acceptsQr,
+        acceptsWallet: acceptsWallet ?? business.acceptsWallet,
       };
       if (deliveryRadius !== undefined) updateData.deliveryRadius = parseInt(deliveryRadius);
       if (deliveryFee !== undefined) updateData.deliveryFee = deliveryFee === '' || deliveryFee === null ? null : String(deliveryFee);
@@ -1015,6 +1027,10 @@ The image must be print-ready and commercially polished. Do not include any spel
         deliveryRadius: updatedBusiness.deliveryRadius || 5,
         deliveryFee: updatedBusiness.deliveryFee ?? null,
         mobileServiceFee: updatedBusiness.mobileServiceFee ?? null,
+        acceptsCash: updatedBusiness.acceptsCash ?? true,
+        acceptsCard: updatedBusiness.acceptsCard ?? true,
+        acceptsQr: updatedBusiness.acceptsQr ?? true,
+        acceptsWallet: updatedBusiness.acceptsWallet ?? true,
         mobileServiceAvailable: updatedBusiness.mobileServiceAvailable ?? false,
         estimatedDeliveryTime: updatedBusiness.estimatedDeliveryTime || 30
       });

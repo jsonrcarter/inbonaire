@@ -993,7 +993,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   // Keep orderType in sync when business settings change.
   useEffect(() => {
     if (!availablePosOrderTypes.includes(orderType)) {
-      setOrderType(availablePosOrderTypes[0]);
+      if (availablePosOrderTypes.length > 0) {
+        setOrderType(availablePosOrderTypes[0]);
+      }
     }
   }, [availablePosOrderTypes, orderType]);
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);

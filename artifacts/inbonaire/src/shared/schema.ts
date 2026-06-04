@@ -216,7 +216,13 @@ export const businesses = pgTable("businesses", {
   bookingsEnabled: boolean("bookings_enabled").default(false),
   tabsEnabled: boolean("tabs_enabled").default(false), // Allow customers to open tabs at this business
   takeoutAvailable: boolean("takeout_available").default(false),
-  
+
+  // Payment method flags — POS-side only, consumers always use wallet
+  acceptsCash: boolean("accepts_cash").default(true),
+  acceptsCard: boolean("accepts_card").default(true),
+  acceptsQr: boolean("accepts_qr").default(true),
+  acceptsWallet: boolean("accepts_wallet").default(true),
+
   // Social media
   socialMedia: json("social_media"),
 
@@ -1219,7 +1225,7 @@ export const newOrderStatusEnum = pgEnum('new_order_status', [
   'REJECTED'
 ]);
 
-export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN', 'GIFT', 'SERVICE']);
+export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN', 'GIFT', 'SERVICE', 'BOOKING']);
 export const newPaymentStatusEnum = pgEnum('new_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'PARTIAL']);
 
 // Enhanced Orders schema for comprehensive ordering system

@@ -40,6 +40,10 @@ interface OrderSettings {
   minimumOrderAmount?: string;
   maxOrdersPerHour?: number;
   autoAcceptOrders: boolean;
+  acceptsCash: boolean;
+  acceptsCard: boolean;
+  acceptsQr: boolean;
+  acceptsWallet: boolean;
 }
 
 export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps) {
@@ -56,7 +60,11 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     estimatedPickupTime: 15,
     minimumOrderAmount: '0.00',
     maxOrdersPerHour: 20,
-    autoAcceptOrders: false
+    autoAcceptOrders: false,
+    acceptsCash: true,
+    acceptsCard: true,
+    acceptsQr: true,
+    acceptsWallet: true,
   });
 
   const { toast } = useToast();
@@ -368,6 +376,82 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
         </CardContent>
       </Card>
 
+      {/* Payment Methods */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment Methods</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Choose which payment methods are available at checkout. At least one method must be enabled.
+          </p>
+          {/* Cash */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <DollarSign className="h-5 w-5 text-green-600" />
+              <div>
+                <h3 className="font-medium">Cash</h3>
+                <p className="text-sm text-muted-foreground">
+                  Accept cash payments in person
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.acceptsCash}
+              onCheckedChange={(checked) => handleToggle('acceptsCash', checked)}
+            />
+          </div>
+          {/* Card */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <DollarSign className="h-5 w-5 text-blue-600" />
+              <div>
+                <h3 className="font-medium">Card</h3>
+                <p className="text-sm text-muted-foreground">
+                  Accept credit / debit card payments
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.acceptsCard}
+              onCheckedChange={(checked) => handleToggle('acceptsCard', checked)}
+            />
+          </div>
+          {/* QR */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <DollarSign className="h-5 w-5 text-purple-600" />
+              <div>
+                <h3 className="font-medium">QR</h3>
+                <p className="text-sm text-muted-foreground">
+                  Accept QR-based payments
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.acceptsQr}
+              onCheckedChange={(checked) => handleToggle('acceptsQr', checked)}
+            />
+          </div>
+          {/* Wallet */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <DollarSign className="h-5 w-5 text-orange-600" />
+              <div>
+                <h3 className="font-medium">Wallet</h3>
+                <p className="text-sm text-muted-foreground">
+                  Accept in-app wallet payments
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.acceptsWallet}
+              onCheckedChange={(checked) => handleToggle('acceptsWallet', checked)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Automation Settings */}
       <Card>
         <CardHeader>
@@ -405,57 +489,133 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
         <CardHeader>
           <CardTitle>Current Status</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-3 gap-4">
-            <div className={cn(
-              "p-3 rounded-lg border text-center",
-              settings.pickupEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
-            )}>
-              <Store className={cn(
-                "h-6 w-6 mx-auto mb-2",
-                settings.pickupEnabled ? "text-green-600" : "text-gray-400"
-              )} />
-              <p className="text-sm font-medium">Pickup</p>
-              <p className={cn(
-                "text-xs",
-                settings.pickupEnabled ? "text-green-600" : "text-gray-500"
+        <CardContent className="space-y-6">
+          <div>
+            <p className="text-sm font-medium mb-2">Service Types</p>
+            <div className="grid grid-cols-3 gap-4">
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.pickupEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
               )}>
-                {settings.pickupEnabled ? 'Available' : 'Disabled'}
-              </p>
-            </div>
-            
-            <div className={cn(
-              "p-3 rounded-lg border text-center",
-              settings.dineInEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
-            )}>
-              <UtensilsCrossed className={cn(
-                "h-6 w-6 mx-auto mb-2",
-                settings.dineInEnabled ? "text-green-600" : "text-gray-400"
-              )} />
-              <p className="text-sm font-medium">Dine-In</p>
-              <p className={cn(
-                "text-xs",
-                settings.dineInEnabled ? "text-green-600" : "text-gray-500"
-              )}>
-                {settings.dineInEnabled ? 'Available' : 'Disabled'}
-              </p>
-            </div>
+                <Store className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.pickupEnabled ? "text-green-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Pickup</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.pickupEnabled ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.pickupEnabled ? 'Available' : 'Disabled'}
+                </p>
+              </div>
 
-            <div className={cn(
-              "p-3 rounded-lg border text-center",
-              settings.deliveryAvailable ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
-            )}>
-              <Truck className={cn(
-                "h-6 w-6 mx-auto mb-2",
-                settings.deliveryAvailable ? "text-green-600" : "text-gray-400"
-              )} />
-              <p className="text-sm font-medium">Delivery</p>
-              <p className={cn(
-                "text-xs",
-                settings.deliveryAvailable ? "text-green-600" : "text-gray-500"
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.dineInEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
               )}>
-                {settings.deliveryAvailable ? (settings.deliveryFee ? `$${settings.deliveryFee} fee` : 'Free delivery') : 'Disabled'}
-              </p>
+                <UtensilsCrossed className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.dineInEnabled ? "text-green-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Dine-In</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.dineInEnabled ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.dineInEnabled ? 'Available' : 'Disabled'}
+                </p>
+              </div>
+
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.deliveryAvailable ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+              )}>
+                <Truck className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.deliveryAvailable ? "text-green-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Delivery</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.deliveryAvailable ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.deliveryAvailable ? (settings.deliveryFee ? `$${settings.deliveryFee} fee` : 'Free delivery') : 'Disabled'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium mb-2">Payment Methods</p>
+            <div className="grid grid-cols-4 gap-4">
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.acceptsCash ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+              )}>
+                <DollarSign className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.acceptsCash ? "text-green-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Cash</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.acceptsCash ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.acceptsCash ? 'Accepted' : 'Disabled'}
+                </p>
+              </div>
+
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.acceptsCard ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+              )}>
+                <DollarSign className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.acceptsCard ? "text-blue-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Card</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.acceptsCard ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.acceptsCard ? 'Accepted' : 'Disabled'}
+                </p>
+              </div>
+
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.acceptsQr ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+              )}>
+                <DollarSign className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.acceptsQr ? "text-purple-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">QR</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.acceptsQr ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.acceptsQr ? 'Accepted' : 'Disabled'}
+                </p>
+              </div>
+
+              <div className={cn(
+                "p-3 rounded-lg border text-center",
+                settings.acceptsWallet ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
+              )}>
+                <DollarSign className={cn(
+                  "h-6 w-6 mx-auto mb-2",
+                  settings.acceptsWallet ? "text-orange-600" : "text-gray-400"
+                )} />
+                <p className="text-sm font-medium">Wallet</p>
+                <p className={cn(
+                  "text-xs",
+                  settings.acceptsWallet ? "text-green-600" : "text-gray-500"
+                )}>
+                  {settings.acceptsWallet ? 'Accepted' : 'Disabled'}
+                </p>
+              </div>
             </div>
           </div>
         </CardContent>

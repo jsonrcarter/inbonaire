@@ -227,6 +227,12 @@ export const businesses = pgTable("businesses", {
   bookingsEnabled: boolean("bookings_enabled").default(false),
   tabsEnabled: boolean("tabs_enabled").default(false), // Allow customers to open tabs at this business
   takeoutAvailable: boolean("takeout_available").default(false),
+
+  // Payment method flags
+  acceptsCash: boolean("accepts_cash").default(true),
+  acceptsCard: boolean("accepts_card").default(true),
+  acceptsQr: boolean("accepts_qr").default(true),
+  acceptsWallet: boolean("accepts_wallet").default(true),
   
   // Social media
   socialMedia: json("social_media"),

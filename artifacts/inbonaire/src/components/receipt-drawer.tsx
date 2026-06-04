@@ -80,6 +80,7 @@ const SERVICE_TYPE_LABELS: Record<string, string> = {
   DINE_IN: 'Dine-in',
   GIFT: 'Gift',
   SERVICE: 'Service',
+  BOOKING: 'Booking',
 };
 
 export function ReceiptDrawer({ orderId, open, onClose }: ReceiptDrawerProps) {

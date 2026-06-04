@@ -46,5 +46,10 @@ export function resolveBusinessCapabilities(business: any): BusinessCapabilities
     taxRate: b.taxRate ?? null,
     taxLabel: b.taxLabel ?? null,
     taxInclusive: !!b.taxInclusive,
+    // Payment method flags (POS-only; consumers always use wallet)
+    acceptsCash: !!b.acceptsCash,
+    acceptsCard: !!b.acceptsCard,
+    acceptsQr: !!b.acceptsQr,
+    acceptsWallet: !!b.acceptsWallet,
   };
 }
