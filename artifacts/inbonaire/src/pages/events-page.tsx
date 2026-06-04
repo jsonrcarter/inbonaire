@@ -781,7 +781,7 @@ export default function EventsPage() {
   const { t } = useLanguage();
 
   useDocumentMeta({
-    title: 'Events & Activities in Bonaire',
+    title: 'Events & Things To Do in Bonaire',
     description: 'Discover upcoming events, activities, happy hours, and challenges in Bonaire. Join local experiences, community events, and island entertainment.',
     ogUrl: 'https://inbonaire.com/events',
     canonicalUrl: 'https://inbonaire.com/events',

@@ -150,7 +150,7 @@ export default function ServicesPage() {
   const { t } = useLanguage();
 
   useDocumentMeta({
-    title: 'Services in Bonaire',
+    title: 'Local Services in Bonaire',
     description: 'Find local services in Bonaire: beauty, wellness, fitness, home repair, healthcare, professional services, and more from trusted island providers.',
     ogUrl: 'https://inbonaire.com/services',
     canonicalUrl: 'https://inbonaire.com/services',

@@ -17,14 +17,14 @@ const STATIC_URLS: Array<{ path: string; changefreq: string; priority: string }>
   { path: '/bonaire-food-delivery', changefreq: 'daily', priority: '0.9' },
   { path: '/things-to-do-in-bonaire', changefreq: 'daily', priority: '0.9' },
   { path: '/bonaire-tours', changefreq: 'daily', priority: '0.9' },
-  { path: '/bonaire-diving', changefreq: 'weekly', priority: '0.8' },
-  { path: '/bonaire-water-sports', changefreq: 'weekly', priority: '0.8' },
-  { path: '/bonaire-events', changefreq: 'daily', priority: '0.8' },
-  { path: '/bonaire-happy-hour', changefreq: 'daily', priority: '0.8' },
-  { path: '/bonaire-rentals', changefreq: 'weekly', priority: '0.8' },
-  { path: '/bonaire-services', changefreq: 'weekly', priority: '0.8' },
-  { path: '/bonaire-shopping', changefreq: 'daily', priority: '0.8' },
-  { path: '/bonaire-businesses', changefreq: 'daily', priority: '0.8' },
+  { path: '/bonaire-diving', changefreq: 'weekly', priority: '0.9' },
+  { path: '/bonaire-water-sports', changefreq: 'weekly', priority: '0.9' },
+  { path: '/bonaire-events', changefreq: 'daily', priority: '0.9' },
+  { path: '/bonaire-happy-hour', changefreq: 'daily', priority: '0.9' },
+  { path: '/bonaire-rentals', changefreq: 'weekly', priority: '0.9' },
+  { path: '/bonaire-services', changefreq: 'weekly', priority: '0.9' },
+  { path: '/bonaire-shopping', changefreq: 'daily', priority: '0.9' },
+  { path: '/bonaire-businesses', changefreq: 'daily', priority: '0.9' },
 ];
 
 function escapeXml(str: string): string {

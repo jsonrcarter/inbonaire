@@ -34,6 +34,7 @@ import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { useJsonLd } from "@/hooks/use-json-ld";
+import { buildBusinessJsonLd } from "@/lib/json-ld";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
@@ -143,26 +144,31 @@ export default function FoodPage() {
 
   const foodJsonLd = useMemo(() => {
     if ((restaurants as any[]).length === 0) return null;
+    const topBusinesses = (restaurants as any[]).slice(0, 10);
     const itemList = {
-      '@context': 'https://schema.org',
       '@type': 'ItemList',
-      name: 'Restaurants in Bonaire',
+      name: 'Top Restaurants in Bonaire',
       url: 'https://inbonaire.com/food',
-      itemListElement: (restaurants as any[]).slice(0, 20).map((r: any, idx: number) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        item: {
-          '@type': 'Restaurant',
-          '@id': `https://inbonaire.com/business/${r.id}`,
+      itemListElement: topBusinesses.map((r: any, idx: number) => {
+        const { '@context': _ctx, ...bizSchema } = buildBusinessJsonLd({
+          id: r.id,
           name: r.name,
-          url: `https://inbonaire.com/business/${r.id}`,
-          ...(r.address ? { address: { '@type': 'PostalAddress', streetAddress: r.address, addressLocality: 'Bonaire', addressCountry: 'BQ' } } : {}),
-          ...(r.logoUrl || r.imageUrl ? { image: r.logoUrl || r.imageUrl } : {}),
-          ...(typeof r.avgRating === 'number' && r.avgRating > 0 && (r.reviewCount || r.ratingCount) > 0 ? {
-            aggregateRating: { '@type': 'AggregateRating', ratingValue: Math.round(r.avgRating * 10) / 10, reviewCount: r.reviewCount || r.ratingCount, bestRating: 5 }
-          } : {}),
-        },
-      })),
+          description: r.description,
+          address: r.address,
+          phone: r.phone,
+          logoUrl: r.logoUrl,
+          imageUrl: r.imageUrl,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          avgRating: r.avgRating,
+          reviewCount: r.reviewCount,
+          ratingCount: r.ratingCount,
+          businessType: r.type ?? r.businessType,
+          priceRange: r.priceRange,
+          cuisineCategories: r.cuisineCategories,
+        });
+        return { '@type': 'ListItem', position: idx + 1, item: bizSchema };
+      }),
     };
     if (isHomepage) {
       return {
@@ -191,7 +197,7 @@ export default function FoodPage() {
         ],
       };
     }
-    return itemList;
+    return { '@context': 'https://schema.org', ...itemList };
   }, [restaurants, isHomepage]);
   useJsonLd(foodJsonLd);
 

@@ -216,6 +216,7 @@ export default function AdminDashboardPage() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("users");
+  const [gscDismissed, setGscDismissed] = useState(() => localStorage.getItem('admin_gsc_dismissed') === '1');
 
   React.useEffect(() => {
     const handler = (e: Event) => {
@@ -270,28 +271,55 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
-      <div className="mx-4 mt-4 mb-1 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40 rounded-lg">
-        <p className="font-semibold text-sm text-blue-900 dark:text-blue-100 mb-1">🔍 Google Search Console</p>
-        <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
-          Submit inbonaire.com to Search Console and index the sitemap to boost Google rankings.
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 items-center">
-          <a
-            href="https://search.google.com/search-console"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2"
-          >
-            Open Search Console ↗
-          </a>
-          <span className="text-xs text-blue-600 dark:text-blue-400">
-            Sitemap URL:{' '}
-            <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded text-xs">
-              https://inbonaire.com/api/sitemap.xml
-            </code>
-          </span>
+      {!gscDismissed && (
+        <div className="mx-4 mt-4 mb-1 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40 rounded-lg">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-semibold text-sm text-blue-900 dark:text-blue-100">🔍 Google Search Console Setup</p>
+            <button
+              onClick={() => { localStorage.setItem('admin_gsc_dismissed', '1'); setGscDismissed(true); }}
+              className="text-blue-400 hover:text-blue-600 dark:hover:text-blue-200 text-lg leading-none flex-shrink-0"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+          <p className="text-xs text-blue-700 dark:text-blue-300 mb-3 mt-1">
+            Complete these 4 steps to start ranking on Google for Bonaire searches.
+          </p>
+          <ol className="space-y-2 text-xs text-blue-800 dark:text-blue-200">
+            <li className="flex gap-2">
+              <span className="font-bold flex-shrink-0">1.</span>
+              <span>
+                <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="underline font-medium">Open Google Search Console ↗</a>
+                {' '}and click <strong>Add property</strong> → choose <strong>Domain</strong> → enter <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">inbonaire.com</code>
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="font-bold flex-shrink-0">2.</span>
+              <span>
+                Verify ownership: Google gives you a DNS TXT record like{' '}
+                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">google-site-verification=xxxxx</code>.
+                {' '}Add it to your domain registrar's DNS settings as a TXT record on the root (<code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">@</code>).
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="font-bold flex-shrink-0">3.</span>
+              <span>
+                In Search Console go to <strong>Sitemaps</strong> and submit:{' '}
+                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">https://inbonaire.com/api/sitemap.xml</code>
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="font-bold flex-shrink-0">4.</span>
+              <span>
+                Go to <strong>URL Inspection</strong>, paste each SEO page URL (e.g.{' '}
+                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">https://inbonaire.com/bonaire-restaurants</code>),
+                {' '}and click <strong>Request indexing</strong>.
+              </span>
+            </li>
+          </ol>
         </div>
-      </div>
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         <div className="mb-8">
           <Button variant="ghost" size="sm" className="mb-4" onClick={() => navigate('/profile')}>
