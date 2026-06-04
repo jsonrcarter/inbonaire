@@ -663,7 +663,7 @@ export function ConsumerPoolWindow({
       <DialogContent className="w-[93vw] max-w-[93vw] max-h-[90vh] p-0 overflow-hidden flex flex-col gap-0 bg-white dark:bg-[#09143D]">
         {/* Header - Colorful Card with Purple-Pink Gradient Stroke Border */}
         <div className="m-3 mb-0 rounded-xl p-[2px] bg-gradient-to-r from-purple-500 via-pink-500 to-fuchsia-500">
-          <div className="bg-background rounded-[10px] p-4">
+          <div className="bg-white dark:bg-[#09143D] rounded-[10px] p-4">
             <DialogHeader>
               <DialogTitle className="text-xl flex items-center gap-2">
                 <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500">
@@ -743,7 +743,7 @@ export function ConsumerPoolWindow({
             
             {/* Business/Restaurant Section - Larger with Colorful Stroke Borders */}
             <div className="rounded-xl p-[2px] bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
-              <div className="bg-background rounded-[10px] p-5">
+              <div className="bg-white dark:bg-[#09143D] rounded-[10px] p-5">
                 <div className="flex items-center gap-4">
                   <div className="h-16 w-16 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg">
                     {pool.business?.name?.charAt(0) || 'P'}
@@ -800,7 +800,7 @@ export function ConsumerPoolWindow({
                       key={p.id} 
                       className={`rounded-xl p-[2px] bg-gradient-to-r ${gradientClass}`}
                     >
-                      <div className="bg-background rounded-[10px] p-4">
+                      <div className="bg-white dark:bg-[#09143D] rounded-[10px] p-4">
                         <div className="flex items-center gap-4">
                           {/* Profile Photo */}
                           <Avatar className="h-14 w-14 flex-shrink-0 sm:h-[123px] sm:w-[123px] border-4 border-white dark:border-gray-800 shadow-lg">
@@ -940,7 +940,7 @@ export function ConsumerPoolWindow({
               {/* Ordering in-progress overlay */}
               {pool.status === 'ORDERING' && (
                 <div className="rounded-xl p-[2px] bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500">
-                  <div className="bg-background rounded-[10px] p-6 flex flex-col items-center gap-3 text-center">
+                  <div className="bg-white dark:bg-[#09143D] rounded-[10px] p-6 flex flex-col items-center gap-3 text-center">
                     <div className="relative flex items-center justify-center">
                       <div className="absolute h-16 w-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 animate-ping opacity-50" />
                       <div className="relative h-12 w-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg">
