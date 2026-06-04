@@ -235,30 +235,31 @@ export function AppHeader({
   const handleNotifClick = useCallback(async (notif: any) => {
     setNotifOpen(false);
 
-    // Pool invite: attempt accept only when the notification is still UNREAD
-    // (backend accept endpoint requires isRead=false and auto-marks read on success;
-    //  read/acted invites must NOT be re-submitted — just navigate to inwallet)
+    // Pool invite handling — backend accept requires isRead=false and auto-marks read
     if (notif.type === 'pool_invite') {
       const inviteId = notif.deepLink
         ? parseInt(notif.deepLink.replace('/pool-invite/', ''))
         : NaN;
 
       if (!isNaN(inviteId) && !notif.isRead) {
-        // Do NOT pre-mark-read — server marks it read atomically on accept
+        // Pending unread invite: attempt auto-accept; do NOT pre-mark-read
         try {
           await apiRequest('POST', `/api/pool-invites/${inviteId}/accept`);
           toast({ title: 'Joined pool!', description: 'You have been added to the pool share.' });
           queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
+          navigate('/profile?tab=inwallet');  // open pool wallet on success
         } catch (err: any) {
+          // On failure: show error only — do NOT navigate away from current context
           toast({ title: err?.message || 'Could not join pool', variant: 'destructive' });
         }
+      } else {
+        // Already-read or expired invite: skip accept, open pool wallet directly
+        navigate('/profile?tab=inwallet');
       }
-      // For already-read/expired invites, skip accept and just open inwallet
-      navigate('/profile?tab=inwallet');
       return;
     }
 
-    // All other types: mark as read here, then navigate
+    // All other types: mark as read, then navigate
     if (!notif.isRead) markReadMutation.mutate(notif.id);
 
     // Reroute broken challenge deep links to the challenges tab
