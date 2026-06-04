@@ -15,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { PremiumTag } from "@/components/premium-tag";
-import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
+import { CheckoutWizard, CheckoutItem } from "@/components/checkout-wizard";
+import { resolveBusinessCapabilities } from "@/lib/business-capabilities";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -2703,18 +2704,7 @@ export function RestaurantLayout({
         onUpdateItem={(itemId, change) => updateCart(Number(itemId), change)}
         businessName={business.name}
         businessId={business.id}
-        capabilities={{
-          businessType: 'RESTAURANT',
-          enableDineIn: (business as any).dineInEnabled ?? (business as any).acceptsOrders ?? true,
-          enableTakeout: (business as any).takeoutEnabled ?? (business as any).acceptsOrders ?? true,
-          enableGifts: (business as any).giftsEnabled ?? true,
-          onlineOrderingEnabled: (business as any).acceptsOrders ?? (business as any).onlineOrderingEnabled ?? true,
-          bookingFee: (business as any).bookingFee ?? 0,
-          taxRateEnabled: (business as any).taxRateEnabled ?? false,
-          taxRate: (business as any).taxRate ?? null,
-          taxLabel: (business as any).taxLabel ?? null,
-          taxInclusive: (business as any).taxInclusive ?? false,
-        }}
+        capabilities={resolveBusinessCapabilities(business)}
         isBusinessPOS={false}
         userWalletBalance={typeof user?.walletBalance === 'string' ? parseFloat(user.walletBalance) : (user?.walletBalance ?? 0)}
       />

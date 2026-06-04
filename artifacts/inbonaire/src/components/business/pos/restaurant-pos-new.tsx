@@ -976,16 +976,14 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   }));
 
   // Compute available POS order types from business settings.
-  // Always include at least one type so the POS never gets stuck.
   const availablePosOrderTypes = useMemo<Array<'dine-in' | 'pickup'>>(() => {
-    const dineInEnabled = business?.hasTableReservation ?? false;
-    const pickupEnabled = (business?.pickupEnabled || business?.takeoutAvailable) ?? false;
-    if (!dineInEnabled && !pickupEnabled) return ['dine-in', 'pickup'];
+    const dineInEnabled = !!(business?.hasTableReservation || business?.dineInEnabled);
+    const pickupEnabled = !!(business?.pickupEnabled || business?.takeoutAvailable);
     const types: Array<'dine-in' | 'pickup'> = [];
     if (dineInEnabled) types.push('dine-in');
     if (pickupEnabled) types.push('pickup');
     return types;
-  }, [business?.hasTableReservation, business?.pickupEnabled, business?.takeoutAvailable]);
+  }, [business?.hasTableReservation, business?.dineInEnabled, business?.pickupEnabled, business?.takeoutAvailable]);
 
   // State
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -1329,9 +1327,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         <div className="lg:col-span-2 space-y-4">
           {/* Order Type Selection */}
           <div className="bg-card border rounded-lg p-4">
-            {(!business?.hasTableReservation && !business?.pickupEnabled && !business?.takeoutAvailable) && (
+            {availablePosOrderTypes.length === 0 && (
               <p className="text-xs text-amber-600 mb-3">
-                No order types are enabled in settings — showing all options as fallback. Enable Dine-In or Pickup in Order & Service Options to restrict this.
+                No order types configured — check your business settings to enable Dine-In or Pickup.
               </p>
             )}
             <div className="flex gap-6">

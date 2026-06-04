@@ -39,7 +39,8 @@ import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { LegalFooterLinks } from "@/components/legal-footer-links";
-import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
+import { CheckoutWizard, CheckoutItem } from "@/components/checkout-wizard";
+import { resolveBusinessCapabilities } from "@/lib/business-capabilities";
 
 import { queryClient } from "@/lib/queryClient";
 
@@ -1224,14 +1225,9 @@ export default function FoodPage() {
           }))}
           businessId={cartStore.items[0]?.businessId || 0}
           businessName={cartStore.items[0]?.businessName || 'Restaurant'}
-          capabilities={{
-            businessType: 'RESTAURANT',
-            enableDineIn: true,
-            enableTakeout: true,
-            enablePickup: true,
-            enableGifts: true,
-            onlineOrderingEnabled: true
-          }}
+          capabilities={resolveBusinessCapabilities(cartStore.items[0]?.businessId
+            ? restaurants.find((r: any) => r.id === cartStore.items[0]?.businessId)
+            : null)}
           onUpdateItem={(itemId, change) => {
             const item = cartStore.items.find(i => i.id === itemId);
             if (item) {

@@ -1032,6 +1032,7 @@ export function CheckoutWizard({
           case 'takeout': return 'PICKUP';
           case 'pickup': return 'PICKUP';
           case 'delivery': return 'DELIVERY';
+          case 'online-booking': return 'BOOKING';
           case 'mobile-service': return 'SERVICE';
           default: return 'PICKUP';
         }

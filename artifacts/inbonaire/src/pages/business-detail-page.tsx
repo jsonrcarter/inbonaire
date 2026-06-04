@@ -25,6 +25,7 @@ import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
 import { useCartStore } from "@/lib/cart-store";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { resolveBusinessCapabilities } from "@/lib/business-capabilities";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -235,24 +236,7 @@ export default function BusinessDetailPage() {
   };
 
   const getBusinessCapabilities = (): BusinessCapabilities => {
-    return {
-      businessType: business?.businessType || 'SHOP',
-      enablePickup: business?.pickupEnabled ?? true,
-      enableDineIn: business?.hasTableReservation ?? false,
-      enableTakeout: business?.takeoutAvailable ?? false,
-      enableDelivery: business?.deliveryAvailable ?? false,
-      enableGifts: business?.giftsEnabled ?? true,
-      onlineOrderingEnabled: business?.onlineOrdersEnabled ?? true,
-      enableMobileService: business?.mobileServiceAvailable ?? false,
-      mobileServiceFee: business?.mobileServiceFee ?? null,
-      enableOnlineBooking: business?.hasBookingCalendar ?? false,
-      tabsEnabled: business?.tabsEnabled ?? false,
-      businessHours: business?.hours || [],
-      taxRateEnabled: business?.taxRateEnabled ?? false,
-      taxRate: business?.taxRate ?? null,
-      taxLabel: (business as any)?.taxLabel ?? null,
-      taxInclusive: (business as any)?.taxInclusive ?? false,
-    };
+    return resolveBusinessCapabilities(business);
   };
   
   const handleLoadSavedCart = (savedCartItems: Array<{ menuItemId: number; name: string; price: number; quantity: number }>) => {
