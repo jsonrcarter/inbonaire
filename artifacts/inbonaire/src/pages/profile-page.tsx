@@ -41,7 +41,7 @@ import { QRScanner } from "@/components/qr-scanner";
 import { isInBonaireAccount, InBonaireHeroVideo, InBonaireFeedbackForm, InBonaireMedia, InBonaireContentHub } from '@/components/inbonaire-profile';
 import { EmployeeTimeOffSection } from '@/components/employee-time-off-section';
 import { LegalFooterLinks } from "@/components/legal-footer-links";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import {
   LayoutDashboard,
@@ -75,6 +75,10 @@ import {
   Database,
   Store,
   MessageSquare,
+  MessageCircle,
+  AlertCircle,
+  CheckCircle,
+  Info,
   Loader2,
   ExternalLink,
   Lock,
@@ -1216,6 +1220,20 @@ export default function ProfilePage() {
     enabled: !!user
   });
 
+  // Fetch all notifications (uncapped, for the Notifications tab)
+  const { data: allNotificationsData = [] } = useQuery<any[]>({
+    queryKey: ["/api/user/notifications"],
+    enabled: !!user,
+  });
+  const profileMarkReadMutation = useMutation({
+    mutationFn: (id: number) => apiRequest('PATCH', `/api/user/notifications/${id}/read`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/user/notifications"] }),
+  });
+  const profileMarkAllReadMutation = useMutation({
+    mutationFn: () => apiRequest('PATCH', '/api/user/notifications/read-all'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/user/notifications"] }),
+  });
+
   // Fetch challenge steps for popup
   const [selectedPopupChallenge, setSelectedPopupChallenge] = React.useState<any>(null);
   const { data: challengeSteps = [] } = useQuery<any[]>({
@@ -2329,7 +2347,7 @@ export default function ProfilePage() {
 
         {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full h-auto grid-cols-4">
+          <TabsList className="grid w-full h-auto grid-cols-5">
             <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <User className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('navigation.profile', 'Profile')}</span>
@@ -2349,6 +2367,10 @@ export default function ProfilePage() {
                 <span className="text-xs sm:text-sm">{t('profile.inWallet', 'inWallet')}</span>
               </TabsTrigger>
             )}
+            <TabsTrigger value="notifications" data-testid="tab-notifications" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <Bell className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">{t('profile.notifications', 'Alerts')}</span>
+            </TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
               <Settings className="h-4 w-4" />
               <span className="text-xs sm:text-sm">{t('profile.settings', 'Settings')}</span>
@@ -3291,7 +3313,7 @@ export default function ProfilePage() {
                           className={cn(
                             "p-3 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors flex items-center gap-3",
                             matchingTicket?.isGift && matchingTicket?.receiverId === user?.id
-                              ? "bg-pink-50 dark:bg-pink-900/10 ring-1 ring-pink-300 dark:ring-pink-700"
+                              ? "bg-pink-50 dark:bg-pink-900/10 ring-2 ring-pink-500 dark:ring-pink-500"
                               : "bg-green-500/10"
                           )}
                           data-testid={`confirmed-event-${idx}`}
@@ -4239,7 +4261,7 @@ export default function ProfilePage() {
                             className={cn(
                               "p-3 rounded-lg cursor-pointer hover:bg-green-500/20 transition-colors",
                               matchingTicket?.isGift && matchingTicket?.receiverId === user?.id
-                                ? "bg-pink-50 dark:bg-pink-900/10 ring-1 ring-pink-300 dark:ring-pink-700"
+                                ? "bg-pink-50 dark:bg-pink-900/10 ring-2 ring-pink-500 dark:ring-pink-500"
                                 : "bg-green-500/10"
                             )}
                             data-testid={`my-event-${idx}`}
@@ -4900,6 +4922,103 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="notifications" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Bell className="h-5 w-5" />
+                All Notifications
+                {allNotificationsData.filter((n: any) => !n.isRead).length > 0 && (
+                  <Badge className="text-xs">
+                    {allNotificationsData.filter((n: any) => !n.isRead).length} unread
+                  </Badge>
+                )}
+              </h2>
+              {allNotificationsData.some((n: any) => !n.isRead) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => profileMarkAllReadMutation.mutate()}
+                  disabled={profileMarkAllReadMutation.isPending}
+                >
+                  Mark all read
+                </Button>
+              )}
+            </div>
+            {allNotificationsData.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+                <Bell className="h-12 w-12 opacity-20 mb-3" />
+                <p>No notifications yet</p>
+              </div>
+            ) : (
+              <div className="divide-y border rounded-lg overflow-hidden">
+                {allNotificationsData.map((notif: any) => {
+                  const getNotifIcon = (type: string) => {
+                    const nt = (type || '').toLowerCase();
+                    if (nt === 'order' || nt.startsWith('order ')) return <ShoppingBag className="h-4 w-4 text-orange-500" />;
+                    switch (nt) {
+                      case 'message': return <MessageCircle className="h-4 w-4 text-blue-500" />;
+                      case 'event': return <Calendar className="h-4 w-4 text-purple-500" />;
+                      case 'gift': return <Gift className="h-4 w-4 text-pink-500" />;
+                      case 'payment': return <CreditCard className="h-4 w-4 text-green-500" />;
+                      case 'social': return <Users className="h-4 w-4 text-blue-400" />;
+                      case 'review': return <Star className="h-4 w-4 text-yellow-500" />;
+                      case 'alert': return <AlertCircle className="h-4 w-4 text-red-500" />;
+                      case 'success': return <CheckCircle className="h-4 w-4 text-green-500" />;
+                      case 'info': return <Info className="h-4 w-4 text-blue-400" />;
+                      case 'pool_invite': return <Wallet className="h-4 w-4 text-purple-500" />;
+                      default: return <Bell className="h-4 w-4 text-muted-foreground" />;
+                    }
+                  };
+                  return (
+                    <button
+                      key={notif.id}
+                      className={cn(
+                        "w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50",
+                        !notif.isRead && "bg-primary/5"
+                      )}
+                      onClick={() => {
+                        if (!notif.isRead) profileMarkReadMutation.mutate(notif.id);
+                        const link = notif.deepLink?.startsWith('/challenges/')
+                          ? '/events?tab=challenges'
+                          : notif.deepLink;
+                        if (link) navigate(link);
+                      }}
+                    >
+                      <div className={cn(
+                        "mt-0.5 flex-shrink-0 h-9 w-9 rounded-full flex items-center justify-center",
+                        !notif.isRead ? "bg-primary/10" : "bg-muted"
+                      )}>
+                        {notif.senderPhoto ? (
+                          <img src={notif.senderPhoto} className="h-9 w-9 rounded-full object-cover" alt="" />
+                        ) : (
+                          getNotifIcon(notif.type)
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className={cn(
+                          "text-sm leading-snug line-clamp-2",
+                          !notif.isRead ? "font-medium" : "text-muted-foreground"
+                        )}>
+                          {notif.senderName && (
+                            <span className="font-semibold text-foreground">{notif.senderName} </span>
+                          )}
+                          {notif.details}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {notif.createdAt ? formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true }) : ''}
+                        </p>
+                      </div>
+                      {!notif.isRead && (
+                        <div className="mt-2 flex-shrink-0 h-2 w-2 rounded-full bg-primary" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </TabsContent>
 
           {!isInBonaireUser && (
@@ -6499,7 +6618,7 @@ export default function ProfilePage() {
                               <div>
                                 <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
                                 <p className="text-xs text-muted-foreground">#{ticket.ticketNumber}</p>
-                                <Badge className="mt-1 text-[10px] bg-secondary text-secondary-foreground">Gifted</Badge>
+                                <Badge className="mt-1 text-[10px] bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300">Gifted Away</Badge>
                               </div>
                             </div>
                             <Gift className="h-4 w-4 text-pink-500 opacity-60" />
@@ -6631,7 +6750,10 @@ export default function ProfilePage() {
           setTicketQrExpanded(false);
         }
       }}>
-        <DialogContent className={ticketQrExpanded ? "max-w-md" : "max-w-lg max-h-[90vh] overflow-y-auto"}>
+        <DialogContent className={cn(
+          ticketQrExpanded ? "max-w-md" : "max-w-lg max-h-[90vh] overflow-y-auto",
+          selectedTicket?.isGift && selectedTicket?.receiverId === user?.id && "ring-2 ring-pink-500"
+        )}>
           {selectedTicket && (
             <>
               {ticketQrExpanded ? (
@@ -6730,13 +6852,15 @@ export default function ProfilePage() {
                       <span>{(ticketAttendeeData?.count ?? selectedTicket.event?.attendeeCount ?? 0) === 1 ? "attendee" : "attendees"}</span>
                     </div>
 
-                    {/* Ticket Status */}
-                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                      <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
-                      <Badge className={getTicketStatusBadge(selectedTicket).className}>
-                        {getTicketStatusBadge(selectedTicket).label}
-                      </Badge>
-                    </div>
+                    {/* Ticket Status — hidden for gifted-away tickets (gift section below explains it) */}
+                    {selectedTicket.status !== 'GIFTED' && (
+                      <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                        <span className="text-sm font-medium">{t('common.status', 'Status')}</span>
+                        <Badge className={getTicketStatusBadge(selectedTicket).className}>
+                          {getTicketStatusBadge(selectedTicket).label}
+                        </Badge>
+                      </div>
+                    )}
 
                     {selectedTicket.status === 'REFUND_REQUESTED' && (
                       <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">

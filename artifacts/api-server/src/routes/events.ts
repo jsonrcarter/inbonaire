@@ -1213,11 +1213,11 @@ export function registerEventsRoutes(app: Express): void {
         attendeeCount = Number(attendeeCountRaw ?? 0);
         if (ticket.senderId) {
           const [sender] = await db
-            .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, photoUrl: users.photoUrl })
+            .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, profilePicture: users.profilePicture })
             .from(users)
             .where(eq(users.id, ticket.senderId));
           senderName = sender?.displayName || sender?.fullName || sender?.username || null;
-          senderPhotoUrl = sender?.photoUrl || null;
+          senderPhotoUrl = sender?.profilePicture || null;
         }
         return {
           ...ticket,
@@ -1260,11 +1260,11 @@ export function registerEventsRoutes(app: Express): void {
       let senderPhotoUrl: string | null = null;
       if (ticket.senderId) {
         const [sender] = await db
-          .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, photoUrl: users.photoUrl })
+          .select({ displayName: users.displayName, fullName: users.fullName, username: users.username, profilePicture: users.profilePicture })
           .from(users)
           .where(eq(users.id, ticket.senderId));
         senderName = sender?.displayName || sender?.fullName || sender?.username || null;
-        senderPhotoUrl = sender?.photoUrl || null;
+        senderPhotoUrl = sender?.profilePicture || null;
       }
 
       return res.json({

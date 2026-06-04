@@ -34,6 +34,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { devWarn } from "@/lib/debug-log";
+import { useToast } from "@/hooks/use-toast";
 import { QRScanner } from "@/components/qr-scanner";
 import { useClockScan } from "@/hooks/use-clock-scan";
 import { format } from "date-fns";
@@ -47,9 +48,11 @@ interface AppHeaderProps {
 }
 
 function getNotificationIcon(type: string) {
-  switch (type) {
+  const t = (type || '').toLowerCase();
+  // Order status notifications use full-string types ("Order Confirmed", etc.)
+  if (t === 'order' || t.startsWith('order ')) return <ShoppingBag className="h-4 w-4 text-orange-500" />;
+  switch (t) {
     case 'message': return <MessageCircle className="h-4 w-4 text-blue-500" />;
-    case 'order': return <ShoppingBag className="h-4 w-4 text-orange-500" />;
     case 'event': return <Calendar className="h-4 w-4 text-purple-500" />;
     case 'gift': return <Gift className="h-4 w-4 text-pink-500" />;
     case 'payment': return <CreditCard className="h-4 w-4 text-green-500" />;
@@ -85,6 +88,7 @@ export function AppHeader({
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Fetch unread messages count
   const fetchUnreadCount = useCallback(async () => {
@@ -119,7 +123,15 @@ export function AppHeader({
 
   const notifications: any[] = Array.isArray(allNotifications) ? allNotifications : [];
   const unreadNotificationsCount = notifications.filter((n: any) => !n.isRead).length;
-  const latestTen = notifications.slice(0, 10);
+  // Deduplicate: exclude pending pool_invite notifs that already appear in the Pending Requests section
+  const pendingPoolInviteIds = new Set(
+    notifications
+      .filter((n: any) => n.type === 'pool_invite' && !n.isRead)
+      .map((n: any) => n.id)
+  );
+  const latestTen = notifications
+    .filter((n: any) => !pendingPoolInviteIds.has(n.id))
+    .slice(0, 10);
 
   // Mark single notification as read
   const markReadMutation = useMutation({
@@ -166,8 +178,10 @@ export function AppHeader({
     try {
       if (action === 'accept') {
         await apiRequest('POST', `/api/friends/accept/${requestId}`);
+        toast({ title: 'Friend request accepted!' });
       } else {
         await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
+        toast({ title: 'Friend request declined' });
       }
       queryClient.invalidateQueries({ queryKey: ['/api/friends/requests'] });
       queryClient.invalidateQueries({ queryKey: ['/api/friends'] });
@@ -189,6 +203,7 @@ export function AppHeader({
       await apiRequest('POST', `/api/gifts/${giftId}/respond`, {
         response: action === 'accept' ? 'ACCEPT' : 'REJECT',
       });
+      toast({ title: action === 'accept' ? 'Gift accepted! Check your wallet.' : 'Gift declined' });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
       queryClient.invalidateQueries({ queryKey: ['/api/gifts/notifications'] });
       // Persist resolution of acted-on gift notifications so they never reappear (2b)
@@ -217,11 +232,39 @@ export function AppHeader({
     }
   }, [queryClient]);
 
-  const handleNotifClick = (notif: any) => {
+  const handleNotifClick = useCallback(async (notif: any) => {
     if (!notif.isRead) markReadMutation.mutate(notif.id);
     setNotifOpen(false);
-    if (notif.deepLink) navigate(notif.deepLink);
-  };
+
+    // Pool invite: auto-accept then navigate to wallet (pool list)
+    if (notif.type === 'pool_invite' && notif.deepLink) {
+      const inviteId = parseInt(notif.deepLink.replace('/pool-invite/', ''));
+      if (!isNaN(inviteId)) {
+        try {
+          await apiRequest('POST', `/api/pool-invites/${inviteId}/accept`);
+          toast({ title: 'Joined pool!', description: 'You have been added to the pool share.' });
+          queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
+        } catch (err: any) {
+          toast({ title: err?.message || 'Could not join pool', variant: 'destructive' });
+          return;
+        }
+      }
+      navigate('/profile?tab=inwallet');
+      return;
+    }
+
+    // Reroute broken challenge deep links to the challenges tab
+    if (notif.deepLink?.startsWith('/challenges/')) {
+      navigate('/events?tab=challenges');
+      return;
+    }
+
+    if (notif.deepLink) {
+      navigate(notif.deepLink);
+    } else {
+      toast({ title: 'No further details available' });
+    }
+  }, [markReadMutation, queryClient, navigate, toast]);
 
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -652,10 +695,12 @@ export function AppHeader({
                         );
                       })}
                       {pendingPoolInviteNotifs.map((notif: any) => {
-                        const inviteId = notif.deepLink
-                          ? parseInt(notif.deepLink.replace('/pool-invite/', ''))
-                          : NaN;
+                        const rawId = notif.deepLink
+                          ? notif.deepLink.replace('/pool-invite/', '')
+                          : '';
+                        const inviteId = rawId ? parseInt(rawId) : NaN;
                         const loading = poolInviteActionLoading[notif.id];
+                        const isExpired = isNaN(inviteId);
                         return (
                           <div key={`pool-invite-${notif.id}`} className="flex items-center gap-3 px-4 py-3 bg-primary/5">
                             <div className="flex-shrink-0 h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
@@ -669,37 +714,43 @@ export function AppHeader({
                               <p className="text-sm font-medium leading-snug truncate">
                                 {notif.senderName}
                               </p>
-                              <p className="text-xs text-muted-foreground">Pool Share invite</p>
+                              <p className="text-xs text-muted-foreground">
+                                {isExpired ? 'Invite expired' : 'Pool Share invite'}
+                              </p>
                             </div>
-                            <div className="flex gap-1.5 flex-shrink-0">
-                              <Button
-                                size="sm"
-                                className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"
-                                disabled={!!loading || isNaN(inviteId)}
-                                onClick={() => handlePoolInviteAction(notif.id, inviteId, 'accept')}
-                                data-testid={`notif-bell-accept-pool-invite-${notif.id}`}
-                              >
-                                {loading === 'accept' ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <CheckCircle className="h-3 w-3" />
-                                )}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 px-2 border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 text-xs"
-                                disabled={!!loading || isNaN(inviteId)}
-                                onClick={() => handlePoolInviteAction(notif.id, inviteId, 'decline')}
-                                data-testid={`notif-bell-decline-pool-invite-${notif.id}`}
-                              >
-                                {loading === 'decline' ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <XCircle className="h-3 w-3" />
-                                )}
-                              </Button>
-                            </div>
+                            {isExpired ? (
+                              <span className="text-xs text-muted-foreground italic flex-shrink-0">Expired</span>
+                            ) : (
+                              <div className="flex gap-1.5 flex-shrink-0">
+                                <Button
+                                  size="sm"
+                                  className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"
+                                  disabled={!!loading}
+                                  onClick={() => handlePoolInviteAction(notif.id, inviteId, 'accept')}
+                                  data-testid={`notif-bell-accept-pool-invite-${notif.id}`}
+                                >
+                                  {loading === 'accept' ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <CheckCircle className="h-3 w-3" />
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 text-xs"
+                                  disabled={!!loading}
+                                  onClick={() => handlePoolInviteAction(notif.id, inviteId, 'decline')}
+                                  data-testid={`notif-bell-decline-pool-invite-${notif.id}`}
+                                >
+                                  {loading === 'decline' ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <XCircle className="h-3 w-3" />
+                                  )}
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -762,6 +813,21 @@ export function AppHeader({
                     </div>
                   )}
                 </ScrollArea>
+                {notifications.length > 0 && (
+                  <div className="border-t px-4 py-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-xs text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate('/profile?tab=notifications');
+                      }}
+                    >
+                      View all notifications
+                    </Button>
+                  </div>
+                )}
               </PopoverContent>
             </Popover>
           )}

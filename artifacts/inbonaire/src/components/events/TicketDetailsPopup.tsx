@@ -13,7 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink, Lock } from "lucide-react";
+import { Calendar, MapPin, Clock, Ticket, Loader2, RotateCcw, Users, ExternalLink, Lock, Gift } from "lucide-react";
 import { FlashSaleTimer } from "@/components/flash-sale-timer";
 import { CountdownTimer } from "@/components/countdown-timer";
 import { format } from "date-fns";
