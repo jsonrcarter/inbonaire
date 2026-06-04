@@ -247,14 +247,15 @@ export function AppHeader({
           await apiRequest('POST', `/api/pool-invites/${inviteId}/accept`);
           toast({ title: 'Joined pool!', description: 'You have been added to the pool share.' });
           queryClient.invalidateQueries({ queryKey: ['/api/user/notifications'] });
-          navigate('/profile?tab=inwallet');  // open pool wallet on success
+          // Navigate to inwallet with openPool flag so ConsumerPoolWindow auto-opens
+          navigate('/profile?tab=inwallet&openPool=true');
         } catch (err: any) {
           // On failure: show error only — do NOT navigate away from current context
           toast({ title: err?.message || 'Could not join pool', variant: 'destructive' });
         }
       } else {
         // Already-read or expired invite: skip accept, open pool wallet directly
-        navigate('/profile?tab=inwallet');
+        navigate('/profile?tab=inwallet&openPool=true');
       }
       return;
     }
@@ -711,7 +712,15 @@ export function AppHeader({
                         const loading = poolInviteActionLoading[notif.id];
                         const isExpired = isNaN(inviteId);
                         return (
-                          <div key={`pool-invite-${notif.id}`} className="flex items-center gap-3 px-4 py-3 bg-primary/5">
+                          <div
+                            key={`pool-invite-${notif.id}`}
+                            className={cn(
+                              "flex items-center gap-3 px-4 py-3 bg-primary/5 transition-colors",
+                              !isExpired && "cursor-pointer hover:bg-primary/10"
+                            )}
+                            onClick={() => !isExpired && handleNotifClick(notif)}
+                            data-testid={`notif-bell-pool-invite-row-${notif.id}`}
+                          >
                             <div className="flex-shrink-0 h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
                               {notif.senderPhoto ? (
                                 <img src={notif.senderPhoto} className="h-8 w-8 rounded-full object-cover" alt="" />
@@ -724,13 +733,13 @@ export function AppHeader({
                                 {notif.senderName}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {isExpired ? 'Invite expired' : 'Pool Share invite'}
+                                {isExpired ? 'Invite expired' : 'Tap to join pool share'}
                               </p>
                             </div>
                             {isExpired ? (
                               <span className="text-xs text-muted-foreground italic flex-shrink-0">Expired</span>
                             ) : (
-                              <div className="flex gap-1.5 flex-shrink-0">
+                              <div className="flex gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
                                 <Button
                                   size="sm"
                                   className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white text-xs"

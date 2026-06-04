@@ -904,6 +904,18 @@ export default function ProfilePage() {
     }
   }, [location, getTabFromUrl]);
 
+  // Auto-open ConsumerPoolWindow when redirected from notification bell after accepting a pool invite
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('openPool') === 'true') {
+      setShowConsumerPoolWindow(true);
+      // Strip the flag from the URL without triggering another navigation event
+      params.delete('openPool');
+      const qs = params.toString();
+      window.history.replaceState({}, '', `/profile${qs ? '?' + qs : ''}`);
+    }
+  }, [location]);
+
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const section = params.get('section');
