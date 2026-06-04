@@ -6,7 +6,7 @@ import { db } from "../db";
 import {
   businesses, users, favorites, poolInvites, userNotifications,
   paymentPools, poolShares, newOrders, walletTransactions,
-  qrTokens, eventAttendees, friendships,
+  qrTokens, eventAttendees, friendships, events, deals, happyHourListings,
 } from "@workspace/db";
 import type { PoolParticipant } from "@workspace/db";
 import { eq, and, or, count, inArray, desc, gte, lt, sql, asc, isNull, ne, gt } from "drizzle-orm";
@@ -172,10 +172,74 @@ export function registerFavoritesPoolsRoutes(app: Express): void {
 
     try {
       const items = await storage.getWishlistsByUser(req.user!.id);
+      const now = new Date();
+      const expiredIds: number[] = [];
+
+      // Batch check expiry for each type
+      const eventItems = items.filter((i: any) => i.itemType === 'event');
+      const dealItems = items.filter((i: any) => i.itemType === 'deal');
+      const happyHourItems = items.filter((i: any) => i.itemType === 'happy_hour');
+
+      if (eventItems.length > 0) {
+        const eventIds = eventItems.map((i: any) => i.itemId as number);
+        const eventRows = await db
+          .select({ id: events.id, endDate: events.endDate })
+          .from(events)
+          .where(inArray(events.id, eventIds));
+        const eventMap = new Map(eventRows.map((e) => [e.id, e.endDate]));
+        for (const item of eventItems) {
+          const endDate = eventMap.get(item.itemId as number);
+          if (!endDate || new Date(endDate) < now) {
+            expiredIds.push(item.id);
+          }
+        }
+      }
+
+      if (dealItems.length > 0) {
+        const dealIds = dealItems.map((i: any) => i.itemId as number);
+        const dealRows = await db
+          .select({ id: deals.id, validUntil: deals.validUntil, isActive: deals.isActive })
+          .from(deals)
+          .where(inArray(deals.id, dealIds));
+        const dealMap = new Map(dealRows.map((d) => [d.id, { validUntil: d.validUntil, isActive: d.isActive }]));
+        for (const item of dealItems) {
+          const deal = dealMap.get(item.itemId as number);
+          if (!deal || deal.isActive === false) {
+            expiredIds.push(item.id);
+          } else if (deal.validUntil && new Date(deal.validUntil) < now) {
+            expiredIds.push(item.id);
+          }
+        }
+      }
+
+      if (happyHourItems.length > 0) {
+        const hhIds = happyHourItems.map((i: any) => i.itemId as number);
+        const hhRows = await db
+          .select({ id: happyHourListings.id, validUntil: happyHourListings.validUntil, status: happyHourListings.status })
+          .from(happyHourListings)
+          .where(inArray(happyHourListings.id, hhIds));
+        const hhMap = new Map(hhRows.map((h) => [h.id, { validUntil: h.validUntil, status: h.status }]));
+        for (const item of happyHourItems) {
+          const hh = hhMap.get(item.itemId as number);
+          if (!hh || hh.status === 'expired') {
+            expiredIds.push(item.id);
+          } else if (hh.validUntil && new Date(hh.validUntil) < now) {
+            expiredIds.push(item.id);
+          }
+        }
+      }
+
+      // Delete expired items from wishlist
+      if (expiredIds.length > 0) {
+        await Promise.all(expiredIds.map((id) => storage.deleteWishlistItem(id, req.user!.id)));
+      }
+
+      // Filter them from the returned list
+      const activeItems = items.filter((item: any) => !expiredIds.includes(item.id));
 
       // Enrich with business name and logo via a single batch lookup
       const businessIds = [...new Set(
-        items.filter((i: any) => i.businessId != null).map((i: any) => i.businessId as number)
+        activeItems.filter((i: any) => i.businessId != null).map((i: any) => i.businessId as number)
       )];
       let businessMap: Record<number, { name: string; logoUrl: string | null }> = {};
       if (businessIds.length > 0) {
@@ -186,7 +250,7 @@ export function registerFavoritesPoolsRoutes(app: Express): void {
         bizRows.forEach((b) => { businessMap[b.id] = { name: b.name, logoUrl: b.logoUrl }; });
       }
 
-      const enriched = items.map((item: any) => ({
+      const enriched = activeItems.map((item: any) => ({
         ...item,
         businessName: item.businessId ? (businessMap[item.businessId]?.name ?? null) : null,
         businessLogoUrl: item.businessId ? (businessMap[item.businessId]?.logoUrl ?? null) : null,
@@ -209,6 +273,38 @@ export function registerFavoritesPoolsRoutes(app: Express): void {
 
       if (!itemType || !itemId || !itemName) {
         return res.status(400).json({ message: "itemType, itemId, and itemName are required" });
+      }
+
+      const now = new Date();
+
+      // Prevent adding expired events
+      if (itemType === 'event') {
+        const [event] = await db.select({ endDate: events.endDate }).from(events).where(eq(events.id, itemId)).limit(1);
+        if (!event || !event.endDate || new Date(event.endDate) < now) {
+          return res.status(400).json({ message: "This event has already passed and cannot be added to your wishlist" });
+        }
+      }
+
+      // Prevent adding expired deals
+      if (itemType === 'deal') {
+        const [deal] = await db.select({ validUntil: deals.validUntil, isActive: deals.isActive }).from(deals).where(eq(deals.id, itemId)).limit(1);
+        if (!deal || deal.isActive === false) {
+          return res.status(400).json({ message: "This deal is no longer active and cannot be added to your wishlist" });
+        }
+        if (deal.validUntil && new Date(deal.validUntil) < now) {
+          return res.status(400).json({ message: "This deal has expired and cannot be added to your wishlist" });
+        }
+      }
+
+      // Prevent adding expired happy hours
+      if (itemType === 'happy_hour') {
+        const [hh] = await db.select({ validUntil: happyHourListings.validUntil, status: happyHourListings.status }).from(happyHourListings).where(eq(happyHourListings.id, itemId)).limit(1);
+        if (!hh || hh.status === 'expired') {
+          return res.status(400).json({ message: "This happy hour is no longer active and cannot be added to your wishlist" });
+        }
+        if (hh.validUntil && new Date(hh.validUntil) < now) {
+          return res.status(400).json({ message: "This happy hour has expired and cannot be added to your wishlist" });
+        }
       }
 
       const newItem = await storage.createWishlistItem({

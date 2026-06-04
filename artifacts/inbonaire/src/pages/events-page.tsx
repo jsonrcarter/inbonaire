@@ -3467,6 +3467,14 @@ export default function EventsPage() {
                           });
                           return;
                         }
+                        if (isEventPast(selectedEvent)) {
+                          toast({
+                            title: t('events.eventPassed', 'Event Passed'),
+                            description: t('events.cannotAddPastEvent', 'This event has already passed and cannot be added to your wishlist'),
+                            variant: "destructive"
+                          });
+                          return;
+                        }
                         addEventToWishlistMutation.mutate({
                           itemType: 'event',
                           itemId: selectedEvent.id,
