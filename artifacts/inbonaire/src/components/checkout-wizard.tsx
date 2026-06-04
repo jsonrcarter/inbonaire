@@ -112,11 +112,6 @@ export interface BusinessCapabilities {
   taxRate?: string | number | null;
   taxLabel?: string | null;
   taxInclusive?: boolean;
-  // Payment method gating
-  enableCardPayment?: boolean;
-  enableCashPayment?: boolean;
-  enableQrPayment?: boolean;
-  enableWalletPayment?: boolean;
 }
 
 export interface CheckoutWizardProps {
@@ -960,7 +955,10 @@ export function CheckoutWizard({
     if (paymentMethod === 'card' && cardLastFour.length !== 4 && !cardToken && !selectedPaymentMethodId) {
       return false;
     }
-    if (paymentMethod === 'cash') {
+    if (paymentMethod === 'cash' && !isBusinessPOS) {
+      return false;
+    }
+    if (paymentMethod === 'cash' && isBusinessPOS) {
       const cashReceived = Number(cashAmount) || 0;
       if (cashReceived < total) return false;
     }
@@ -985,15 +983,8 @@ export function CheckoutWizard({
         return;
       }
       if (!isBusinessPOS) {
-        const cashSupportedTypes = ['dine-in', 'takeout', 'pickup', 'online-booking'];
-        const cashAllowed = capabilities.enableCashPayment && cashSupportedTypes.includes(orderType);
-        if (!cashAllowed && paymentMethod === 'cash') {
-          setPaymentMethod('wallet');
-        } else if (!capabilities.enableWalletPayment && !cashAllowed) {
-          // No wallet and no cash — pick the first available method
-          const fallback: PaymentMethod = capabilities.enableCardPayment ? 'card' : 'qr';
-          setPaymentMethod(fallback);
-        }
+        // Consumer checkout always uses wallet; cash is POS-only
+        setPaymentMethod('wallet');
       } else if (orderType === 'open-tab') {
         setPaymentMethod('tab');
       }
@@ -2927,116 +2918,84 @@ export function CheckoutWizard({
                   )}
                   
                   {isBusinessPOS ? (
-                    <>
-                      {(capabilities.enableCardPayment || capabilities.enableCashPayment || capabilities.enableQrPayment || capabilities.enableWalletPayment) ? (
-                        <RadioGroup value={paymentMethod} onValueChange={(v) => {
-                          setPaymentMethod(v as PaymentMethod);
-                        }}>
-                          {capabilities.enableCardPayment && (
-                            <Label htmlFor="pay-card"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-card">
-                              <div className="flex items-center gap-3">
-                                <CreditCard className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">Credit/Debit Card</p>
-                                  <p className="text-xs text-muted-foreground">Swipe/Tap on POS</p>
-                                </div>
-                              </div>
-                              <RadioGroupItem value="card" id="pay-card" />
-                            </Label>
-                          )}
-                          {capabilities.enableCashPayment && (
-                            <Label htmlFor="pay-cash"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-cash">
-                              <div className="flex items-center gap-3">
-                                <Banknote className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">Cash</p>
-                                  <p className="text-xs text-muted-foreground">Pay with cash</p>
-                                </div>
-                              </div>
-                              <RadioGroupItem value="cash" id="pay-cash" />
-                            </Label>
-                          )}
-                          {capabilities.enableQrPayment && (
-                            <Label htmlFor="pay-qr"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-qr">
-                              <div className="flex items-center gap-3">
-                                <QrCode className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">QR Code</p>
-                                  <p className="text-xs text-muted-foreground">Scan to pay</p>
-                                </div>
-                              </div>
-                              <RadioGroupItem value="qr" id="pay-qr" />
-                            </Label>
-                          )}
-                          {capabilities.enableWalletPayment && (
-                            <Label htmlFor="pay-wallet"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-wallet">
-                              <div className="flex items-center gap-3">
-                                <Wallet className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">inWallet</p>
-                                  <p className="text-xs text-muted-foreground">Customer wallet</p>
-                                </div>
-                              </div>
-                              <RadioGroupItem value="wallet" id="pay-wallet" />
-                            </Label>
-                          )}
-                        </RadioGroup>
-                      ) : (
-                        <p className="text-sm text-destructive font-medium">No payment methods configured for this business.</p>
-                      )}
-                    </>
+                    <RadioGroup value={paymentMethod} onValueChange={(v) => {
+                      setPaymentMethod(v as PaymentMethod);
+                    }}>
+                      <Label htmlFor="pay-card"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-card">
+                        <div className="flex items-center gap-3">
+                          <CreditCard className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Credit/Debit Card</p>
+                            <p className="text-xs text-muted-foreground">Swipe/Tap on POS</p>
+                          </div>
+                        </div>
+                        <RadioGroupItem value="card" id="pay-card" />
+                      </Label>
+                      <Label htmlFor="pay-cash"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-cash">
+                        <div className="flex items-center gap-3">
+                          <Banknote className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Cash</p>
+                            <p className="text-xs text-muted-foreground">Pay with cash</p>
+                          </div>
+                        </div>
+                        <RadioGroupItem value="cash" id="pay-cash" />
+                      </Label>
+                      <Label htmlFor="pay-qr"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-qr">
+                        <div className="flex items-center gap-3">
+                          <QrCode className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">QR Code</p>
+                            <p className="text-xs text-muted-foreground">Scan to pay</p>
+                          </div>
+                        </div>
+                        <RadioGroupItem value="qr" id="pay-qr" />
+                      </Label>
+                      <Label htmlFor="pay-wallet"
+                        className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                          paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
+                        }`}
+                        data-testid="payment-wallet">
+                        <div className="flex items-center gap-3">
+                          <Wallet className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">inWallet</p>
+                            <p className="text-xs text-muted-foreground">Customer wallet</p>
+                          </div>
+                        </div>
+                        <RadioGroupItem value="wallet" id="pay-wallet" />
+                      </Label>
+                    </RadioGroup>
                   ) : (
                     <div className="space-y-3">
                       {['dine-in', 'takeout', 'pickup', 'online-booking'].includes(orderType ?? '') ? (
                         <RadioGroup value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
-                          {capabilities.enableWalletPayment && (
-                            <Label htmlFor="consumer-pay-wallet"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-wallet">
-                              <div className="flex items-center gap-3">
-                                <Wallet className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">inWallet</p>
-                                  <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
-                                </div>
+                          <Label htmlFor="consumer-pay-wallet"
+                            className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                              paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
+                            }`}
+                            data-testid="payment-wallet">
+                            <div className="flex items-center gap-3">
+                              <Wallet className="h-5 w-5 text-primary" />
+                              <div>
+                                <p className="font-medium">inWallet</p>
+                                <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
                               </div>
-                              <RadioGroupItem value="wallet" id="consumer-pay-wallet" />
-                            </Label>
-                          )}
-                          {capabilities.enableCashPayment && (
-                            <Label htmlFor="consumer-pay-cash"
-                              className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                                paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
-                              }`}
-                              data-testid="payment-cash">
-                              <div className="flex items-center gap-3">
-                                <Banknote className="h-5 w-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">Cash</p>
-                                  <p className="text-xs text-muted-foreground">Pay with cash in person</p>
-                                </div>
-                              </div>
-                              <RadioGroupItem value="cash" id="consumer-pay-cash" />
-                            </Label>
-                          )}
+                            </div>
+                            <RadioGroupItem value="wallet" id="consumer-pay-wallet" />
+                          </Label>
                         </RadioGroup>
                       ) : (
                         <>

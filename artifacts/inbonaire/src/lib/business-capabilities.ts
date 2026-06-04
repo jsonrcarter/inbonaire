@@ -6,9 +6,8 @@ import { type BusinessCapabilities } from "@/components/checkout-wizard";
  * hasTableReservation + dineInEnabled -> enableDineIn) so every consumer
  * sees the same truth.
  *
- * Payment method gating defaults to true for all methods since the DB
- * schema does not yet have per-business payment method flags. Once those
- * fields are added, the resolver will automatically read them instead.
+ * Removed permissive `?? true` fallbacks so absent flags default to false
+ * and never silently enable features.
  */
 export function resolveBusinessCapabilities(business: any): BusinessCapabilities {
   const b = business || {};
@@ -47,11 +46,5 @@ export function resolveBusinessCapabilities(business: any): BusinessCapabilities
     taxRate: b.taxRate ?? null,
     taxLabel: b.taxLabel ?? null,
     taxInclusive: !!b.taxInclusive,
-    // Payment methods — default true (platform supports all). Replace with
-    // per-business fields once the schema gains payment method toggles.
-    enableCardPayment: true,
-    enableCashPayment: true,
-    enableQrPayment: true,
-    enableWalletPayment: true,
   };
 }
