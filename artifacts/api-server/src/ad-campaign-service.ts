@@ -6,24 +6,46 @@ import { logger } from "./logger";
 const activeCampaigns = new Map<number, boolean>();
 const campaignEndDates = new Map<number, Date>();
 
+// Business IDs with an active superadmin-granted free subscription
+const freeSubscriptionIds = new Set<number>();
+
+function isFreeSubscriptionActive(business: { isFreeSubscription?: boolean | null; freeSubscriptionUntil?: Date | null }): boolean {
+  if (!business.isFreeSubscription) return false;
+  const until = business.freeSubscriptionUntil;
+  return !until || new Date() < until;
+}
+
 const CACHE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshCampaignCache() {
   const now = new Date();
-  const activeAds = await db
-    .select()
-    .from(advertisements)
-    .where(
-      and(
-        eq(advertisements.isActive, true),
-        lte(advertisements.startDate, now),
-        gte(advertisements.endDate, now)
-      )
-    );
+  const [activeAds, freeSubBusinesses] = await Promise.all([
+    db
+      .select()
+      .from(advertisements)
+      .where(
+        and(
+          eq(advertisements.isActive, true),
+          lte(advertisements.startDate, now),
+          gte(advertisements.endDate, now)
+        )
+      ),
+    db
+      .select({ id: businesses.id, isFreeSubscription: businesses.isFreeSubscription, freeSubscriptionUntil: businesses.freeSubscriptionUntil })
+      .from(businesses)
+      .where(eq(businesses.isFreeSubscription, true)),
+  ]);
 
   activeCampaigns.clear();
   campaignEndDates.clear();
+  freeSubscriptionIds.clear();
+
+  for (const biz of freeSubBusinesses) {
+    if (isFreeSubscriptionActive(biz)) {
+      freeSubscriptionIds.add(biz.id);
+    }
+  }
 
   const twentyFourHoursFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
@@ -108,7 +130,7 @@ export async function getBusinessesWithPremiumStatus() {
 
   return allBusinesses.map(business => ({
     ...business,
-    isPremium: hasActiveCampaign(business.id)
+    isPremium: hasActiveCampaign(business.id) || isFreeSubscriptionActive(business)
   }));
 }
 
@@ -124,12 +146,15 @@ export function isCampaignExpiringSoon(businessId: number): boolean {
 }
 
 export function getPremiumStatus(businessId: number) {
-  const isActive = hasActiveCampaign(businessId);
+  const hasCampaign = hasActiveCampaign(businessId);
+  const hasFreeGrant = freeSubscriptionIds.has(businessId);
+  const isActive = hasCampaign || hasFreeGrant;
   const isExpiringSoon = isCampaignExpiringSoon(businessId);
 
   return {
     isPremium: isActive,
     isExpiring: isExpiringSoon,
+    isFreeGrant: hasFreeGrant && !hasCampaign,
     status: isExpiringSoon ? 'expiring' : (isActive ? 'active' : 'inactive')
   };
 }

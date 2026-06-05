@@ -48,6 +48,17 @@ export function releasePaymentLock(key: string): void {
   _activePaymentOps.delete(key);
 }
 
+/**
+ * Returns true when a business has an active superadmin-granted free subscription.
+ * The free grant is active if isFreeSubscription is true AND freeSubscriptionUntil
+ * is either null (no expiry) or in the future.
+ */
+export function isFreeSubscriptionActive(business: any): boolean {
+  if (!business?.isFreeSubscription) return false;
+  const until = business.freeSubscriptionUntil;
+  return !until || new Date() < new Date(until);
+}
+
 export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS') {
   return async (req: any, res: Response, next: NextFunction) => {
     try {
@@ -86,6 +97,8 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
       }
       const biz = await storage.getBusinessById(businessId);
       if (!biz) return res.status(404).json({ error: 'Business not found' });
+      // Free grant bypass — honor the superadmin's grant regardless of billing/tier state
+      if (isFreeSubscriptionActive(biz)) return next();
       const rawTier = (biz as any).subscriptionType || 'NONE';
       const tier = rawTier === 'NONE' ? 'BASIC' : rawTier;
       const tiers = ['BASIC', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
@@ -117,12 +130,7 @@ export function isBusinessActive(business: any): boolean {
   ) {
     return true;
   }
-  if (business.isFreeSubscription) {
-    const freeUntil = business.freeSubscriptionUntil;
-    if (!freeUntil || new Date() < new Date(freeUntil)) {
-      if (business.subscriptionStatus === 'active') return true;
-    }
-  }
+  if (isFreeSubscriptionActive(business)) return true;
   if (
     business.subscriptionGracePeriodEnd &&
     new Date() < new Date(business.subscriptionGracePeriodEnd)

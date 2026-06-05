@@ -22,9 +22,8 @@ export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeP
     const qualifyingPlan = plan === 'premium' || plan === 'BUSINESS_ACCOUNT' || plan === 'INBONAIRE_TEAMS' || plan === 'HAPPY_HOUR_CLUB';
     // Paid active: any qualifying plan, but not a free-grant business (those use freeActive path)
     const paidActive = !isFree && status === 'active' && qualifyingPlan;
-    // Free grant: only Pro tier (INBONAIRE_TEAMS) earns the badge — free Business does not
-    const proTier = plan === 'INBONAIRE_TEAMS';
-    const freeActive = isFree && proTier && (!freeUntil || new Date() < new Date(freeUntil as string));
+    // Free grant: any qualifying plan with an active grant earns the badge
+    const freeActive = isFree && qualifyingPlan && (!freeUntil || new Date() < new Date(freeUntil as string));
     if (!freeActive && !paidActive) return null;
   }
   return (
