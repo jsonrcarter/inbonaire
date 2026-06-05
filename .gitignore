@@ -51,6 +51,11 @@ Thumbs.db
 # Stale migration backup (contained committed secrets — removed)
 .migration-backup/
 
+# Environment variable files — never commit secrets
+.env
+.env.*
+!.env.example
+
 # Credential/session artifacts — never commit
 *cookies.txt
 *-adminsdk-*.json
