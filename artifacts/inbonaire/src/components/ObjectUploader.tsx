@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { uploadToServer } from "@/lib/upload";
+import { useUploadManager } from "@/contexts/upload-manager-context";
 import { Loader2 } from "lucide-react";
 
 interface ObjectUploaderProps {
@@ -25,6 +26,7 @@ export function ObjectUploader({
 }: ObjectUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const uploadManager = useUploadManager();
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -36,12 +38,20 @@ export function ObjectUploader({
     }
     setUploading(true);
     try {
-      const urls = await Promise.all(
-        limited.map((f) => uploadToServer(f, uploadType, businessId))
-      );
+      let urls: string[];
+      if (uploadManager) {
+        urls = await Promise.all(
+          limited.map((f) => uploadManager.uploadWithProgress(f, uploadType, businessId))
+        );
+      } else {
+        urls = await Promise.all(
+          limited.map((f) => uploadToServer(f, uploadType, businessId))
+        );
+      }
       onComplete?.(urls);
-    } catch (err: any) {
-      alert(err?.message || "Upload failed. Please try again.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Upload failed. Please try again.";
+      alert(msg);
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";

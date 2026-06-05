@@ -2541,7 +2541,16 @@
       "viewImported": "View Imported",
       "imageUpload": "Image Upload",
       "maxSize": "Max Size",
-      "supportedTypes": "Supported Types"
+      "supportedTypes": "Supported Types",
+      "manager": {
+        "uploading": "Uploading",
+        "allDone": "All done",
+        "tipTitle": "Uploads keep running",
+        "tipBody": "You can navigate freely while your files upload. A notification will appear when everything is done.",
+        "dontShowAgain": "Don't show again",
+        "gotIt": "Got it",
+        "failed": "Failed"
+      }
     },
     "subscription": {
       "subscriptionActivated": "Subscription Activated",

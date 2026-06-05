@@ -2541,7 +2541,16 @@
       "viewImported": "Geïmporteerd bekijken",
       "imageUpload": "Afbeelding uploaden",
       "maxSize": "Maximale grootte",
-      "supportedTypes": "Ondersteunde typen"
+      "supportedTypes": "Ondersteunde typen",
+      "manager": {
+        "uploading": "Uploaden",
+        "allDone": "Alles klaar",
+        "tipTitle": "Uploads blijven doorgaan",
+        "tipBody": "Je kunt vrij navigeren terwijl je bestanden worden geüpload. Er verschijnt een melding zodra alles klaar is.",
+        "dontShowAgain": "Niet meer tonen",
+        "gotIt": "Begrepen",
+        "failed": "Mislukt"
+      }
     },
     "subscription": {
       "subscriptionActivated": "Abonnement Geactiveerd",

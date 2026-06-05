@@ -2541,7 +2541,16 @@
       "viewImported": "Mira importá",
       "imageUpload": "Subi imágen",
       "maxSize": "Tamaño máksimo",
-      "supportedTypes": "Tiponan soportá"
+      "supportedTypes": "Tiponan soportá",
+      "manager": {
+        "uploading": "Ta subí",
+        "allDone": "Tur kla",
+        "tipTitle": "Subidanan ta sigui",
+        "tipBody": "Bo por navegá libremente mientras bo archivonan ta wòrdu subí. Un notifikashon lo aparesé ora tur kos ta kla.",
+        "dontShowAgain": "No mustra mas",
+        "gotIt": "Komprendí",
+        "failed": "Fallá"
+      }
     },
     "subscription": {
       "subscriptionActivated": "Subscripción Aktivá",

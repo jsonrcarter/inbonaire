@@ -89,6 +89,8 @@ import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
+import { UploadManagerProvider } from '@/contexts/upload-manager-context';
+import { UploadProgressWidget } from '@/components/upload-progress-widget';
 import { NotificationProvider as SlideInNotificationProvider } from '@/components/slide-in-notification-popup';
 import { WebSocketProvider } from '@/hooks/use-websocket';
 import { usePerformanceMonitoring } from '@/hooks/use-performance-monitoring';
@@ -338,6 +340,7 @@ export default function App() {
                   <NotificationProvider>
                     <TourProvider>
                       <SwipeNavigationProvider>
+                        <UploadManagerProvider>
                         <SlideInNotificationProvider visibleDurationMs={2000}>
                           <WebSocketProvider>
                           <WebSocketOrderListener />
@@ -433,6 +436,7 @@ export default function App() {
                             <OrderNotificationBanner />
                             <PoolFloatingButton />
                             <Toaster />
+                            <UploadProgressWidget />
                             <PwaInstallBanner />
                             <CookieConsentBanner />
                             <TermsReacceptModal />
@@ -441,6 +445,7 @@ export default function App() {
                           </Router>
                           </WebSocketProvider>
                         </SlideInNotificationProvider>
+                        </UploadManagerProvider>
                       </SwipeNavigationProvider>
                     </TourProvider>
                   </NotificationProvider>

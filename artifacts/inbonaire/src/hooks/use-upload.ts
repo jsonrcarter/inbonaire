@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { uploadToServer } from "@/lib/upload";
+import { useUploadManager } from "@/contexts/upload-manager-context";
 
 interface UploadResponse {
   uploadURL: string;
@@ -22,18 +23,27 @@ export function useUpload(options: UseUploadOptions = {}) {
   const [progress, setProgress] = useState(0);
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const uploadManager = useUploadManager();
 
   const uploadFile = useCallback(
-    async (file: File, type?: string, businessId?: string | number): Promise<UploadResponse | null> => {
+    async (
+      file: File,
+      type?: string,
+      businessId?: string | number
+    ): Promise<UploadResponse | null> => {
       setIsUploading(true);
       setError(null);
       setProgress(0);
 
       try {
-        setProgress(10);
-        setProgress(30);
+        let url: string;
 
-        const url = await uploadToServer(file, type || 'general', businessId);
+        if (uploadManager) {
+          url = await uploadManager.uploadWithProgress(file, type || 'general', businessId);
+        } else {
+          setProgress(30);
+          url = await uploadToServer(file, type || 'general', businessId);
+        }
 
         setProgress(100);
 
@@ -43,27 +53,29 @@ export function useUpload(options: UseUploadOptions = {}) {
           metadata: {
             name: file.name,
             size: file.size,
-            contentType: file.type || "application/octet-stream",
+            contentType: file.type || 'application/octet-stream',
           },
         };
 
         optionsRef.current.onSuccess?.(response);
         return response;
       } catch (err) {
-        const error = err instanceof Error ? err : new Error("Upload failed");
-        setError(error);
-        optionsRef.current.onError?.(error);
+        const uploadError = err instanceof Error ? err : new Error('Upload failed');
+        setError(uploadError);
+        optionsRef.current.onError?.(uploadError);
         return null;
       } finally {
         setIsUploading(false);
       }
     },
-    []
+    [uploadManager]
   );
 
   const getUploadParameters = useCallback(
-    async (file: any): Promise<{ method: "PUT"; url: string; headers?: Record<string, string> }> => {
-      throw new Error("Use uploadFile directly instead of getUploadParameters");
+    async (
+      _file: unknown
+    ): Promise<{ method: 'PUT'; url: string; headers?: Record<string, string> }> => {
+      throw new Error('Use uploadFile directly instead of getUploadParameters');
     },
     []
   );

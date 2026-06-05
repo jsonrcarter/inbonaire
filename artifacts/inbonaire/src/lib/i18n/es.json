@@ -2541,7 +2541,16 @@
       "viewImported": "Ver importados",
       "imageUpload": "Subir imagen",
       "maxSize": "Tamaño máximo",
-      "supportedTypes": "Tipos compatibles"
+      "supportedTypes": "Tipos compatibles",
+      "manager": {
+        "uploading": "Subiendo",
+        "allDone": "Todo listo",
+        "tipTitle": "Las subidas continúan",
+        "tipBody": "Puedes navegar libremente mientras se suben tus archivos. Aparecerá una notificación cuando todo esté listo.",
+        "dontShowAgain": "No mostrar de nuevo",
+        "gotIt": "Entendido",
+        "failed": "Fallido"
+      }
     },
     "subscription": {
       "subscriptionActivated": "Suscripción Activada",

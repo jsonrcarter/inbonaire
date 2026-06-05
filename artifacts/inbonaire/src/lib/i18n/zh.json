@@ -2541,7 +2541,16 @@
       "viewImported": "查看已导入",
       "imageUpload": "图片上传",
       "maxSize": "最大尺寸",
-      "supportedTypes": "支持的类型"
+      "supportedTypes": "支持的类型",
+      "manager": {
+        "uploading": "上传中",
+        "allDone": "全部完成",
+        "tipTitle": "上传继续进行",
+        "tipBody": "您可以自由浏览，文件将在后台继续上传。完成后会显示通知。",
+        "dontShowAgain": "不再显示",
+        "gotIt": "明白了",
+        "failed": "失败"
+      }
     },
     "subscription": {
       "subscriptionActivated": "订阅已激活",
