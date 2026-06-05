@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { registerUploadBridge, unregisterUploadBridge } from '@/lib/upload-manager-bridge';
+import type { BridgeUploadResult } from '@/lib/upload-manager-bridge';
 
 export type UploadStatus = 'uploading' | 'complete' | 'failed';
 
@@ -13,7 +15,7 @@ interface UploadManagerContextValue {
   uploads: UploadEntry[];
   uploadWithProgress: (file: File, type?: string, businessId?: string | number) => Promise<string>;
   showTip: boolean;
-  dismissTip: (dontShowAgain: boolean) => void;
+  dismissTip: () => void;
 }
 
 const UploadManagerContext = createContext<UploadManagerContextValue | null>(null);
@@ -61,13 +63,13 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
     return () => window.removeEventListener('beforeunload', handler);
   }, [uploads]);
 
-  const dismissTip = useCallback((dontShowAgain: boolean) => {
-    if (dontShowAgain) localStorage.setItem(TIP_KEY, '1');
+  const dismissTip = useCallback(() => {
+    localStorage.setItem(TIP_KEY, '1');
     setShowTip(false);
   }, []);
 
-  const uploadWithProgress = useCallback(
-    (file: File, type = 'general', businessId?: string | number): Promise<string> => {
+  const uploadFull = useCallback(
+    (file: File, type = 'general', businessId?: string | number): Promise<BridgeUploadResult> => {
       const id = `up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const normalizedType = TYPE_MAP[type] ?? type;
 
@@ -81,7 +83,7 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
       formData.append('file', file);
       if (businessId !== undefined) formData.append('businessId', String(businessId));
 
-      return new Promise<string>((resolve, reject) => {
+      return new Promise<BridgeUploadResult>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `/api/upload/${normalizedType}`, true);
         xhr.withCredentials = true;
@@ -96,10 +98,12 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
             try {
-              const data = JSON.parse(xhr.responseText) as { url: string };
-              setUploads(prev => prev.map(u => u.id === id ? { ...u, progress: 100, status: 'complete' } : u));
+              const data = JSON.parse(xhr.responseText) as { url: string; thumbnailUrl?: string | null };
+              setUploads(prev =>
+                prev.map(u => u.id === id ? { ...u, progress: 100, status: 'complete' } : u)
+              );
               setTimeout(() => setUploads(prev => prev.filter(u => u.id !== id)), 3000);
-              resolve(data.url);
+              resolve({ url: data.url, thumbnailUrl: data.thumbnailUrl ?? null });
             } catch {
               setUploads(prev => prev.map(u => u.id === id ? { ...u, status: 'failed' } : u));
               setTimeout(() => setUploads(prev => prev.filter(u => u.id !== id)), 5000);
@@ -128,6 +132,19 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
     },
     []
   );
+
+  const uploadWithProgress = useCallback(
+    async (file: File, type?: string, businessId?: string | number): Promise<string> => {
+      const result = await uploadFull(file, type, businessId);
+      return result.url;
+    },
+    [uploadFull]
+  );
+
+  useEffect(() => {
+    registerUploadBridge(uploadFull);
+    return () => unregisterUploadBridge();
+  }, [uploadFull]);
 
   return (
     <UploadManagerContext.Provider value={{ uploads, uploadWithProgress, showTip, dismissTip }}>

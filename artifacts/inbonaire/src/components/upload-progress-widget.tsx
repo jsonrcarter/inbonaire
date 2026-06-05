@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUploadManager } from '@/contexts/upload-manager-context';
+import type { UploadEntry } from '@/contexts/upload-manager-context';
 import { CheckCircle2, XCircle, Upload, ChevronDown, ChevronUp } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useLanguage } from '@/hooks/use-language';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 function UploadTipDialog({
@@ -13,13 +15,13 @@ function UploadTipDialog({
   onClose,
 }: {
   open: boolean;
-  onClose: (dontShow: boolean) => void;
+  onClose: () => void;
 }) {
   const { t } = useLanguage();
   const [dontShow, setDontShow] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={o => { if (!o) onClose(dontShow); }}>
+    <Dialog open={open} onOpenChange={o => { if (!o) onClose(); }}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <div className="flex items-center gap-3 mb-1">
@@ -43,7 +45,7 @@ function UploadTipDialog({
             {t('upload.manager.dontShowAgain')}
           </label>
         </div>
-        <Button className="w-full mt-3" onClick={() => onClose(dontShow)}>
+        <Button className="w-full mt-3" onClick={onClose}>
           {t('upload.manager.gotIt')}
         </Button>
       </DialogContent>
@@ -54,7 +56,32 @@ function UploadTipDialog({
 export function UploadProgressWidget() {
   const ctx = useUploadManager();
   const { t } = useLanguage();
+  const { toast } = useToast();
   const [minimized, setMinimized] = useState(false);
+  const prevRef = useRef<UploadEntry[]>([]);
+
+  useEffect(() => {
+    if (!ctx) return;
+    const prev = prevRef.current;
+    ctx.uploads.forEach(item => {
+      const prevItem = prev.find(p => p.id === item.id);
+      if (!prevItem) return;
+      if (prevItem.status === 'uploading' && item.status === 'complete') {
+        toast({
+          title: t('upload.manager.allDone'),
+          description: item.fileName,
+        });
+      }
+      if (prevItem.status === 'uploading' && item.status === 'failed') {
+        toast({
+          title: t('upload.manager.failed'),
+          description: item.fileName,
+          variant: 'destructive',
+        });
+      }
+    });
+    prevRef.current = ctx.uploads;
+  }, [ctx?.uploads]);
 
   if (!ctx) return null;
   const { uploads, showTip, dismissTip } = ctx;

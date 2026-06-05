@@ -1,3 +1,5 @@
+import { getUploadBridge } from './upload-manager-bridge';
+
 const TYPE_MAP: Record<string, string> = {
   'profile-pictures': 'profile',
   'banner-images': 'banner',
@@ -25,9 +27,18 @@ export interface UploadResult {
   thumbnailUrl: string | null;
 }
 
-export async function uploadToServerFull(file: File, type?: string, businessId?: string | number, itemId?: string | number): Promise<UploadResult> {
-  const normalizedType = type ? (TYPE_MAP[type] || type) : 'banner';
+export async function uploadToServerFull(
+  file: File,
+  type?: string,
+  businessId?: string | number,
+  itemId?: string | number
+): Promise<UploadResult> {
+  const bridge = getUploadBridge();
+  if (bridge && itemId === undefined) {
+    return bridge(file, type, businessId);
+  }
 
+  const normalizedType = type ? (TYPE_MAP[type] || type) : 'banner';
   const formData = new FormData();
   formData.append('file', file);
   if (businessId) formData.append('businessId', String(businessId));
@@ -48,11 +59,19 @@ export async function uploadToServerFull(file: File, type?: string, businessId?:
   return { url: data.url, thumbnailUrl: data.thumbnailUrl ?? null };
 }
 
-export async function uploadToServer(file: File, type?: string, businessId?: string | number): Promise<string> {
+export async function uploadToServer(
+  file: File,
+  type?: string,
+  businessId?: string | number
+): Promise<string> {
+  const bridge = getUploadBridge();
+  if (bridge) {
+    const result = await bridge(file, type, businessId);
+    return result.url;
+  }
   const result = await uploadToServerFull(file, type, businessId);
   return result.url;
 }
-
 
 export async function deleteFromServer(imageUrl: string): Promise<void> {
   if (!imageUrl) return;
