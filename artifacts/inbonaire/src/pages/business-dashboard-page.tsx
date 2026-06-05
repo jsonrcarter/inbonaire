@@ -1935,7 +1935,7 @@ export default function BusinessDashboardPage() {
 
               {/* MY TEAM TAB - Staff Management for all business types */}
               <TabsContent value="staff" className="space-y-6 mt-6">
-                <EnhancedStaffManagement businessId={business?.id} />
+                <EnhancedStaffManagement businessId={business?.id} subscriptionType={businessAccount?.subscriptionType} />
               </TabsContent>
 
               {/* PAYOUTS TAB */}

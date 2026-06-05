@@ -57,6 +57,8 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { isBusinessPro } from "@/lib/subscription";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { EventsManagementTab } from "@/components/business/events-management-tab";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
 import { AdsTab } from "./ads-tab";
@@ -561,7 +563,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </TabsContent>
 
         <TabsContent value="myteam">
-          <StaffManagementTab businessId={business.id} />
+          <StaffManagementTab businessId={business.id} subscriptionType={businessAccount?.subscriptionType} />
         </TabsContent>
 
         <TabsContent value="overview">
@@ -933,7 +935,15 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </TabsContent>
 
         <TabsContent value="inventory">
-          <InventoryTabContent businessAccount={businessAccount} />
+          {isBusinessPro(businessAccount?.subscriptionType) ? (
+            <InventoryTabContent businessAccount={businessAccount} />
+          ) : (
+            <UpgradeRequiredAlert
+              requiredTier="INBONAIRE_TEAMS"
+              featureName="Inventory Management"
+              businessId={business.id}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="quicksell">

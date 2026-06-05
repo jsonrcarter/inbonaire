@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
+import { isBusinessPro } from "@/lib/subscription";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { format, formatDistanceToNow } from "date-fns";
 import { 
@@ -144,20 +145,24 @@ const DEFAULT_WEEK: StaffDaySchedule[] = DAYS_OF_WEEK.map((_, i) => ({
 
 interface StaffManagementTabProps {
   businessId?: number;
+  subscriptionType?: string | null;
 }
 
-export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
+export function StaffManagementTab({ businessId, subscriptionType }: StaffManagementTabProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { subscribe } = useWebSocket();
 
-  // Try to get businessId from context if not provided as prop
-  const { business: contextBusiness } = useQuery<{ business: any }>({
+  // Try to get businessId and subscriptionType from context if not provided as prop
+  const contextQueryData = useQuery<{ business: any; businessAccount: any }>({
     queryKey: ["/api/user/business"],
-    enabled: !businessId
-  })?.data || {};
+    enabled: !businessId,
+  })?.data;
+  const contextBusiness = contextQueryData?.business;
+  const contextBusinessAccount = contextQueryData?.businessAccount;
 
   const effectiveBusinessId = businessId || contextBusiness?.id;
+  const effectiveSubscriptionType = subscriptionType ?? contextBusinessAccount?.subscriptionType ?? null;
 
   // Listen for real-time staff sync events from other sessions / managers
   React.useEffect(() => {
@@ -563,6 +568,13 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
       <Separator />
 
       {activeSection === "clock" && (
+        !isBusinessPro(effectiveSubscriptionType) ? (
+          <UpgradeRequiredAlert
+            requiredTier="INBONAIRE_TEAMS"
+            featureName="Employee Clock-In/Out"
+            businessId={effectiveBusinessId}
+          />
+        ) : (
         <Card>
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -658,6 +670,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             </div>
           </CardContent>
         </Card>
+        )
       )}
 
       {activeSection === "records" && (
@@ -726,6 +739,13 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
       )}
 
       {activeSection === "schedule" && (
+        !isBusinessPro(effectiveSubscriptionType) ? (
+          <UpgradeRequiredAlert
+            requiredTier="INBONAIRE_TEAMS"
+            featureName="Employee Schedules & Clock-in"
+            businessId={effectiveBusinessId}
+          />
+        ) : (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -897,6 +917,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             )}
           </CardContent>
         </Card>
+        )
       )}
 
       {activeSection === "employees" && (

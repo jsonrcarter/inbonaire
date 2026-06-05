@@ -93,6 +93,8 @@ import {
 import { Store, UtensilsCrossed, Beer, XCircle, Megaphone, ShoppingBag } from "lucide-react";
 import { QuickSellDashboard } from "@/components/business/pos/quick-sell-dashboard";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { isBusinessPro } from "@/lib/subscription";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { WaitlistManagement } from "@/components/business/waitlist-management";
 
 interface RestaurantDashboardProps {
@@ -447,7 +449,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </ScrollArea>
 
         <TabsContent value="myteam">
-          <StaffManagementTab businessId={business.id} />
+          <StaffManagementTab businessId={business.id} subscriptionType={businessAccount?.subscriptionType} />
         </TabsContent>
 
         <TabsContent value="overview">
@@ -630,7 +632,15 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </TabsContent>
 
         <TabsContent value="inventory">
-          <InventoryTabContent businessAccount={businessAccount} />
+          {isBusinessPro(businessAccount?.subscriptionType) ? (
+            <InventoryTabContent businessAccount={businessAccount} />
+          ) : (
+            <UpgradeRequiredAlert
+              requiredTier="INBONAIRE_TEAMS"
+              featureName="Inventory Management"
+              businessId={business.id}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="quicksell">

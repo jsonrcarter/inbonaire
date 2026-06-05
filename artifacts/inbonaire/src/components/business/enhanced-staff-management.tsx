@@ -55,6 +55,8 @@ import {
   Sun
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { isBusinessPro } from "@/lib/subscription";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 
 interface Employee {
   id: number;
@@ -261,7 +263,7 @@ function TipsSummaryCard() {
   );
 }
 
-export function EnhancedStaffManagement({ businessId }: { businessId?: number } = {}) {
+export function EnhancedStaffManagement({ businessId, subscriptionType }: { businessId?: number; subscriptionType?: string | null } = {}) {
   const { toast } = useToast();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
@@ -959,6 +961,13 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
 
         {/* Scheduling Tab */}
         <TabsContent value="scheduling" className="space-y-6 mt-6">
+          {!isBusinessPro(subscriptionType) ? (
+            <UpgradeRequiredAlert
+              requiredTier="INBONAIRE_TEAMS"
+              featureName="Employee Schedules"
+              businessId={businessId}
+            />
+          ) : (<>
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -1042,10 +1051,18 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
               </div>
             </CardContent>
           </Card>
+          </>)}
         </TabsContent>
 
         {/* Clock Tab */}
         <TabsContent value="clock" className="space-y-6 mt-6">
+          {!isBusinessPro(subscriptionType) ? (
+            <UpgradeRequiredAlert
+              requiredTier="INBONAIRE_TEAMS"
+              featureName="Employee Clock-In/Out"
+              businessId={businessId}
+            />
+          ) : (<>
           <div>
             <h3 className="text-lg font-semibold">{t('staff.clockInOutManagement', 'Clock-In/Out Management')}</h3>
             <p className="text-sm text-muted-foreground">
@@ -1448,6 +1465,7 @@ export function EnhancedStaffManagement({ businessId }: { businessId?: number } 
               </CardContent>
             </Card>
           )}
+          </>)}
         </TabsContent>
 
         {/* Tips Tab */}

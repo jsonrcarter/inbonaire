@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { canAccessInventory } from "@/lib/teams-permissions";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
   const { toast } = useToast();
   const { subscribe } = useWebSocket();
 
-  const { data: portalData, isLoading: portalLoading, isError: portalError } = useQuery<PortalData>({
+  const { data: portalData, isLoading: portalLoading, isError: portalError, error: portalErrorObj } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
     enabled: isOpen,
     retry: false,
@@ -165,23 +166,45 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     );
   }
 
+  const isProError = !!(portalErrorObj as any)?.message?.toLowerCase().includes('business pro') ||
+    !!(portalErrorObj as any)?.message?.toLowerCase().includes('upgrade');
+
   if (portalError || !portalData) {
     return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-red-600">Access Denied</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col items-center justify-center py-8">
-            <LogOut className="h-12 w-12 text-red-500 mb-4" />
-            <p className="text-center text-muted-foreground mb-4">
-              You need to be clocked in to access the inBonaireTeams portal. 
-              Please scan a clock-in QR code at your workplace.
-            </p>
-            <Button onClick={onClose} variant="outline">
-              Close
-            </Button>
-          </div>
+          {isProError ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Upgrade Required</DialogTitle>
+              </DialogHeader>
+              <div className="p-2 pb-4 space-y-4">
+                <UpgradeRequiredAlert
+                  requiredTier="INBONAIRE_TEAMS"
+                  featureName="Teams Portal"
+                />
+                <div className="flex justify-center">
+                  <Button onClick={onClose} variant="outline">Close</Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-red-600">Access Denied</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col items-center justify-center py-8">
+                <LogOut className="h-12 w-12 text-red-500 mb-4" />
+                <p className="text-center text-muted-foreground mb-4">
+                  You need to be clocked in to access the inBonaireTeams portal. 
+                  Please scan a clock-in QR code at your workplace.
+                </p>
+                <Button onClick={onClose} variant="outline">
+                  Close
+                </Button>
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     );

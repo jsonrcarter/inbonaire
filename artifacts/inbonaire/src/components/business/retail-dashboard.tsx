@@ -53,6 +53,8 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { isBusinessPro } from "@/lib/subscription";
+import { UpgradeRequiredAlert } from "@/components/upgrade-required-alert";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { AdsTab } from "./ads-tab";
 import { AdvertisementCreditCard } from "./advertisement-credit-card";
@@ -1131,7 +1133,15 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
         </TabsContent>
 
         <TabsContent value="inventory">
-          <InventoryTabContent businessAccount={businessAccount} />
+          {isBusinessPro(businessAccount?.subscriptionType) ? (
+            <InventoryTabContent businessAccount={businessAccount} />
+          ) : (
+            <UpgradeRequiredAlert
+              requiredTier="INBONAIRE_TEAMS"
+              featureName="Inventory Management"
+              businessId={business?.id}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="pos">
@@ -1151,7 +1161,7 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
 
         {/* MY TEAM TAB */}
         <TabsContent value="myteam">
-          <StaffManagementTab />
+          <StaffManagementTab subscriptionType={businessAccount?.subscriptionType} />
         </TabsContent>
       </Tabs>
 
