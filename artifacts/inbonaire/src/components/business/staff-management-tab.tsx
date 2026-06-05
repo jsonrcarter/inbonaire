@@ -177,7 +177,7 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [isPasswordVerified, setIsPasswordVerified] = React.useState(false);
   const [selectedEmployee, setSelectedEmployee] = React.useState<number | null>(null);
-  const [selectedDay, setSelectedDay] = React.useState<number>(1);
+  const [selectedDays, setSelectedDays] = React.useState<Set<number>>(new Set([1]));
   const [scheduleStartTime, setScheduleStartTime] = React.useState("09:00");
   const [scheduleEndTime, setScheduleEndTime] = React.useState("17:00");
   const [isOff, setIsOff] = React.useState(false);
@@ -465,23 +465,38 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
     onError: (error: any) => toast({ title: error.message || "Failed to update schedule", variant: "destructive" })
   });
 
-  const handleScheduleUpdate = () => {
+  const handleScheduleUpdate = async () => {
     if (!selectedEmployee) {
       toast({ title: "Please select an employee", variant: "destructive" });
+      return;
+    }
+    if (selectedDays.size === 0) {
+      toast({ title: "Select at least one day", variant: "destructive" });
       return;
     }
     if (passwordStatus?.hasPassword && !isPasswordVerified) {
       setShowPasswordDialog(true);
       return;
     }
-    updateScheduleMutation.mutate({
-      employeeId: selectedEmployee,
-      dayOfWeek: selectedDay,
-      startTime: scheduleStartTime,
-      endTime: scheduleEndTime,
-      isOff,
-      password: password || undefined
-    });
+    const days = Array.from(selectedDays);
+    try {
+      await Promise.all(
+        days.map((dayOfWeek) =>
+          apiRequest("POST", "/api/business/staff/schedules", {
+            employeeId: selectedEmployee,
+            dayOfWeek,
+            startTime: scheduleStartTime,
+            endTime: scheduleEndTime,
+            isOff,
+            password: password || undefined,
+          }).then((r) => r.json())
+        )
+      );
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/schedules"] });
+      toast({ title: `Schedule updated for ${days.length} ${days.length === 1 ? "day" : "days"}` });
+    } catch (err: any) {
+      toast({ title: err?.message || "Failed to update schedule", variant: "destructive" });
+    }
   };
 
   const getEmployeeSchedule = (employeeId: number, dayOfWeek: number) => {
@@ -738,40 +753,74 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Select Employee</Label>
-                <Select 
-                  value={selectedEmployee?.toString() || ""} 
-                  onValueChange={(v) => setSelectedEmployee(parseInt(v))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose an employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {employees.map((emp) => (
-                      <SelectItem key={emp.id} value={emp.id.toString()}>
-                        {emp.user?.fullName || emp.user?.username} - {emp.position}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <div className="space-y-2">
+              <Label>Select Employee</Label>
+              <Select 
+                value={selectedEmployee?.toString() || ""} 
+                onValueChange={(v) => setSelectedEmployee(parseInt(v))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose an employee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id.toString()}>
+                      {emp.user?.fullName || emp.user?.username} - {emp.position}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Days of Week</Label>
+                <div className="flex gap-3 text-xs">
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setSelectedDays(new Set([1, 2, 3, 4, 5]))}
+                  >
+                    All weekdays
+                  </button>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:underline"
+                    onClick={() => setSelectedDays(new Set())}
+                  >
+                    Clear
+                  </button>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label>Day of Week</Label>
-                <Select value={selectedDay.toString()} onValueChange={(v) => setSelectedDay(parseInt(v))}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DAYS_OF_WEEK.map((day, idx) => (
-                      <SelectItem key={idx} value={idx.toString()}>
-                        {day}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="flex gap-1.5 flex-wrap">
+                {DAYS_OF_WEEK.map((day, idx) => {
+                  const isSelected = selectedDays.has(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDays((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(idx)) next.delete(idx);
+                          else next.add(idx);
+                          return next;
+                        });
+                      }}
+                      className={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-foreground border-input hover:bg-accent hover:text-accent-foreground"
+                      }`}
+                    >
+                      {day.slice(0, 3)}
+                    </button>
+                  );
+                })}
               </div>
+              {selectedDays.size === 0 && (
+                <p className="text-xs text-muted-foreground">Select at least one day to enable saving.</p>
+              )}
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -806,9 +855,19 @@ export function StaffManagementTab({ businessId }: StaffManagementTabProps) {
               </div>
             </div>
 
-            <Button onClick={handleScheduleUpdate} disabled={updateScheduleMutation.isPending} className="w-full">
-              Update Schedule
-            </Button>
+            <div className="space-y-1">
+              <Button
+                onClick={handleScheduleUpdate}
+                disabled={selectedDays.size === 0}
+                className="w-full"
+                title={selectedDays.size === 0 ? "Select at least one day" : undefined}
+              >
+                Update Schedule{selectedDays.size > 1 ? ` (${selectedDays.size} days)` : ""}
+              </Button>
+              {selectedDays.size === 0 && (
+                <p className="text-xs text-center text-muted-foreground">Select at least one day</p>
+              )}
+            </div>
 
             {selectedEmployee && (
               <div className="mt-6">
