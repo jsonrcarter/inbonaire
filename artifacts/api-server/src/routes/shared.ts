@@ -97,7 +97,7 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
       const curIdx = tiers.indexOf(tier);
       if (curIdx < minIdx) {
         const label = TIER_LABELS[minTier] || minTier;
-        return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: `This feature requires ${label} or higher.` });
+        return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: `This feature requires ${label} or higher.`, requiredTier: minTier, businessId });
       }
       return next();
     } catch (err) {

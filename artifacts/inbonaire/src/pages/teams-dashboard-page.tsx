@@ -412,9 +412,9 @@ export default function TeamsDashboardPage() {
       const res = await fetch('/api/teams/portal', { credentials: 'include' });
       if (res.status === 403) {
         const body = await res.json();
-        if (body.error === 'UPGRADE_REQUIRED') {
+        if (body.error === 'SUBSCRIPTION_REQUIRED') {
           setUpgradeRequired({ requiredTier: body.requiredTier, businessId: body.businessId });
-          throw new Error('UPGRADE_REQUIRED');
+          throw new Error('SUBSCRIPTION_REQUIRED');
         }
         throw new Error(body.error || 'Forbidden');
       }

@@ -80,8 +80,23 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
   const { toast } = useToast();
   const { subscribe } = useWebSocket();
 
-  const { data: portalData, isLoading: portalLoading, isError: portalError, error: portalErrorObj } = useQuery<PortalData>({
+  const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
+
+  const { data: portalData, isLoading: portalLoading, isError: portalError } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
+    queryFn: async () => {
+      const res = await fetch('/api/teams/portal', { credentials: 'include' });
+      if (res.status === 403) {
+        const body = await res.json();
+        if (body.error === 'SUBSCRIPTION_REQUIRED') {
+          setUpgradeRequired({ requiredTier: body.requiredTier, businessId: body.businessId });
+          throw new Error('SUBSCRIPTION_REQUIRED');
+        }
+        throw new Error(body.error || 'Forbidden');
+      }
+      if (!res.ok) throw new Error('Failed to load portal');
+      return res.json();
+    },
     enabled: isOpen,
     retry: false,
   });
@@ -166,45 +181,45 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     );
   }
 
-  const isProError = !!(portalErrorObj as any)?.message?.toLowerCase().includes('business pro') ||
-    !!(portalErrorObj as any)?.message?.toLowerCase().includes('upgrade');
+  if (upgradeRequired) {
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upgrade Required</DialogTitle>
+          </DialogHeader>
+          <div className="p-2 pb-4 space-y-4">
+            <UpgradeRequiredAlert
+              requiredTier={upgradeRequired.requiredTier}
+              featureName="Teams Portal"
+              businessId={upgradeRequired.businessId}
+            />
+            <div className="flex justify-center">
+              <Button onClick={onClose} variant="outline">Close</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   if (portalError || !portalData) {
     return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-w-md">
-          {isProError ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Upgrade Required</DialogTitle>
-              </DialogHeader>
-              <div className="p-2 pb-4 space-y-4">
-                <UpgradeRequiredAlert
-                  requiredTier="INBONAIRE_TEAMS"
-                  featureName="Teams Portal"
-                />
-                <div className="flex justify-center">
-                  <Button onClick={onClose} variant="outline">Close</Button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle className="text-red-600">Access Denied</DialogTitle>
-              </DialogHeader>
-              <div className="flex flex-col items-center justify-center py-8">
-                <LogOut className="h-12 w-12 text-red-500 mb-4" />
-                <p className="text-center text-muted-foreground mb-4">
-                  You need to be clocked in to access the inBonaireTeams portal. 
-                  Please scan a clock-in QR code at your workplace.
-                </p>
-                <Button onClick={onClose} variant="outline">
-                  Close
-                </Button>
-              </div>
-            </>
-          )}
+          <DialogHeader>
+            <DialogTitle className="text-red-600">Access Denied</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center py-8">
+            <LogOut className="h-12 w-12 text-red-500 mb-4" />
+            <p className="text-center text-muted-foreground mb-4">
+              You need to be clocked in to access the inBonaireTeams portal. 
+              Please scan a clock-in QR code at your workplace.
+            </p>
+            <Button onClick={onClose} variant="outline">
+              Close
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     );
