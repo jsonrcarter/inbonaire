@@ -82,6 +82,11 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
 
   const [upgradeRequired, setUpgradeRequired] = useState<{ requiredTier: string; businessId?: number } | null>(null);
 
+  // Reset upgrade-required state when portal is closed so stale UI doesn't persist
+  useEffect(() => {
+    if (!isOpen) setUpgradeRequired(null);
+  }, [isOpen]);
+
   const { data: portalData, isLoading: portalLoading, isError: portalError } = useQuery<PortalData>({
     queryKey: ["/api/teams/portal"],
     queryFn: async () => {

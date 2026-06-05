@@ -269,6 +269,17 @@ export function EnhancedStaffManagement({ businessId, subscriptionType }: { busi
   const queryClient = useQueryClient();
   const { subscribe } = useWebSocket();
 
+  // Internal fallback: when subscriptionType is not passed by caller, fetch it from the
+  // business account query (already cached in React Query for logged-in business owners).
+  const { data: fallbackBusinessData } = useQuery<{ businessAccount: any }>({
+    queryKey: ["/api/user/business"],
+    enabled: subscriptionType === undefined,
+  });
+  const effectiveSubscriptionType: string | null | undefined =
+    subscriptionType !== undefined
+      ? subscriptionType
+      : fallbackBusinessData?.businessAccount?.subscriptionType ?? null;
+
   // Refresh the Time Record Corrections / clock-sessions list when staff clock in or out
   useEffect(() => {
     return subscribe("teams:clock-update", () => {
@@ -961,7 +972,7 @@ export function EnhancedStaffManagement({ businessId, subscriptionType }: { busi
 
         {/* Scheduling Tab */}
         <TabsContent value="scheduling" className="space-y-6 mt-6">
-          {!isBusinessPro(subscriptionType) ? (
+          {!isBusinessPro(effectiveSubscriptionType) ? (
             <UpgradeRequiredAlert
               requiredTier="INBONAIRE_TEAMS"
               featureName="Employee Schedules"
@@ -1056,7 +1067,7 @@ export function EnhancedStaffManagement({ businessId, subscriptionType }: { busi
 
         {/* Clock Tab */}
         <TabsContent value="clock" className="space-y-6 mt-6">
-          {!isBusinessPro(subscriptionType) ? (
+          {!isBusinessPro(effectiveSubscriptionType) ? (
             <UpgradeRequiredAlert
               requiredTier="INBONAIRE_TEAMS"
               featureName="Employee Clock-In/Out"
