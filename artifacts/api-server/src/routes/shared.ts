@@ -86,12 +86,18 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
       }
       const biz = await storage.getBusinessById(businessId);
       if (!biz) return res.status(404).json({ error: 'Business not found' });
-      const tier = (biz as any).subscriptionTier || 'BASIC';
+      const rawTier = (biz as any).subscriptionType || 'NONE';
+      const tier = rawTier === 'NONE' ? 'BASIC' : rawTier;
       const tiers = ['BASIC', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
+      const TIER_LABELS: Record<string, string> = {
+        INBONAIRE_TEAMS: 'inBonaire Business Pro',
+        BUSINESS_ACCOUNT: 'inBonaire Business',
+      };
       const minIdx = tiers.indexOf(minTier);
       const curIdx = tiers.indexOf(tier);
       if (curIdx < minIdx) {
-        return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: `This feature requires the ${minTier} plan or higher.` });
+        const label = TIER_LABELS[minTier] || minTier;
+        return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: `This feature requires ${label} or higher.` });
       }
       return next();
     } catch (err) {

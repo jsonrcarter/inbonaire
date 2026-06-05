@@ -1258,10 +1258,11 @@ export function registerTeamsRoutes(app: Express): void {
       // Verify the business has the INBONAIRE_TEAMS subscription (inline check — consumers bypass
       // the requireSubscriptionTier middleware because they have no employee record before first scan)
       if (!['ADMIN', 'SUPERADMIN', 'SUPPORT'].includes((req.user as any).role)) {
-        const bizTier = (business as any)?.subscriptionTier || 'BASIC';
+        const rawTier = (business as any)?.subscriptionType || 'NONE';
+        const bizTier = rawTier === 'NONE' ? 'BASIC' : rawTier;
         const tierOrder = ['BASIC', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
         if (tierOrder.indexOf(bizTier) < tierOrder.indexOf('INBONAIRE_TEAMS')) {
-          return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: 'This feature requires the INBONAIRE_TEAMS plan.' });
+          return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: 'This feature requires inBonaire Business Pro.' });
         }
       }
 
