@@ -1,4 +1,19 @@
-import { useSyncExternalStore, useCallback } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const EVENT_NAME = 'urlchange';
+
+const _originalPushState = history.pushState.bind(history);
+const _originalReplaceState = history.replaceState.bind(history);
+
+history.pushState = function(...args) {
+  _originalPushState(...args);
+  window.dispatchEvent(new Event(EVENT_NAME));
+};
+
+history.replaceState = function(...args) {
+  _originalReplaceState(...args);
+  window.dispatchEvent(new Event(EVENT_NAME));
+};
 
 function getTabFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
@@ -6,27 +21,11 @@ function getTabFromUrl(): string {
 }
 
 function subscribe(callback: () => void): () => void {
-  const handleChange = () => callback();
-  
-  window.addEventListener('popstate', handleChange);
-  
-  const originalPushState = history.pushState;
-  const originalReplaceState = history.replaceState;
-  
-  history.pushState = function(...args) {
-    originalPushState.apply(this, args);
-    handleChange();
-  };
-  
-  history.replaceState = function(...args) {
-    originalReplaceState.apply(this, args);
-    handleChange();
-  };
-  
+  window.addEventListener('popstate', callback);
+  window.addEventListener(EVENT_NAME, callback);
   return () => {
-    window.removeEventListener('popstate', handleChange);
-    history.pushState = originalPushState;
-    history.replaceState = originalReplaceState;
+    window.removeEventListener('popstate', callback);
+    window.removeEventListener(EVENT_NAME, callback);
   };
 }
 

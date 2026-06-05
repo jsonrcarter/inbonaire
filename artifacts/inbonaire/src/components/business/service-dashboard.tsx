@@ -164,13 +164,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
   const isInBonaireBusiness = businessAccount && (businessAccount.email === 'info@inbonaire.com' || businessAccount.username === 'inBonaire');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [, navigate] = useLocation();
-
-  useEffect(() => {
-    if (initialTab && initialTab !== activeTab) {
-      setActiveTab(initialTab);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTab]);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -340,6 +333,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
     if (value === "settings" || value === "analytics" || value === "export" || value === "purchases") {
       const tabMap: Record<string, string> = { settings: "settings", analytics: "analytics", export: "export", purchases: "purchases" };
       navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
+    } else {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', value);
+      history.replaceState(null, '', url.toString());
     }
     setActiveTab(value);
   };
@@ -936,7 +933,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="inventory">
           {isBusinessPro(businessAccount?.subscriptionType) ? (
-            <InventoryTabContent businessAccount={businessAccount} />
+            <InventoryTabContent businessAccount={businessAccount} skipPasscode={true} />
           ) : (
             <UpgradeRequiredAlert
               requiredTier="INBONAIRE_TEAMS"

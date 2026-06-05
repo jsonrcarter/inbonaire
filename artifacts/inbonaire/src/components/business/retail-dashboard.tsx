@@ -1,6 +1,6 @@
 
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -550,13 +550,6 @@ function RetailPurchasesSection({ businessId }: { businessId?: number }) {
 export function RetailDashboard({ businessAccount, business, initialTab = "overview" }: RetailDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [, navigate] = useLocation();
-
-  useEffect(() => {
-    if (initialTab && initialTab !== activeTab) {
-      setActiveTab(initialTab);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTab]);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -748,6 +741,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
     if (value === "settings" || value === "export") {
       const tabMap: Record<string, string> = { settings: "settings", export: "export" };
       navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
+    } else {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', value);
+      history.replaceState(null, '', url.toString());
     }
     setActiveTab(value);
   };
@@ -1134,7 +1131,7 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
 
         <TabsContent value="inventory">
           {isBusinessPro(businessAccount?.subscriptionType) ? (
-            <InventoryTabContent businessAccount={businessAccount} />
+            <InventoryTabContent businessAccount={businessAccount} skipPasscode={true} />
           ) : (
             <UpgradeRequiredAlert
               requiredTier="INBONAIRE_TEAMS"

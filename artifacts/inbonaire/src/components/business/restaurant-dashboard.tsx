@@ -1,6 +1,6 @@
 
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
@@ -125,13 +125,6 @@ interface BusinessCreditInfo {
 
 export function RestaurantDashboard({ businessAccount, business, initialTab = "overview" }: RestaurantDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
-
-  useEffect(() => {
-    if (initialTab && initialTab !== activeTab) {
-      setActiveTab(initialTab);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTab]);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation, user: currentUser } = useAuth();
@@ -360,6 +353,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     if (value === "settings" || value === "analytics" || value === "export") {
       const tabMap: Record<string, string> = { settings: "settings", analytics: "analytics", export: "export" };
       navigate(`/my-business?tab=${tabMap[value] || "settings"}`);
+    } else {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', value);
+      history.replaceState(null, '', url.toString());
     }
     setActiveTab(value);
   };
@@ -633,7 +630,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         <TabsContent value="inventory">
           {isBusinessPro(businessAccount?.subscriptionType) ? (
-            <InventoryTabContent businessAccount={businessAccount} />
+            <InventoryTabContent businessAccount={businessAccount} skipPasscode={true} />
           ) : (
             <UpgradeRequiredAlert
               requiredTier="INBONAIRE_TEAMS"

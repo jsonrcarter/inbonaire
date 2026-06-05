@@ -20,7 +20,7 @@ export function PasscodeDialog({
   onOpenChange, 
   onSuccess, 
   title = "Enter Admin Passcode", 
-  description = "Please enter the passcode to continue",
+  description = "Enter the 6-digit admin passcode (this is not your account password)",
   passcode = DEFAULT_PASSCODE
 }: PasscodeDialogProps) {
   const [inputPasscode, setInputPasscode] = useState('');
