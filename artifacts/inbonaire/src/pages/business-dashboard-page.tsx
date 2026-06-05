@@ -856,6 +856,8 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = React.useState("overview");
   const [wizardOpen, setWizardOpen] = React.useState(false);
   const [localOnboardingStep, setLocalOnboardingStep] = React.useState<number>(0);
+  // Used to force-remount sub-dashboards at a specific tab when the wizard sends the user to add a listing
+  const [subDashboardMount, setSubDashboardMount] = React.useState<{ key: number; tab: string }>({ key: 0, tab: "overview" });
   const { toast } = useToast();
   const { t } = useLanguage();
   const { data: businessOrders = [] } = useQuery<any[]>({
@@ -1437,15 +1439,15 @@ export default function BusinessDashboardPage() {
 
       {businessType === 'SERVICE' ? (
         <SectionErrorBoundary fallbackTitle="Service Dashboard Error">
-          <ServiceDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+          <ServiceDashboard key={`${business?.id ?? businessType}-${subDashboardMount.key}`} businessAccount={businessAccount} business={business} initialTab={subDashboardMount.key > 0 ? subDashboardMount.tab : urlTab} />
         </SectionErrorBoundary>
       ) : businessType === 'RESTAURANT' ? (
         <SectionErrorBoundary fallbackTitle="Restaurant Dashboard Error">
-          <RestaurantDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+          <RestaurantDashboard key={`${business?.id ?? businessType}-${subDashboardMount.key}`} businessAccount={businessAccount} business={business} initialTab={subDashboardMount.key > 0 ? subDashboardMount.tab : urlTab} />
         </SectionErrorBoundary>
       ) : businessType === 'SHOP' ? (
         <SectionErrorBoundary fallbackTitle="Retail Dashboard Error">
-          <RetailDashboard key={business?.id ?? businessType} businessAccount={businessAccount} business={business} initialTab={urlTab} />
+          <RetailDashboard key={`${business?.id ?? businessType}-${subDashboardMount.key}`} businessAccount={businessAccount} business={business} initialTab={subDashboardMount.key > 0 ? subDashboardMount.tab : urlTab} />
         </SectionErrorBoundary>
       ) : (
         <div className="min-h-screen">
@@ -1962,6 +1964,17 @@ export default function BusinessDashboardPage() {
             queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
           }}
           onStepSaved={(step) => setLocalOnboardingStep(step)}
+          onNavigateToTab={(tab) => {
+            // Map wizard listing tab labels to sub-dashboard tab values
+            const tabMap: Record<string, string> = {
+              menu: "menu",
+              products: "inventory",
+              services: "services",
+            };
+            const dashboardTab = tabMap[tab] ?? tab;
+            setWizardOpen(false);
+            setSubDashboardMount((prev) => ({ key: prev.key + 1, tab: dashboardTab }));
+          }}
         />
       )}
     </div>

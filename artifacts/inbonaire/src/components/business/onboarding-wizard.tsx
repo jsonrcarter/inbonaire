@@ -27,9 +27,9 @@ import {
   Globe,
   Wallet,
   Banknote,
-  Landmark,
   AlertCircle,
   ArrowLeft,
+  ExternalLink,
 } from "lucide-react";
 
 interface Props {
@@ -38,6 +38,8 @@ interface Props {
   onClose: () => void;
   onComplete: () => void;
   onStepSaved: (step: number) => void;
+  /** Called when the user wants to navigate to a specific dashboard tab */
+  onNavigateToTab?: (tab: string) => void;
 }
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -59,10 +61,12 @@ const STEPS = [
   { id: 5, label: "Go Live", icon: Sparkles },
 ];
 
-export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStepSaved }: Props) {
+export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStepSaved, onNavigateToTab }: Props) {
   const { toast } = useToast();
   const savedStep = business?.onboardingStep ?? 0;
   const [localStep, setLocalStep] = React.useState<number>(savedStep);
+  // Track the highest step ever reached so chip navigation isn't broken by going back
+  const [maxReachedStep, setMaxReachedStep] = React.useState<number>(savedStep);
   const [saving, setSaving] = React.useState(false);
 
   // Step 1 state
@@ -121,7 +125,8 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     business?.businessType === "RESTAURANT" ? "Menu" :
     business?.businessType === "SHOP" ? "Products" : "Services";
 
-  // Readiness checks for launch gate (step 5)
+  // Readiness checks for launch gate (step 5).
+  // Hours check: only pass if explicitly saved to DB (not just initialized in local state).
   const readinessChecks = [
     {
       label: "Business description or logo added",
@@ -135,13 +140,12 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     },
     {
       label: "Opening hours configured",
-      done: !!(business?.operatingHours && Object.keys(business.operatingHours).length > 0) ||
-            Object.values(hours).some((h) => !h.closed),
+      done: !!(business?.operatingHours && Object.keys(business.operatingHours).length > 0),
       step: 3,
     },
     {
       label: "Payment options reviewed",
-      done: localStep >= 4,
+      done: maxReachedStep >= 4,
       step: 4,
     },
   ];
@@ -160,15 +164,18 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       // Step 4 (payments) is informational — when the wizard reopens at DB step 4,
       // jump straight to the Go Live review screen (step 5 local) so the user
       // doesn't have to re-read payments info before seeing the launch gate.
-      setLocalStep(step === 4 ? 5 : step);
+      const effectiveStep = step === 4 ? 5 : step;
+      setLocalStep(effectiveStep);
+      setMaxReachedStep(effectiveStep);
     }
   }, [business?.id]);
 
   const patchBusiness = async (data: Record<string, unknown>) => {
-    await apiRequest("PATCH", `/api/businesses/${business.id}`, data);
+    const res = await apiRequest("PATCH", `/api/businesses/${business.id}`, data);
     queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
     queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
     queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
+    return res;
   };
 
   const advanceTo = async (nextStep: number, extraData: Record<string, unknown> = {}) => {
@@ -177,20 +184,19 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
       await patchBusiness({ onboardingStep: nextStep, ...extraData });
       onStepSaved(nextStep);
       setLocalStep(nextStep);
-    } catch {
-      toast({ title: "Save failed", description: "Please try again.", variant: "destructive" });
+      setMaxReachedStep((prev) => Math.max(prev, nextStep));
+    } catch (err: any) {
+      const msg = err?.message ?? "Please try again.";
+      toast({ title: "Save failed", description: msg, variant: "destructive" });
     } finally {
       setSaving(false);
     }
   };
 
+  // Allow jumping to any step the user has previously reached.
+  // Uses maxReachedStep so back-navigation doesn't lock forward chips.
   const goToStep = (step: number) => {
-    // Allow jumping to any completed step or the current step.
-    // Step 5 (Go Live review) is always reachable as long as DB step >= 4
-    // because the wizard initialises at 5 when DB=4 and "Got it" doesn't
-    // write to DB. Treat localStep===5 as step 4 completed for this check.
-    const effectiveCompleted = localStep === 5 ? 5 : localStep - 1;
-    if (step <= localStep || step <= effectiveCompleted + 1) setLocalStep(step);
+    if (step <= maxReachedStep || step === localStep) setLocalStep(step);
   };
 
   const handleLogoUpload = async (file: File) => {
@@ -207,6 +213,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
   };
 
   const handleStep1Save = async () => {
+    // Only send fields the backend accepts — strip anything not in the Zod schema
     await advanceTo(2, {
       ...(description.trim() ? { description: description.trim() } : {}),
       ...(address.trim() ? { address: address.trim() } : {}),
@@ -221,18 +228,30 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
   };
 
   const handleStep3Save = async () => {
+    // Only send operatingHours — no extra fields
     await advanceTo(4, { operatingHours: hours });
+  };
+
+  // Step 4 is informational: advance maxReachedStep to 4 so the readiness check passes,
+  // but don't write to DB (payments step is marked complete by reaching step 5 via go-live).
+  const handleStep4Acknowledge = () => {
+    setMaxReachedStep((prev) => Math.max(prev, 4));
+    setLocalStep(5);
   };
 
   const handleGoLive = async () => {
     if (!allReady) return;
     setSaving(true);
     try {
-      await patchBusiness({ onboardingStep: 5, isActive: true });
+      await apiRequest("POST", `/api/businesses/${business.id}/go-live`);
+      queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}`] });
       onStepSaved(5);
       onComplete();
-    } catch {
-      toast({ title: "Failed to go live", description: "Please try again.", variant: "destructive" });
+    } catch (err: any) {
+      const msg = err?.message ?? "Please try again.";
+      toast({ title: "Failed to go live", description: msg, variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -254,6 +273,15 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     onClose();
   };
 
+  // Step 2: close wizard and navigate to the correct listing tab so the user
+  // can add a listing, then return. The wizard will reopen at step 2.
+  const handleGoAddListing = () => {
+    onClose();
+    if (onNavigateToTab) {
+      onNavigateToTab(listingTabLabel.toLowerCase());
+    }
+  };
+
   const refetchListings = () => {
     if (business?.businessType === "RESTAURANT") refetchItems();
     else if (business?.businessType === "SHOP") refetchProducts();
@@ -264,7 +292,6 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) dismiss(); }}>
       <DialogContent
         className="max-w-2xl w-full max-h-[90vh] overflow-y-auto p-0"
-        onInteractOutside={(e) => e.preventDefault()}
       >
         {/* Header */}
         <div className="sticky top-0 z-10 bg-background border-b px-6 py-4">
@@ -281,13 +308,13 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
             </button>
           </div>
 
-          {/* Step chips — shown from step 1 onward; completed steps are clickable */}
+          {/* Step chips — shown from step 1 onward; previously reached steps are clickable */}
           {localStep > 0 && (
             <div className="flex gap-1.5">
               {STEPS.map((step) => {
-                const done = step.id < localStep;
+                const done = step.id < localStep && step.id <= maxReachedStep;
                 const active = step.id === localStep;
-                const locked = step.id > localStep;
+                const locked = step.id > maxReachedStep && step.id !== localStep;
                 return (
                   <button
                     key={step.id}
@@ -509,7 +536,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                     <>
                       <p className="font-medium text-sm">No {listingLabel}s yet</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Add at least one {listingLabel} so customers have something to browse. Open the <strong>{listingTabLabel}</strong> tab in your dashboard, then come back here.
+                        Add at least one {listingLabel} so customers have something to browse.
                       </p>
                     </>
                   )}
@@ -523,6 +550,27 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                   Refresh
                 </Button>
               </div>
+
+              {/* CTA to navigate away and add a listing — wizard will reopen at step 2 on return */}
+              {listingCount === 0 && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 flex items-start gap-3">
+                  <ExternalLink className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">Need to add a {listingLabel} first?</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Go to the <strong>{listingTabLabel}</strong> tab, add your first {listingLabel}, then come back — the wizard will pick up where you left off.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={handleGoAddListing}
+                  >
+                    Go to {listingTabLabel}
+                  </Button>
+                </div>
+              )}
 
               <div className="flex gap-3 justify-between pt-2">
                 <Button variant="outline" className="gap-1.5" onClick={() => goToStep(1)}>
@@ -540,12 +588,6 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                   </Button>
                 </div>
               </div>
-
-              {listingCount === 0 && (
-                <p className="text-xs text-center text-muted-foreground">
-                  You need at least one {listingLabel} to continue. Add one in the <strong>{listingTabLabel}</strong> tab, then click Refresh.
-                </p>
-              )}
             </div>
           )}
 
@@ -667,7 +709,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                 <div className="flex gap-2">
                   <Button variant="ghost" onClick={dismiss} disabled={saving}>Do this later</Button>
                   <Button
-                    onClick={() => setLocalStep(5)}
+                    onClick={handleStep4Acknowledge}
                     className="gap-2"
                   >
                     Got it, continue <ChevronRight className="h-4 w-4" />
@@ -756,7 +798,7 @@ export function OnboardingWizard({ business, isOpen, onClose, onComplete, onStep
                     className={`gap-2 ${allReady ? "bg-green-600 hover:bg-green-700" : ""}`}
                     title={!allReady ? "Complete all checklist items first" : undefined}
                   >
-                    {saving ? "Going live..." : allReady ? "Go live!" : "Fix issues above"}
+                    {saving ? "Going live..." : allReady ? "Launch My Business" : "Fix issues above"}
                     {!saving && allReady && <Sparkles className="h-4 w-4" />}
                   </Button>
                 </div>
