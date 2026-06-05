@@ -81,17 +81,26 @@ function PhotoUploader({ photos, onPhotosChange, maxPhotos = 7 }: {
     const remainingSlots = maxPhotos - photos.length;
     const filesToProcess = Array.from(files).slice(0, remainingSlots);
     const newPhotos: string[] = [];
+    const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB
 
     for (const file of filesToProcess) {
+      if (file.size > MAX_PHOTO_SIZE) {
+        toast({
+          title: "Image too large",
+          description: `${file.name} exceeds the 10 MB limit. Please choose a smaller file.`,
+          variant: "destructive"
+        });
+        continue;
+      }
       try {
-        const result = await uploadFile(file);
+        const result = await uploadFile(file, 'general');
         if (result?.uploadURL) {
           newPhotos.push(result.uploadURL);
         }
       } catch (error: any) {
         toast({
           title: "Upload failed",
-          description: error.message,
+          description: error.message || "Could not upload image. Please try again.",
           variant: "destructive"
         });
       }
@@ -196,6 +205,17 @@ function VideoUploader({ videoUrl, onVideoChange }: {
       toast({
         title: "Video too long",
         description: "Video must be 90 seconds or less.",
+        variant: "destructive"
+      });
+      e.target.value = '';
+      return;
+    }
+
+    const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
+    if (file.size > MAX_VIDEO_SIZE) {
+      toast({
+        title: "Video too large",
+        description: "Video must be 100 MB or less.",
         variant: "destructive"
       });
       e.target.value = '';

@@ -63,7 +63,7 @@ export function useUpload(options: UseUploadOptions = {}) {
         const uploadError = err instanceof Error ? err : new Error('Upload failed');
         setError(uploadError);
         optionsRef.current.onError?.(uploadError);
-        return null;
+        throw uploadError;
       } finally {
         setIsUploading(false);
       }

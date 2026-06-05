@@ -132,4 +132,50 @@ router.post('/upload/rental', requireAuth, async (req: Request, res: Response) =
   }
 });
 
+router.post('/upload/general', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const file = extractUploadedFile(req, 'file', true);
+    if (!file) {
+      res.status(400).json({ error: 'No valid file uploaded (images and videos accepted)' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `general/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
+    logger.info(`General file uploaded: ${fileName}`);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    logger.error('General upload error:', error);
+    res.status(500).json({ error: 'Failed to upload file' });
+  }
+});
+
+router.post('/upload/video', requireAuth, async (req: Request, res: Response) => {
+  try {
+    if (!req.files || !(req.files as any)['file']) {
+      res.status(400).json({ error: 'No file uploaded' });
+      return;
+    }
+    const file = (req.files as any)['file'];
+    if (Array.isArray(file)) {
+      res.status(400).json({ error: 'Single file expected' });
+      return;
+    }
+    if (!file.mimetype.startsWith('video/')) {
+      res.status(400).json({ error: 'Only video files are accepted' });
+      return;
+    }
+    const businessId = req.body.businessId || 'general';
+    const timestamp = Date.now();
+    const fileName = `videos/${businessId}/${timestamp}-${file.name}`;
+    const fileUrl = await uploadToFirebaseStorage(fileName, file.data, file.mimetype);
+    logger.info(`Video uploaded: ${fileName}`);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    logger.error('Video upload error:', error);
+    res.status(500).json({ error: 'Failed to upload video' });
+  }
+});
+
 export default router;
