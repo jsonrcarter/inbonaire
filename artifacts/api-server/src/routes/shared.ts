@@ -97,8 +97,6 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
       }
       const biz = await storage.getBusinessById(businessId);
       if (!biz) return res.status(404).json({ error: 'Business not found' });
-      // Free grant bypass — honor the superadmin's grant regardless of billing/tier state
-      if (isFreeSubscriptionActive(biz)) return next();
       const rawTier = (biz as any).subscriptionType || 'NONE';
       const tier = rawTier === 'NONE' ? 'BASIC' : rawTier;
       const tiers = ['BASIC', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS'];
@@ -109,6 +107,14 @@ export function requireSubscriptionTier(minTier: 'BUSINESS_ACCOUNT' | 'INBONAIRE
       const minIdx = tiers.indexOf(minTier);
       const curIdx = tiers.indexOf(tier);
       if (curIdx < minIdx) {
+        // Active free subscription grant: treat as the granted tier even if billing
+        // reset subscriptionType. The effective tier for a free grant is the higher of
+        // the current subscriptionType or BUSINESS_ACCOUNT (the minimum grantable tier).
+        // This does NOT allow BUSINESS_ACCOUNT grants to reach INBONAIRE_TEAMS routes.
+        if (isFreeSubscriptionActive(biz)) {
+          const effectiveIdx = Math.max(curIdx, tiers.indexOf('BUSINESS_ACCOUNT'));
+          if (effectiveIdx >= minIdx) return next();
+        }
         const label = TIER_LABELS[minTier] || minTier;
         return res.status(403).json({ error: 'SUBSCRIPTION_REQUIRED', message: `This feature requires ${label} or higher.`, requiredTier: minTier, businessId });
       }

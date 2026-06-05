@@ -2,18 +2,13 @@ import { db } from "./db";
 import { businesses, advertisements, userNotifications, type InsertUserNotification } from "@workspace/db";
 import { eq, and, lte, gte } from "drizzle-orm";
 import { logger } from "./logger";
+import { isFreeSubscriptionActive } from "./routes/shared";
 
 const activeCampaigns = new Map<number, boolean>();
 const campaignEndDates = new Map<number, Date>();
 
 // Business IDs with an active superadmin-granted free subscription
 const freeSubscriptionIds = new Set<number>();
-
-function isFreeSubscriptionActive(business: { isFreeSubscription?: boolean | null; freeSubscriptionUntil?: Date | null }): boolean {
-  if (!business.isFreeSubscription) return false;
-  const until = business.freeSubscriptionUntil;
-  return !until || new Date() < until;
-}
 
 const CACHE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
